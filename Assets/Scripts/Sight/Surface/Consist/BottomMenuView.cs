@@ -256,39 +256,6 @@ namespace Assets.Scripts.Sight.Surface.Consist
         [Serializable] sealed class ProfileEdit { public string NickName; public int AvatarIdx; }
         void Profile()=>OpenPlayerPage(0);
 
-        void Settings()
-        {
-            var panel = Dialog("설정", "");
-            AudioVolumeRow(panel, "배경음악", "Music", 130, GameAudio.MusicVolume);
-            AudioVolumeRow(panel, "경기 효과음", "Game", 196, GameAudio.GameVolume);
-            AudioVolumeRow(panel, "UI · 연출음", "Ui", 262, GameAudio.UiVolume);
-            SolidButton(GameAudio.Muted ? "전체 소리 켜기" : "전체 소리 끄기", panel, 270, 335, 300, 48, () =>
-            { GameAudio.SetMuted(!GameAudio.Muted); Settings(); });
-        }
-
-        void AudioVolumeRow(RectTransform parent, string title, string channel, float y, float value)
-        {
-            Text(channel + "Label", parent, title, 55, y, 220, 38, 26, Color.white, TextAlignmentOptions.MidlineLeft);
-            var number = Text(channel + "Percent", parent, Mathf.RoundToInt(value * 100) + "%", 690, y, 95, 38, 25, Yellow);
-            var root = Node(channel + "Volume", parent, 290, y, 370, 40);
-            Box("Track", root, 0, 14, 370, 12, new Color(.18f, .2f, .24f)).raycastTarget = true;
-            var fillArea = Node("FillArea", root, 0, 14, 370, 12);
-            var fill = Box("Fill", fillArea, 0, 0, 370, 12, Yellow);
-            var handleArea = Node("HandleArea", root, 10, 0, 350, 40);
-            var handle = Box("Handle", handleArea, 0, 5, 20, 30, Color.white);
-            handle.raycastTarget = true;
-            var slider = root.gameObject.AddComponent<Slider>();
-            slider.fillRect = fill.rectTransform;
-            slider.handleRect = handle.rectTransform;
-            slider.targetGraphic = handle;
-            slider.SetValueWithoutNotify(value);
-            slider.onValueChanged.AddListener(level =>
-            {
-                GameAudio.SetVolume(channel, level);
-                number.text = Mathf.RoundToInt(level * 100) + "%";
-            });
-        }
-
         RectTransform Dialog(string title, string message)
         {
             GameAudio.Play(SoundCue.Open, .4f);

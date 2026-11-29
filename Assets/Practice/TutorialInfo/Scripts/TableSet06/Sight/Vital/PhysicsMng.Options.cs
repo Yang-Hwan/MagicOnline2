@@ -15,6 +15,9 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         void CreatePracticeOptions()
         {
             var panel=new GameObject("Game Options",typeof(RectTransform));
+            // Keep option state/API for practice settings, but remove the legacy table-top controls.
+            // Stage and pointer handling still reference this root, so retain it inactive.
+            panel.SetActive(false);
             optionsRect=panel.GetComponent<RectTransform>();optionsRect.SetParent(undoButtonRect.parent,false);
             optionsRect.anchorMin=optionsRect.anchorMax=new Vector2(.5f,1);optionsRect.pivot=new Vector2(.5f,1);
             optionsRect.anchoredPosition=new Vector2(-345,-145);optionsRect.sizeDelta=new Vector2(330,36);

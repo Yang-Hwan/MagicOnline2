@@ -104,6 +104,15 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             }
             return result;
         }
+        public static IEnumerable<MatchShotCommand> SafeFallbacks(BallC[] balls,int seat)
+        {
+            foreach(var ball in balls) {
+                if(ball.id==seat || (balls.Length==4 && ball.id<2))continue;
+                var delta=ball.body.position-balls[seat].body.position;
+                yield return new MatchShotCommand{seat=seat,yaw=Mathf.Repeat(Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg,360),
+                    power=.22f,contact=Vector2.zero,followThrough=ShotCtrl.DefaultFollowThrough};
+            }
+        }
         static float Image(float value,float min,float max,int tile) => tile*(max-min)+((tile&1)==0?value:min+max-value);
         static float QuickScore(MatchShotCommand shot,Vector2[] balls,float[] radii,Rect area,int targets,int cushions)
         {
@@ -181,9 +190,14 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         static MatchShotCommand Copy(MatchShotCommand seed,float angle,float power,Vector2 spin) => new MatchShotCommand {
             seat=seed.seat,yaw=Mathf.Repeat(seed.yaw+angle,360),power=Mathf.Clamp(seed.power+power,.15f,.95f),
             contact=Vector2.ClampMagnitude(seed.contact+spin,.8f),followThrough=seed.followThrough};
+        public static bool ForbiddenBankRoute(int leadingRails,int railsAtSecondObject,bool ticky) =>
+            leadingRails>0 && railsAtSecondObject>leadingRails && !ticky;
+        public static bool AllowedRoute(ShotPrediction prediction) =>
+            prediction.MinimumObjectThickness>=MinimumObjectThickness &&
+            !ForbiddenBankRoute(prediction.RailsBeforeFirstObject,prediction.RailsAtSecondObject,prediction.FirstObjectIsTicky);
         public static float Score(ShotPrediction prediction,BallC[] balls,int seat,float power,int cushions)
         {
-            if(prediction.MinimumObjectThickness<MinimumObjectThickness)return float.NegativeInfinity;
+            if(!AllowedRoute(prediction))return float.NegativeInfinity;
             int targets=balls.Length==4 ? 12 : ((1<<balls.Length)-1)&~(1<<seat);
             int hit=prediction.HitBallMask&targets;
             if(balls.Length==4 && (prediction.HitBallMask&(1<<(1-seat)))!=0)return -10000-power;

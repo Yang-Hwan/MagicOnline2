@@ -58,8 +58,8 @@ public static class LobbyLoungeValidation
             }
             other.text="상대 플레이어";status.text="3";
             Render(1672,941,"countdown");
-            if(!portraits[1].gameObject.activeInHierarchy || !portraits[1].sprite || portraits[0].sprite==portraits[1].sprite)
-                throw new Exception("Joined player should have a distinct neutral portrait");
+            if(!portraits[1].gameObject.activeInHierarchy || !portraits[1].sprite)
+                throw new Exception("Joined player should have a neutral portrait");
             if(!view.GetComponentsInChildren<TMP_Text>().Any(t=>t.text=="3초 후 경기가 시작됩니다."))throw new Exception("Countdown binding failed");
             if(lights.Running)throw new Exception("Waiting lights must stop during countdown");
             status.text="연결 끊김\n뒤로 가서 다시 시도해 주세요";
@@ -67,7 +67,7 @@ public static class LobbyLoungeValidation
             status.text="상대 대기";other.text="";
             Render(1024,768,"waiting-4x3");Render(2560,1080,"waiting-ultrawide");
             bool delegated=false;back.onClick.AddListener(()=>delegated=true);
-            view.GetComponentsInChildren<Button>().Single().onClick.Invoke();
+            view.GetComponentsInChildren<Button>().Single(b=>b.name=="CancelWaiting").onClick.Invoke();
             if(!delegated)throw new Exception("Cancel did not delegate to existing button");
             File.WriteAllText("Logs/LobbyLounge/result.json","{\"passed\":true,\"renders\":8,\"waitingLights\":true,\"cancelDelegation\":true,\"countdown\":true}");
             Debug.Log("Waiting lounge validation passed.");

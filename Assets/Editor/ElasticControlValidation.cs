@@ -146,6 +146,24 @@ public static class ElasticControlValidation
             File.WriteAllBytes(Folder+"/opponent-cover.png",coverImage.EncodeToPNG());UnityEngine.Object.DestroyImmediate(coverImage);
             space.gameObject.SetActive(true);opponentTurn=false;Layout(savedPower.y,savedFollow.y);
             Check(!Rect("metalCover").gameObject.activeSelf && Rect("panel").gameObject.activeSelf && !ElasticShotControls.InputBlocked,"Returning to local turn restores normal appearance and interaction");
+            // Wide phone/PC screens must move both the visual and its input bounds
+            // with the table rather than leave the control at the screen edge.
+            foreach(var size in new[]{new Vector2Int(1920,1080),new Vector2Int(2340,1080),new Vector2Int(2960,1440)})
+            {
+                var wide=RenderTexture.GetTemporary(size.x,size.y,24);
+                try {
+                    camera.targetTexture=wide;Layout(0,0);
+                    var hit=(Rect)Get("screenRect");
+                    float expected=Mathf.Max(0,(size.x-size.y*16f/9f)*.5f)+10*size.y/768f;
+                    Check(Mathf.Abs(Bounds("panel").x-expected)<.1f,"Control follows centred table at "+size);
+                    Check(Mathf.Abs(hit.x-expected)<.1f,"Touch bounds follow control at "+size);
+                    Check(ElasticShotControls.TryClassify(new Vector2(hit.center.x,hit.yMin+10),out var isFollow)&&!isFollow,"Power drag works at relocated control at "+size);
+                    opponentTurn=true;Layout(0,0);
+                    Check(Mathf.Abs(Bounds("metalCover").x-(expected-2*size.y/768f))<.1f,"Opponent cover follows control at "+size);
+                    opponentTurn=false;
+                }
+                finally {camera.targetTexture=target;RenderTexture.ReleaseTemporary(wide);}
+            }
             report.passed=true;
         }
         catch(Exception e){report.error=e.ToString();Debug.LogException(e);}

@@ -141,6 +141,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
         bool isViewMsg = true;
         private void Awake()
         {
+            Assets.Scripts.Sight.Surface.Pavilion.MatchViewportLayout.Install(transform);
             physicsManager = FindObjectOfType<PhysicsMng>();
             shotController = FindObjectOfType<ShotCtrl>();
             txtTime = transform.Find("TopCenter/TxtTime").GetComponent<TextMeshProUGUI>();

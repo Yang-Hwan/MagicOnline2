@@ -100,7 +100,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         {
             // These recordings outlast their visuals. Keep the actor alive until
             // playback ends; explicit Hide/next-shot still interrupts it.
-            if((name=="s5_5"||name=="s5_9") && Assets.Scripts.Often.SentimentAudioPlayer.IsPlaying(gameObject))return false;
+            if((name=="s5_4"||name=="s5_5"||name=="s5_9") && Assets.Scripts.Often.SentimentAudioPlayer.IsPlaying(gameObject))return false;
             if(proudHalo)return proudHalo.Finished;
             if(tearFountain)return tearFountain.Finished;
             if(skullCurse)return skullCurse.Finished;

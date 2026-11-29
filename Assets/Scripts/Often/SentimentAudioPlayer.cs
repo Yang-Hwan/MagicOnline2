@@ -13,6 +13,8 @@ namespace Assets.Scripts.Often
         };
         static readonly HashSet<SentimentAudioPlayer> active = new HashSet<SentimentAudioPlayer>();
         AudioSource voice;
+        double repeatAt=-1;
+        public int PlaybackCount { get; private set; }
 
         public static bool Supports(string code) => code != null && Array.IndexOf(Codes, code) >= 0;
 
@@ -32,11 +34,14 @@ namespace Assets.Scripts.Often
                 player.voice.spatialBlend = 0;
                 player.voice.priority = 160; // Cue/ball contacts keep their normal higher priority.
             }
-            player.voice.Stop();
+            player.Stop();
+            player.PlaybackCount=0;
             player.voice.clip = clip;
             player.voice.pitch = 1; // Preserve the authored two/three-hit timing.
             player.voice.volume = GameAudio.GameVolume * .55f;
             player.voice.Play();
+            player.PlaybackCount++;
+            if(clip.name=="s5_4")player.repeatAt=AudioSettings.dspTime+2;
         }
 
         public static void StopFor(GameObject actor)
@@ -48,7 +53,7 @@ namespace Assets.Scripts.Often
         {
             if (!actor) return false;
             var player = actor.GetComponent<SentimentAudioPlayer>();
-            return player && player.voice && player.voice.isPlaying;
+            return player && player.voice && (player.voice.isPlaying || player.repeatAt>=0);
         }
 
         public static void StopAll()
@@ -56,7 +61,7 @@ namespace Assets.Scripts.Often
             foreach (var player in active) if (player) player.Stop();
         }
 
-        public void Stop() { if (voice) voice.Stop(); }
+        public void Stop() { repeatAt=-1; if (voice) voice.Stop(); }
         void OnEnable() => active.Add(this);
         void OnDisable() { Stop(); active.Remove(this); }
         void OnDestroy() => active.Remove(this);
@@ -64,9 +69,13 @@ namespace Assets.Scripts.Often
         void OnApplicationPause(bool paused) { if (paused) Stop(); }
         void Update()
         {
-            if (!voice || !voice.isPlaying) return;
-            if (GameAudio.Muted || !Application.isFocused) Stop();
-            else voice.volume = GameAudio.GameVolume * .55f;
+            if (!voice || (!voice.isPlaying && repeatAt<0)) return;
+            if (GameAudio.Muted || !Application.isFocused) { Stop();return; }
+            voice.volume = GameAudio.GameVolume * .55f;
+            if(repeatAt>=0 && AudioSettings.dspTime>=repeatAt) {
+                repeatAt=-1; // One repeat only; replay/Hide/disable cancels the pending call.
+                voice.Play();PlaybackCount++;
+            }
         }
     }
 }

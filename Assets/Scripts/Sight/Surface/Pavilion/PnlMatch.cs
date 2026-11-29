@@ -114,6 +114,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
 
         private void Awake()
         {
+            MatchViewportLayout.Install(transform);
             Instance = this;
 
             // Retired developer diagnostics (white boxes, local-turn and waiting flags).

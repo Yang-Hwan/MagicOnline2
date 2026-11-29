@@ -28,7 +28,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         bool CanComputerAim => isActiveAndEnabled && IsComputerTurn && PoolCoach.Instance.isMatchTimePlay &&
             PoolCoach.Instance.calculateTime && !PoolLogic.gameState.gameIsComplete && !PoolCoach.Instance.PracticeTimedOut &&
             !inMove && !scatterPending && !recordingShot && !shotController.IsShotAnimating && !IsPracticeReplay &&
-            !IsBallPlacement && !replayLoadMode && !replaySavePanelOpen && !PracticeToolsVisible && Time.timeScale > 0;
+            !IsBallPlacement && !replayLoadMode && !replaySavePanelOpen && Time.timeScale > 0;
 
         public void SetComputerOpponentEnabled(bool enabled)
         {
@@ -82,12 +82,12 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 if(!Valid())yield break;
                 computerPrediction=new ShotPrediction(this);
                 var candidates=ComputerShotPlanner.Candidates(ballcs,1,ComputerShotPlanner.PlayingArea(this),PoolCoach.Instance.Configuration.CushionCount);
-                // Verify a very gentle fallback too, so rejecting thin routes cannot select
-                // an unverified candidate when the search budget expires.
-                candidates.Insert(0,new MatchShotCommand{seat=1,yaw=0,power=.001f,followThrough=ShotCtrl.DefaultFollowThrough});
+                // Try visible, centre-ball fallback shots first. They still go through
+                // the same collision/thickness validation as every scoring route.
+                candidates.InsertRange(0,ComputerShotPlanner.SafeFallbacks(ballcs,1));
                 MatchShotCommand best=null;
                 float bestScore=float.NegativeInfinity;
-                float started=Time.realtimeSinceStartup, deadline=started+18f;
+                float started=Time.realtimeSinceStartup, deadline=started+6f;
                 long frameStart=System.Diagnostics.Stopwatch.GetTimestamp();
                 double FrameMs() => (System.Diagnostics.Stopwatch.GetTimestamp()-frameStart)*1000.0/System.Diagnostics.Stopwatch.Frequency;
                 double FrameBudget() => System.Math.Max(10,System.Math.Min(28,Time.unscaledDeltaTime*650));
@@ -130,16 +130,27 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                     if(FrameMs()>=FrameBudget()){yield return null;frameStart=System.Diagnostics.Stopwatch.GetTimestamp();}
                 }
                 ComputerBestScore=bestScore;
-                if(best==null)yield break; // Never execute a rejected or unfinished route.
+                if(best==null) {
+                    ComputerSearchSeconds=Time.realtimeSinceStartup-started;
+                    LogComputerSearch();
+                    if(Valid()) {
+                        PoolLogic.Instance.ShotEnded();
+                        PoolCoach.Instance.ChangeTurnReady();
+                        PoolCoach.Instance.SetMatchInfo("컴퓨터가 안전한 경로를 찾지 못해 차례를 넘겼습니다");
+                    }
+                    yield break; // Do not restart the same rejected search every frame.
+                }
                 var inaccurate=ComputerShotPlanner.ApplyAccuracy(best,computerAccuracyRandom,ComputerSkill);
                 if(!ReferenceEquals(inaccurate,best)) {
                     computerPrediction.Begin(1,shotController.BuildOnlineImpulse(inaccurate),24f,80f,
                         caromCushions:PoolCoach.Instance.Configuration.CushionCount);
-                    while(!computerPrediction.Advance(FrameBudget(),2048)) {
+                    bool accuracyComplete=false;
+                    while(Time.realtimeSinceStartup<deadline) {
+                        if(computerPrediction.Advance(FrameBudget(),2048)){accuracyComplete=true;break;}
                         yield return null;if(!Valid())yield break;
                     }
-                    // Execution error must not reintroduce a forbidden thin hit.
-                    if(computerPrediction.MinimumObjectThickness>=ComputerShotPlanner.MinimumObjectThickness)best=inaccurate;
+                    // Keep the verified shot when optional error checking runs out of time.
+                    if(accuracyComplete && ComputerShotPlanner.AllowedRoute(computerPrediction))best=inaccurate;
                 }
                 LastComputerShot=best;
                 ComputerSearchSeconds=Time.realtimeSinceStartup-started;

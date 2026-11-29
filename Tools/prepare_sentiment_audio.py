@@ -170,10 +170,8 @@ def main():
         mix(x, heavy_wall_hit(start, end), time, gain)
     save('s5_10', '큰 망치로 벽을 강하게 3번 타격', x, [.35, 1, 1.65], 'CC0 sledgehammer wall-demolition recording edit', peak=.72)
 
-    cry = cut('child_cry', 33.4, 37.2, trim=True)
-    cry = sosfilt(butter(3, 120, btype='highpass', fs=RATE, output='sos'), cry)
-    x = np.zeros(round(1.6 * RATE)); mix(x, cry, .12)
-    save('s5_11', '유아 울음 (5살 정도 느낌)', x, [.12], 'CC0 preschool child crying edit; source describes approximately four years old')
+    save('s5_11', '울음 (사용자 제공 음원)', read('user_s5_11'), [0],
+         'Full audio from user-provided GOMCAM 20261129_0619490412.mp4; original pitch and speed')
 
     x = np.zeros(round(1.25 * RATE)); mix(x, cut('crow', 0, .633), .2)
     save('s5_4', '까마귀 까아', x, [.2], 'CC0 recording edit')

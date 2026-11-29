@@ -30,7 +30,7 @@ namespace Assets.Scripts.Often
         bool returnRequested, sawOpponent;
         float originalTimeScale;
         Canvas overlay;
-        TMP_Text notice;
+        OpponentArrivalNotice notice;
         public static void Enter(PnlLobby lobby)
         {
             if (!lobby || !CanEnter || !Application.CanStreamedLevelBeLoaded(PracticeSceneFlow.ScenePath)) return;
@@ -78,13 +78,8 @@ namespace Assets.Scripts.Often
             go.transform.SetParent(transform,false);
             overlay = go.GetComponent<Canvas>();overlay.renderMode = RenderMode.ScreenSpaceOverlay;overlay.sortingOrder = 32760;
             var scaler=go.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1600,900);
-            var panel=new GameObject("Shade",typeof(RectTransform),typeof(Image));panel.transform.SetParent(go.transform,false);
-            var rect=panel.GetComponent<RectTransform>();rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=rect.offsetMax=Vector2.zero;
-            panel.GetComponent<Image>().color=new Color(.015f,.025f,.04f,.78f);
-            var label=new GameObject("Arrival",typeof(RectTransform),typeof(TextMeshProUGUI));label.transform.SetParent(panel.transform,false);
-            rect=label.GetComponent<RectTransform>();rect.anchorMin=new Vector2(.08f,.3f);rect.anchorMax=new Vector2(.92f,.7f);rect.offsetMin=rect.offsetMax=Vector2.zero;
-            notice=label.GetComponent<TextMeshProUGUI>();notice.font=Resources.Load<TMP_FontAsset>("Common/Fonts/Asset/NanumBarunGothic SDF");
-            notice.fontSize=64;notice.enableAutoSizing=true;notice.fontSizeMin=32;notice.fontSizeMax=64;notice.alignment=TextAlignmentOptions.Center;notice.color=new Color(1,.91f,.62f);notice.raycastTarget=false;
+            scaler.screenMatchMode=CanvasScaler.ScreenMatchMode.Expand;
+            notice=go.AddComponent<OpponentArrivalNotice>();notice.Build();
         }
         void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
@@ -124,10 +119,10 @@ namespace Assets.Scripts.Often
                 if(sawOpponent && Connected)
                 {
                     BuildNotice();
-                    float end=Time.realtimeSinceStartup+1.5f;
-                    while(Time.realtimeSinceStartup<end && Connected)
+                    float started=Time.realtimeSinceStartup;
+                    while(Time.realtimeSinceStartup-started<OpponentArrivalNotice.Duration && Connected)
                     {
-                        notice.text=HasOpponent ? "상대가 입장했습니다!\n<size=36>대전을 준비합니다.</size>" : "상대가 나갔습니다.\n<size=36>대기방으로 돌아갑니다.</size>";
+                        notice.Present(Time.realtimeSinceStartup-started,HasOpponent);
                         yield return null;
                     }
                 }

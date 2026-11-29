@@ -19,6 +19,23 @@ namespace Assets.Scripts.Exert.Network
 
         // Cosmetic waiting-room preview only; gameplay still uses the server match snapshot.
         const string LoungePortraitKey = "equippedNeutralPortrait";
+        const string LoungeLevelKey = "loungePlayerLevel";
+        public void SetLoungeLevel(int level)
+        {
+            var player = PhotonNetwork.LocalPlayer;
+            if (!PhotonNetwork.InRoom || player == null || level < 1) return;
+            if (player.CustomProperties[LoungeLevelKey] is int current && current == level) return;
+            player.SetCustomProperties(new ExitGames.Client.Photon.Hashtable { [LoungeLevelKey] = level });
+        }
+        public int? LoungeOpponentLevel
+        {
+            get
+            {
+                if (!PhotonNetwork.InRoom) return null;
+                var opponent = PhotonNetwork.PlayerList.FirstOrDefault(p => !p.IsLocal && !p.IsInactive);
+                return opponent?.CustomProperties[LoungeLevelKey] is int level && level > 0 ? level : (int?)null;
+            }
+        }
         public void SetLoungePortrait(string asset)
         {
             var player = PhotonNetwork.LocalPlayer;

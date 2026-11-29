@@ -173,6 +173,15 @@
       "retrieved": "2026-11-28",
       "duration": 0.6826757369614512,
       "usage": "ScoreCoin.wav; full extracted audio, original pitch"
+    },
+    {
+      "name": "user_s5_11",
+      "source_filename": "GOMCAM 20261129_0619490412.mp4",
+      "source_sha256": "28697d5f3eb3e413f403ee8ae603347ebd409a94ddd4344c6544144d8163549d",
+      "license": "User-provided recording; not CC0",
+      "retrieved": "2026-11-29",
+      "duration": 3.3066666666666666,
+      "usage": "s5_11.wav; full extracted audio, original pitch and speed, matched effect volume"
     }
   ]
 }

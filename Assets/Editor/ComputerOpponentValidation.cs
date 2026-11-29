@@ -52,7 +52,7 @@ public static class ComputerOpponentValidation
         {
             SessionState.SetBool(Key,false);Application.runInBackground=SessionState.GetBool(Key+".Background",false);
             string original=SessionState.GetString(Key+".Scene","");if(!string.IsNullOrEmpty(original))EditorSceneManager.OpenScene(original);
-            if(!SessionState.GetBool(Key+".Failed",false))File.WriteAllText(Report,$"PASS: {SessionState.GetInt(Key+".Checks",0)} checks. 3/4 ball automatic computer shots, input lock, tools/replay suspension, opponent toggle, legacy practice configuration.");
+            if(!SessionState.GetBool(Key+".Failed",false))File.WriteAllText(Report,$"PASS: {SessionState.GetInt(Key+".Checks",0)} checks. 3/4 ball automatic computer shots, input lock, tools-open play and replay suspension, opponent toggle, legacy practice configuration.");
         }
     }
     static void Tick()
@@ -67,7 +67,15 @@ public static class ComputerOpponentValidation
         {
             double elapsed=EditorApplication.timeSinceStartup-changed;
             if(elapsed>(phase==8?420:60))throw new Exception($"Computer opponent timed out: balls={balls}, phase={phase}");
-            if(phase==0){Check(!MatchConfiguration.Practice(4).HasComputerOpponent,"Legacy practice changed");Configure(4);}
+            if(phase==0){
+                Check(ComputerShotPlanner.ForbiddenBankRoute(1,2,false),"One bank/object/rail/object accepted");
+                Check(ComputerShotPlanner.ForbiddenBankRoute(3,4,false),"Multiple banks/object/rail/object accepted");
+                Check(!ComputerShotPlanner.ForbiddenBankRoute(1,3,true),"Ticky exception rejected");
+                Check(!ComputerShotPlanner.ForbiddenBankRoute(3,3,false),"Banks/object/object rejected");
+                Check(!ComputerShotPlanner.ForbiddenBankRoute(0,3,false),"Object-first route rejected");
+                Check(!ComputerShotPlanner.ForbiddenBankRoute(1,-1,false),"Missing second object treated as complete");
+                Check(!MatchConfiguration.Practice(4).HasComputerOpponent,"Legacy practice changed");Configure(4);
+            }
             else if(phase==1)
             {
                 manager=UnityEngine.Object.FindAnyObjectByType<PhysicsMng>();
@@ -107,11 +115,20 @@ public static class ComputerOpponentValidation
                 typeof(PhysicsMng).GetMethod("TogglePracticeTools",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(manager,null);
                 manager.SetComputerOpponentEnabled(true);Next(5);
             }
-            else if(phase==5 && elapsed>.8)
+            else if(phase==5 && manager.ComputerShotsPlayed>beforeShots)
             {
-                Check(manager.PracticeToolsVisible && !manager.ComputerIsThinking && manager.ComputerShotsPlayed==beforeShots,"Tools did not suspend computer");
-                manager.OpenReplaySlots();
-                typeof(PhysicsMng).GetMethod("TogglePracticeTools",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(manager,null);Next(6);
+                Check(manager.PracticeToolsVisible,"Tools unexpectedly closed");
+                Check(manager.LastComputerShot.power>=.15f,"Invisible fallback shot selected");
+                Check(manager.ComputerSearchSeconds<8,"Computer search exceeded response budget");
+                Next(9);
+            }
+            else if(phase==9)
+            {
+                if(manager.inMove||manager.GetComponent<ShotCtrl>().IsShotAnimating||!PoolCoach.Instance.calculateTime)return;
+                manager.SetComputerOpponentEnabled(false);
+                PoolPlayer.SetTurn(1);PoolCoach.Instance.TurnChanged();beforeShots=manager.ComputerShotsPlayed;
+                manager.SetComputerOpponentEnabled(true);
+                manager.OpenReplaySlots();Next(6);
             }
             else if(phase==6 && elapsed>.8)
             {

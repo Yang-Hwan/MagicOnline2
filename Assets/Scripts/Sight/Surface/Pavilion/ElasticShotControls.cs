@@ -181,7 +181,11 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             low.y=fixedOrigin-powerTravelPixels;
             dragScale=projectedHeight*.7f/powerTravelPixels;
             followDragScale=projectedHeight*LegacyFollowTravel/(PowerTravel+FollowTravel)/followTravelPixels;
-            screenRect=new Rect(camera.pixelRect.xMin+10*uiScale,low.y,width,powerTravelPixels+followTravelPixels);
+            // The table keeps its centred 16:9 composition on wider displays.
+            // Anchor the controls to that composition, not the physical screen edge.
+            // screenRect also drives touch hit testing and the opponent cover position.
+            float tableInset=Mathf.Max(0,(camera.pixelWidth-camera.pixelHeight*(16f/9f))*.5f);
+            screenRect=new Rect(camera.pixelRect.xMin+tableInset+10*uiScale,low.y,width,powerTravelPixels+followTravelPixels);
             if(!shown){shown=true;canvasRoot.gameObject.SetActive(true);}
             Active=this;
             foreach(var r in oldRenderers)if(r)r.enabled=false;

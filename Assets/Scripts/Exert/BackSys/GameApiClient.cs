@@ -26,6 +26,24 @@ namespace Assets.Scripts.Exert.BackSys
         static Tokens tokens;
         static int generation;
         static string baseUrl;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetForPlaySession()
+        {
+            // Also reset when Enter Play Mode has domain reload disabled.
+            Clear();
+            baseUrl = null;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            OfflineForDevelopmentTest = false;
+#endif
+        }
+#if UNITY_EDITOR
+        public static void ReloadEndpointForEditor()
+        {
+            if (Application.isPlaying) throw new InvalidOperationException("Stop Play Mode before switching API servers.");
+            Clear();
+            baseUrl = null;
+        }
+#endif
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         // Local integration fault injection; never compiled into release players.
         public static bool OfflineForDevelopmentTest { get; set; }

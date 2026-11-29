@@ -31,7 +31,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             requiredCaromCushions=caromCushions;
             accelerateCaromFlight=accelerateCarom;
             ClosestFirstBallDistance=ClosestSecondBallDistance=float.PositiveInfinity;
-            HitBallMask=0;RailContacts=0;RailsAtSecondBall=-1;MinimumObjectThickness=1;
+            HitBallMask=0;RailContacts=0;RailsAtSecondBall=-1;MinimumObjectThickness=1;RailsBeforeFirstObject=-1;RailsAtSecondObject=-1;FirstObjectIsTicky=false;firstObjectId=-1;
             Cancel();ContactPathIndex=-1;FirstContactDistance=-1;PathDistance=0;FreeFlightSteps=0;ContactSolverSteps=0;resolvedContact=false;contactReleaseSteps=0;work=CalculateSteps(cue,impulse,maxTime,maxDistance,firstContactOnly,afterContactLength);
         }
         public bool Advance(double budgetMilliseconds=2,int maxTicks=16)
@@ -52,6 +52,11 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         public readonly List<Vector3> timedCuePath = new List<Vector3>();
         public int HitBallMask { get; private set; }
         public float MinimumObjectThickness { get; private set; } = 1;
+        public int RailsBeforeFirstObject { get; private set; } = -1;
+        public int RailsAtSecondObject { get; private set; } = -1;
+        public bool FirstObjectIsTicky { get; private set; }
+        int firstObjectId=-1;
+        Assets.Scripts.Often.ThreeCushionShotTrace.Contact leadingRail;
         public int RailContacts { get; private set; }
         public int RailsAtSecondBall { get; private set; } = -1;
         public float ClosestFirstBallDistance { get; private set; } = float.PositiveInfinity;
@@ -129,6 +134,12 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             if (!simulatingShot || index!=cueIndex)return;
             if(collision.collider.gameObject.layer==LayerMask.NameToLayer("Board")) {
                 RailContacts++;
+                if(firstObjectId<0 && collision.contactCount>0) {
+                    var railNormal=collision.GetContact(0).normal;
+                    int rail=Mathf.Abs(railNormal.x)>Mathf.Abs(railNormal.z)?(railNormal.x>0?0:1):(railNormal.z>0?2:3);
+                    leadingRail=new Assets.Scripts.Often.ThreeCushionShotTrace.Contact{
+                        rail=rail,position=Assets.Scripts.Often.ThreeCushionShotTrace.Plane(balls[index].position)};
+                }
                 MarkFirstContact();
                 if(manager.FollowThroughProfileActive && strokeSpinPersistence>=0)
                     FollowThroughProfile.ApplySecondRailEnglish(ref strokeRailHits, balls[index], collision,
@@ -140,6 +151,16 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             if(balls.Length!=4 || other.index>=2)
                 MinimumObjectThickness=Mathf.Min(MinimumObjectThickness,
                     ComputerShotPlanner.ObjectThickness(impactIncomingVelocity,balls[other.index].position-balls[index].position));
+            if(balls.Length!=4 || other.index>=2) {
+                if(firstObjectId<0) {
+                    firstObjectId=other.index;RailsBeforeFirstObject=RailContacts;
+                    FirstObjectIsTicky=Assets.Scripts.Often.ThreeCushionShotTrace.IsTickyApproach(RailContacts,leadingRail,
+                        new Assets.Scripts.Often.ThreeCushionShotTrace.Contact {
+                            position=Assets.Scripts.Often.ThreeCushionShotTrace.Plane(balls[index].position),
+                            target=Assets.Scripts.Often.ThreeCushionShotTrace.Plane(balls[other.index].position),
+                            incoming=Assets.Scripts.Often.ThreeCushionShotTrace.Plane(impactIncomingVelocity),radius=radii[index]});
+                } else if(other.index!=firstObjectId && RailsAtSecondObject<0)RailsAtSecondObject=RailContacts;
+            }
             int previousMask=HitBallMask;
             HitBallMask |= 1 << other.index;
             if(previousMask!=0 && HitBallMask!=previousMask && RailsAtSecondBall<0)RailsAtSecondBall=RailContacts;

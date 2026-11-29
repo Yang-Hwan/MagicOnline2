@@ -117,11 +117,7 @@ namespace Assets.Scripts.Often
                 if(radius>0 && (normalGap<=maxGap || Mathf.Approximately(normalGap,maxGap)))
                 {
                     if(!AimsIntoCushionGap(rail,objectContact)) return ThreeCushionTechnique.Kick;
-                    Vector2 inward=InwardNormal(rail.rail);
-                    float targetCenterGap=Vector2.Dot(offset,inward)+radius;
-                    if(targetCenterGap<3.5f*radius && Vector2.Distance(rail.position,objectContact.position)<6f*radius &&
-                        Vector2.Dot(objectContact.position-objectContact.target,inward)<-.25f*radius)
-                        return ThreeCushionTechnique.Ticky;
+                    if(IsTickyApproach(leading,rail,objectContact))return ThreeCushionTechnique.Ticky;
                 }
                 // Include the leading bank cushion: bank -> object -> adjacent rail -> bank rail.
                 // As with Return, later cushions before the scoring object do not erase the route.
@@ -211,6 +207,19 @@ namespace Assets.Scripts.Often
             if(firstLong && Mathf.Abs(Vector2.Dot(approach,cloth.size.x>=cloth.size.z?Vector2.right:Vector2.up))>.65f)
                 return ThreeCushionTechnique.Back;
             return ThreeCushionTechnique.Side;
+        }
+        // Shared by the technique title and the computer's physical route filter.
+        public static bool IsTickyApproach(int leading,Contact rail,Contact ball)
+        {
+            if(leading!=1 || rail.rail<0 || ball.radius<=0)return false;
+            var offset=ball.target-rail.position;
+            float gap=Mathf.Abs(rail.rail<2?offset.x:offset.y),radius=ball.radius;
+            if(gap>4*radius && !Mathf.Approximately(gap,4*radius))return false;
+            if(!AimsIntoCushionGap(rail,ball))return false;
+            var inward=InwardNormal(rail.rail);
+            return Vector2.Dot(offset,inward)+radius<3.5f*radius &&
+                Vector2.Distance(rail.position,ball.position)<6*radius &&
+                Vector2.Dot(ball.position-ball.target,inward)<-.25f*radius;
         }
         static float Cross(Vector2 a,Vector2 b) => a.x*b.y-a.y*b.x;
         static Vector2 InwardNormal(int rail) =>

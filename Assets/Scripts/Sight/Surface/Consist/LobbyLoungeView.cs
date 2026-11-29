@@ -21,7 +21,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
         TMP_FontAsset font;
         Material material;
         TMP_Text sourceTitle, sourceStatus, sourceSelf, sourceOther;
-        TMP_Text title, status, hint, selfName, otherName, level, selfState, otherState;
+        TMP_Text title, status, hint, selfName, otherName, level, otherLevel;
         TMP_Text ball, fee, target, duration;
         Button cancel, sourceCancel, practice;
         WaitingLights waitingLights;
@@ -65,11 +65,15 @@ namespace Assets.Scripts.Sight.Surface.Consist
             design.anchoredPosition = Vector2.zero;
             var background = Node("LoungeBackground", design, 0, 0, Width, Height).gameObject.AddComponent<RawImage>();
             background.texture = art; background.raycastTarget = false;
+            // Only local card artwork patches change; the room and painted frames stay original.
+            CardArtwork("SelfBrushstrokes", design, 463, 557, 275, 140, 463, 557);
+            CardArtwork("OtherBrushstrokes", design, 944, 569, 273, 128, 944, 569);
             // Replace only the printed faces inside the lounge artwork's rectangular borders.
-            var selfCard = Panel("SelfPortraitCard", 513, 376, 175, 175, new Color(.32f,.25f,.12f));
+            var selfCard = Panel("SelfPortraitCard", 513, 376, 175, 175, new Color(.15f,.23f,.31f));
             var otherCard = Panel("OtherPortraitCard", 992, 376, 176, 185, new Color(.15f,.23f,.31f));
             RematchAvatarShape.AddGraffiti(selfCard.rectTransform, false);
             RematchAvatarShape.AddGraffiti(otherCard.rectTransform, true);
+            selfCard.GetComponentInChildren<RawImage>().color = otherCard.GetComponentInChildren<RawImage>().color;
             selfPortrait = Portrait(selfCard.rectTransform);
             selfEquipment = selfPortrait.gameObject.AddComponent<EquipmentPortrait>();
             otherPortrait = Portrait(otherCard.rectTransform);
@@ -80,11 +84,11 @@ namespace Assets.Scripts.Sight.Surface.Consist
             fee = Label("EntryCoin", 566, 228, 254, 36, 27, Color.white);
             target = Label("Target", 844, 228, 197, 36, 27, Color.white);
             duration = Label("Duration", 1067, 228, 258, 36, 27, Color.white);
-            selfName = Label("SelfName", 490, 557, 228, 51, 34, Color.white);
-            level = Label("SelfLevel", 510, 610, 188, 28, 24, Color.white);
-            selfState = Label("SelfState", 495, 648, 208, 37, 26, Color.white);
-            otherName = Label("OtherName", 965, 572, 233, 47, 33, Color.white);
-            otherState = Label("OtherState", 977, 633, 208, 38, 25, new Color(.7f, .8f, .9f));
+            // Center each label within its original painted brushstroke, not a shared screen row.
+            selfName = Label("SelfName", 487, 595, 226, 42, 32, Color.white);
+            level = Label("SelfLevel", 507, 653, 186, 29, 23, new Color(.72f,.87f,.94f));
+            otherName = Label("OtherName", 967, 607, 226, 42, 32, Color.white);
+            otherLevel = Label("OtherLevel", 987, 665, 186, 29, 23, new Color(.72f,.87f,.94f));
             // Solid text backing, wider than the painted bands for long status/error messages.
             Panel("StatusBacking", 550, 750, 575, 45, new Color(.025f, .03f, .035f));
             Panel("HintBacking", 545, 799, 585, 34, new Color(.025f, .03f, .035f));
@@ -122,6 +126,15 @@ namespace Assets.Scripts.Sight.Surface.Consist
             Refresh();
         }
         GameObject practiceLabel;
+
+        void CardArtwork(string name, Transform parent, float x, float y, float w, float h, float sourceX, float sourceY)
+        {
+            var patch = Node(name, parent, x, y, w, h).gameObject.AddComponent<RawImage>();
+            patch.texture = Resources.Load<Texture2D>("Menu/waiting-lounge-spaced");
+            patch.uvRect = new Rect(sourceX / Width, (Height - sourceY - h) / Height, w / Width, h / Height);
+            patch.raycastTarget = false;
+        }
+
 
         void OnEnable()
         {
@@ -195,6 +208,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
             duration.text = hall == null ? "—" : "제한시간 " + hall.MatchTotMin + "분";
             selfName.text = sourceSelf.text;
             level.text = "Lv." + BackendGame.Instance.UserMainData.LvVel;
+            if (Application.isPlaying && net is PunNetwork levelRoom)
+                levelRoom.SetLoungeLevel(BackendGame.Instance.UserMainData.LvVel);
             bool opponent = !string.IsNullOrWhiteSpace(sourceOther.text);
             int localSeat = net is PunNetwork room ? room.LoungeLocalSeat : 0;
             var fallback = MatchAvatarReactions.NeutralForSeat(localSeat);
@@ -207,11 +222,11 @@ namespace Assets.Scripts.Sight.Surface.Consist
             bool knownOpponent = opponent && (opponentAsset != null || !Application.isPlaying || !(net is PunNetwork));
             ApplyOtherPortrait(opponentAsset, knownOpponent ? MatchAvatarReactions.NeutralForSeat(1 - localSeat) : null);
             otherName.text = opponent ? sourceOther.text : "상대 대기 중";
-            otherState.text = opponent ? "입장 완료" : "빈 자리";
+            int? opponentLevel = opponent && net is PunNetwork levelNetwork ? levelNetwork.LoungeOpponentLevel : null;
+            otherLevel.text = opponent ? "Lv." + (opponentLevel?.ToString() ?? "—") : "";
             var state = sourceStatus.text ?? "";
             bool error = state.Contains("실패") || state.Contains("끊김");
             waitingLights.SetWaiting(!error && (state == "상대 대기" || state == "입장 중" || state == "상대 확인 중" || state == "새 경기장 준비 중"));
-            selfState.text = error ? "연결 확인" : state == "입장 중" ? "입장 중" : "입장 완료";
             if (int.TryParse(state, out int seconds))
             {
                 status.text = seconds > 0 ? seconds + "초 후 경기가 시작됩니다." : "경기를 시작합니다.";
