@@ -73,6 +73,12 @@ app.Use(async (context, next) => {
     { context.Response.StatusCode = 409; await context.Response.WriteAsJsonAsync(new { Code = "DataConflict" }); }
     catch (Exception e) when (e is ArgumentException or InvalidOperationException or KeyNotFoundException or UnauthorizedAccessException)
     {
+        // Log diagnostic locations, never credentials, cookies, request bodies or exception messages.
+        if (e is InvalidOperationException)
+            app.Logger.LogError("Request rejected: {Type}; Path={Path}; Scheme={Scheme}; ForwardedHeadersEnabled={ForwardedHeadersEnabled}; HttpsForwarded={HttpsForwarded}; Stack={Stack}",
+                e.GetType().Name, context.Request.Path, context.Request.Scheme,
+                builder.Configuration["FORWARDEDHEADERS_ENABLED"] ?? Environment.GetEnvironmentVariable("ASPNETCORE_FORWARDEDHEADERS_ENABLED") ?? "unset",
+                context.Request.Headers["X-Forwarded-Proto"].ToString().Equals("https", StringComparison.OrdinalIgnoreCase), e.StackTrace);
         context.Response.StatusCode = e is UnauthorizedAccessException ? 403 : e is KeyNotFoundException ? 404 : 409;
         await context.Response.WriteAsJsonAsync(new { Code = "RequestRejected" });
     }
@@ -127,5 +133,11 @@ app.MapPost("/api/matches/{id}/coins", (string id, CoinCheckpoint report, Claims
 app.MapPost("/api/matches/{id}/surrender", (string id, ClaimsPrincipal user, SettlementService service) => Results.Ok(service.Surrender(id, UserId(user).ToString()))).RequireAuthorization();
 app.MapPost("/api/matches/{id}/disconnect", (string id, ClaimsPrincipal user, SettlementService service) => Results.Ok(service.EvaluateDisconnect(id, UserId(user).ToString()))).RequireAuthorization();
 await app.Services.GetRequiredService<Database>().Migrate();
+if (args.Contains("--create-admin"))
+{
+    Environment.ExitCode = await AdminBootstrap.Run(app.Services.GetRequiredService<AdminAccounts>());
+    await app.DisposeAsync();
+    return;
+}
 if (!args.Contains("--migrate-only")) await app.RunAsync();
 static Guid UserId(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
