@@ -13,7 +13,7 @@ public sealed partial class AdminChartService(Database db)
 {
     public static ChartField[] Fields(string name) => name switch {
         "PostReward" => PostRewardChart.Fields,
-        "SkillMatch" => [new("HallIdx","경기장 코드"), new("MatchBall","종목 (3 / 4)"), new("TargetHit","목표 점수"), new("PrizeCoin","입장료 (Coin)"), new("MaxCoin","최대 Coin"), new("HallName","경기장 이름",false), new("MatchTotMin","경기 시간 (분)"), new("MatchCushion","쿠션 수 (0~3)"), new("FinishMission","마무리 미션 (0~3)")],
+        "SkillMatch" => [new("HallIdx","경기장 코드"), new("MatchBall","종목 (3 / 4)"), new("TargetHit","목표 점수"), new("PrizeCoin","입장료 (Coin)"), new("MaxCoin","최대 Coin"), new("HallName","경기장 이름",false), new("ArenaTier","경기장 표시 등급"), new("ArenaImage","경기장 입구 이미지",false,true), new("MatchTotMin","경기 시간 (분)"), new("MatchCushion","쿠션 수 (0~3)"), new("FinishMission","마무리 미션 (0~3)")],
         "Attendance" => [new("DayNum","출석 일차"), new("RewardType","보상 종류 (1: Coin / 2: Jem)"), new("RewardVal","보상 수량")],
         "CommonCode" => [new("GrpCd","그룹 코드",false), new("ComCd","공통 코드",false), new("Ord","그룹 내 정렬 순서 (Ord)"), new("ComVal","값 1"), new("ComVal2","값 2"), new("Info","설명",false), new("IsUse","사용 여부 (Y / N)",false)],
         _ => throw new ApiFault(404,"차트를 찾을 수 없습니다.")
@@ -76,6 +76,8 @@ public sealed partial class AdminChartService(Database db)
         foreach (var f in fields)
         {
             var value = (values.GetValueOrDefault(f.Key,"") ?? "").Trim();
+            // Older charts and transfer files predate visual arena tiers.
+            if (name == "SkillMatch" && f.Key == "ArenaTier" && value.Length == 0) value = "0";
             if (f.Optional && value.Length==0) { edited[f.Key]=null; continue; }
             if (f.Numeric)
             {
@@ -95,6 +97,9 @@ public sealed partial class AdminChartService(Database db)
         void Require(bool condition,string message) { if (!condition) throw new ApiFault(400,message); }
         if (name == "SkillMatch")
         {
+            var image = edited["ArenaImage"]?.ToString();
+            Require(string.IsNullOrEmpty(image) || System.Text.RegularExpressions.Regex.IsMatch(image,@"^(/shop-images/uploads/[a-f0-9]{64}|/arena-images/[0-4]-2)\.png$"),"경기장 이미지는 제공된 입구 이미지나 업로드한 PNG에서 선택해 주세요.");
+            Require(N("ArenaTier") is >=0 and <=4,"경기장 등급은 입문부터 마스터까지 선택해 주세요.");
             Require(N("HallIdx")>0 && N("MatchBall") is 3 or 4 && N("TargetHit")>0,"경기장 코드는 양수, 종목은 3 또는 4, 목표 점수는 양수여야 합니다.");
             Require(N("PrizeCoin")>=0 && N("PrizeCoin")<=long.MaxValue/2 && N("MaxCoin")>=N("PrizeCoin"),"입장료는 0 이상이어야 하며 최대 Coin 이하여야 합니다.");
             Require(N("MatchTotMin")>0 && N("MatchTotMin")<=int.MaxValue/60 && N("MatchCushion") is >=0 and <=3 && (N("MatchBall")!=4 || N("MatchCushion")==0) && N("FinishMission") is >=0 and <=3,"경기 시간·쿠션 수·마무리 미션을 확인해 주세요. 4구의 쿠션 수는 0입니다.");

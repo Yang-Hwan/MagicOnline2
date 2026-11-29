@@ -16,6 +16,8 @@ namespace Assets.Scripts.Prack.BackSys.ChartData
         public long PrizeCoin;          // 기본입장료
         public long MaxCoin;            // 
         public string HallName;         // 경기장명
+        public int ArenaTier;           // 표시 등급: 0 입문, 1 초급, 2 중급, 3 고급, 4 마스터 (입장 제한과 무관)
+        public string ArenaImage;       // 선택 PNG 업로드 경로. 없으면 등급별 기본 입구 이미지
         public int MatchTotMin;         // 대전시간 
         public int MatchCushion;         // 대전쿠션
         public int FinishMission;         // 마무리미션

@@ -13,7 +13,11 @@ namespace Assets.Scripts.Sight.Surface.Consist
         sealed class ArenaCard
         {
             public RectTransform Root,Swing;
-            public RawImage Blue,Gold;
+            public Graphic Blue,Gold;
+            public RawImage Entrance;
+
+            public RawImage TierBadge;
+            public string ImageBinding;
             public Graphic Entry;
             public TMP_Text Title,Status,Prize,Rules,Goal,Time,Finish,Action;
             public int Logical=int.MinValue,Index=-1;
@@ -22,8 +26,37 @@ namespace Assets.Scripts.Sight.Surface.Consist
         readonly List<ArenaCard> arenaCards=new List<ArenaCard>();
         ArenaSnapCarousel arenaCarousel;
         Texture2D arenaAtlas;
-        TMP_Text arenaPage;
-        int lastArenaPage=-1;
+        Sprite arenaBlueFrame;
+        Material arenaSelectionMaterial;
+        ArenaRoundedGraphic Rounded(string name,Transform parent,Rect area,float radius,Color tint)
+        {
+            var graphic=Node(name,parent,area.x,area.y,area.width,area.height).gameObject.AddComponent<ArenaRoundedGraphic>();
+            graphic.Radius=radius;graphic.color=tint;graphic.raycastTarget=false;return graphic;
+        }
+        RawImage ApprovedArenaArt(string name,Transform parent,Rect area,Rect source)
+        {
+            var texture=Resources.Load<Texture2D>("Menu/Arenas/ApprovedControls");
+            var image=Art(name,parent,texture,area.x,area.y,area.width,area.height);
+            image.uvRect=new Rect(source.x/1672,1-(source.y+source.height)/941,source.width/1672,source.height/941);
+            return image;
+        }
+        Image ArenaFrame(Transform parent,bool gold)
+        {
+            if(!arenaAtlas)arenaAtlas=Resources.Load<Texture2D>("Menu/Arenas/Cards");
+            var sprite=arenaBlueFrame;
+            if(!sprite){
+                var r=new Rect(96,110,514,790);
+                sprite=Sprite.Create(arenaAtlas,new Rect(r.x,1254-r.y-r.height,r.width,r.height),Vector2.one*.5f,100,0,SpriteMeshType.FullRect,new Vector4(35,140,35,285));
+                arenaBlueFrame=sprite;
+            }
+            var image=Node(gold?"Selected Sign":"Blue Sign",parent,0,0,320,587).gameObject.AddComponent<Image>();
+            if(gold) {
+                if(!arenaSelectionMaterial)arenaSelectionMaterial=new Material(Resources.Load<Shader>("Menu/Arenas/SelectionFrame"));
+                image.material=arenaSelectionMaterial;
+                var glow=image.gameObject.AddComponent<Outline>();glow.effectColor=new Color(1,.72f,.05f,.30f);glow.effectDistance=new Vector2(1.5f,1.5f);
+            }
+            image.sprite=sprite;image.type=Image.Type.Sliced;image.pixelsPerUnitMultiplier=1.6f;image.raycastTarget=false;return image;
+        }
         RawImage ArenaArt(string name,Transform parent,Rect area,Rect source)
         {
             if(!arenaAtlas)arenaAtlas=Resources.Load<Texture2D>("Menu/Arenas/Cards");
@@ -33,7 +66,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
         }
         void BuildArenaCarousel()
         {
-            arenaCards.Clear();lastArenaPage=-1;
+            arenaCards.Clear();
             var scene=Resources.Load<Texture2D>("Menu/Arenas/Backdrop");
             if(scene)backplate.texture=scene;
             // Clip at the screen bounds only. The foreground wall's real alpha silhouette
@@ -50,8 +83,6 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 wall.uvRect=new Rect(0,1-835f/941,1,705f/941);
                 wall.raycastTarget=true;wall.gameObject.AddComponent<ArenaWallHitBlocker>();
             }
-            arenaPage=Text("ArenaPagination",body,"",690,729,292,30,22,Yellow);
-            Text("ArenaHint",body,"좌우로 드래그 · 양옆 카드를 누르면 중앙으로 이동",420,771,850,35,23,Color.white,autoSize:true);
             if(BackendChart.skillMatchData.Count==0)
                 Text("NoArena",body,"경기장 정보를 불러오지 못했습니다",480,420,710,80,30,Color.white);
             arenaCarousel.Changed=PositionArenaCards;
@@ -60,33 +91,44 @@ namespace Assets.Scripts.Sight.Surface.Consist
         ArenaCard CreateArenaCard(Transform parent,int slot)
         {
             var c=new ArenaCard();
-            c.Root=Node("Hanging Arena "+slot,parent,0,0,320,560);
+            c.Root=Node("Hanging Arena "+slot,parent,0,0,320,649);
             c.Root.pivot=new Vector2(.5f,1);
             // Rail slider stays level; only the hook and the suspended sign swing below it.
             ArenaArt("Steel Slider",c.Root,new Rect(140,0,39,69),new Rect(320,12,63,110));
-            c.Swing=Node("Suspended Sign",c.Root,160,62,320,498);c.Swing.pivot=new Vector2(.5f,1);
-            c.Blue=ArenaArt("Blue Sign",c.Swing,new Rect(0,0,320,498),new Rect(96,110,514,790));
-            c.Gold=ArenaArt("Selected Sign",c.Swing,new Rect(0,0,320,498),new Rect(619,112,562,806));
-            var content=Node("Live Arena Information",c.Swing,0,-62,320,560);
+            c.Swing=Node("Suspended Sign",c.Root,160,62,320,587);c.Swing.pivot=new Vector2(.5f,1);
+            c.Blue=ArenaFrame(c.Swing,false);c.Gold=ArenaFrame(c.Swing,true);
+            var content=Node("Live Arena Information",c.Swing,0,-62,320,649);
+            var badge=Rounded("Tier Badge Mask",content,new Rect(184,122,122,49),12,Color.white);
+            badge.gameObject.AddComponent<Mask>().showMaskGraphic=false;
+            c.TierBadge=Art("Tier Badge",badge.transform,Resources.Load<Texture2D>("Menu/Arenas/TierBadges"),0,0,122,49);
             c.Title=Text("ArenaTitle",content,"",24,165,272,51,31,Color.white,autoSize:true);
             c.Title.textWrappingMode=TextWrappingModes.NoWrap;
-            c.Status=Text("ArenaPresence",content,"",30,233,260,31,21,Color.white,autoSize:true);
+            Rounded("Information Backing",content,new Rect(20,216,280,344),18,new Color(.015f,.05f,.09f));
+            var entranceMask=Rounded("Entrance Mask",content,new Rect(20,216,280,174),18,Color.white);
+            entranceMask.gameObject.AddComponent<Mask>().showMaskGraphic=false;
+            c.Entrance=Art("Arena Entrance",entranceMask.transform,Resources.Load<Texture2D>("Menu/Arenas/Entrances"),0,0,280,174);
+            Box("Presence Backing",content,20,390,280,28,new Color(.015f,.06f,.10f));
+            c.Status=Text("ArenaPresence",content,"",30,390,260,28,20,Color.white,autoSize:true);
             TMP_Text Row(string label,float y,out TMP_Text value)
             {
-                var caption=Text("Label"+label,content,label,34,y,106,34,22,Color.white,TextAlignmentOptions.Left);
-                value=Text("Value"+label,content,"",139,y,145,34,25,label=="입장"?Yellow:Color.white,TextAlignmentOptions.Right,true);
+                var caption=Text("Label"+label,content,label,34,y,106,29,22,Color.white,TextAlignmentOptions.Left);
+                value=Text("Value"+label,content,"",139,y,145,29,24,Color.white,TextAlignmentOptions.Right,true);
                 value.textWrappingMode=TextWrappingModes.NoWrap;
-                Box("Divider",content,34,y+35,250,1,new Color(.27f,.51f,.62f,.5f));
+                Box("Divider",content,34,y+29,250,1,new Color(.27f,.51f,.62f,.5f));
                 return caption;
             }
-            Row("입장",274,out c.Prize);Row("규칙",316,out c.Rules);
-            Row("목표",358,out c.Goal);Row("제한시간",400,out c.Time);
+            Row("규칙",422,out c.Rules);Row("목표",451,out c.Goal);Row("제한시간",480,out c.Time);
+            Rounded("Fee Outline",content,new Rect(20,516,280,44),22,new Color(.30f,.49f,.60f));
+            Rounded("Fee Backing",content,new Rect(22,518,276,40),20,new Color(.015f,.05f,.09f));
+            Text("Fee Caption",content,"입장",34,521,48,34,23,Yellow);
+            ApprovedArenaArt("Fee Coin",content,new Rect(86,523,30,30),new Rect(437,691,37,36));
+            c.Prize=Text("Value입장",content,"",120,521,164,34,23,Color.white,TextAlignmentOptions.Right,true);
             c.Finish=Text("ArenaFinish",content,"",35,445,250,32,23,new Color(.7f,.94f,1),autoSize:true);
-            c.Entry=Node("Entry Capsule",content,50.4f,501.4f,219.2f,43.2f).gameObject.AddComponent<ArenaEntryCapsuleGraphic>();
-            c.Entry.color=Yellow;c.Entry.raycastTarget=false;
-            c.Action=Text("ArenaActionLabel",content,"",50.4f,502.8f,219.2f,38.4f,22.4f,Color.white,autoSize:true);
+            var entryMask=Rounded("Entry Mask",content,new Rect(20,566,280,64),32,Color.white);
+            entryMask.gameObject.AddComponent<Mask>().showMaskGraphic=false;
+            c.Entry=ApprovedArenaArt("Entry Artwork",entryMask.transform,new Rect(0,0,280,64),new Rect(343,737,280,64));
             // Button covers the sign, so a tap anywhere on a side card brings it to centre.
-            var hit=Hit("ArenaAction"+slot,content,0,80,320,480,()=>
+            var hit=Hit("ArenaAction"+slot,content,0,80,320,559,()=>
             {
                 if(!arenaCarousel || c.Index<0)return;
                 if(!arenaCarousel.Settled || c.Logical!=arenaCarousel.Target)arenaCarousel.SnapTo(c.Logical);
@@ -100,17 +142,54 @@ namespace Assets.Scripts.Sight.Surface.Consist
         {
             if(c.Index<0 || c.Index>=BackendChart.skillMatchData.Count)return;
             var hall=BackendChart.skillMatchData[c.Index];
+            int tier=Mathf.Clamp(hall.ArenaTier,0,4);
+            var crop=new[]{new Rect(245,194,124,52),new Rect(580,194,125,52),new Rect(915,194,126,52),new Rect(1250,194,127,52),new Rect(1571,192,145,54)}[tier];
+            c.TierBadge.uvRect=new Rect(crop.x/1752,1-(crop.y+crop.height)/897,crop.width/1752,crop.height/897);
+            string imageBinding=hall.HallIdx+":"+tier+":"+hall.ArenaImage;
+            if(c.ImageBinding!=imageBinding) {
+                c.ImageBinding=imageBinding;
+                c.Entrance.texture=Resources.Load<Texture2D>("Menu/Arenas/Entrances");
+                float ratio=c.Entrance.texture.width/(c.Entrance.texture.height*.2f),boxRatio=280f/174;
+                float w=ratio>boxRatio?boxRatio/ratio:1,h=ratio>boxRatio?1:ratio/boxRatio;
+                c.Entrance.uvRect=new Rect((1-w)/2,1-(tier+1)*.2f+(1-h)*.1f,w,h*.2f);
+                if(!string.IsNullOrEmpty(hall.ArenaImage) && System.Text.RegularExpressions.Regex.IsMatch(hall.ArenaImage,@"^/arena-images/[0-4]-2\.png$")) {
+                    var alternate=Resources.Load<Texture2D>("Menu/Arenas/Alternates/"+System.IO.Path.GetFileNameWithoutExtension(hall.ArenaImage));
+                    if(alternate) {
+                        c.Entrance.texture=alternate;
+                        float aspect=(float)alternate.width/alternate.height;
+                        float cw=aspect>boxRatio?boxRatio/aspect:1,ch=aspect>boxRatio?1:aspect/boxRatio;
+                        c.Entrance.uvRect=new Rect((1-cw)/2,(1-ch)/2,cw,ch);
+                    }
+                }
+                else if(Application.isPlaying && !string.IsNullOrEmpty(hall.ArenaImage))
+                    StartCoroutine(LoadArenaImage(c,hall.ArenaImage,imageBinding));
+            }
             c.Title.text=hall.HallName;
             c.Status.text=roomCounts.TryGetValue(hall.HallIdx,out int count)?$"접속자 {count:N0}명":"접속자 확인 중";
             c.Prize.text=$"{hall.PrizeCoin:N0} 코인";
             c.Rules.text=$"{hall.MatchBall}구";c.Goal.text=$"{hall.TargetHit}개";c.Time.text=$"{hall.MatchTotMin}분";
-            string[] finishes={"","쿠션마무리","뱅크마무리","투뱅크마무리"};
-            c.Finish.text=finishes[Mathf.Clamp(hall.FinishMission,0,3)];
-            c.Finish.gameObject.SetActive(!string.IsNullOrEmpty(c.Finish.text));
-            bool allowed=CanEnter(hall,BackendGame.Instance.UserMainData.Coin);
+            // Finish rules remain active in play; omit this row from the arena card.
+            c.Finish.text="";
+            c.Finish.gameObject.SetActive(false);
+            // Side cards can still be tapped to centre them; entry is shown only when settled.
             c.Entry.gameObject.SetActive(c.Selected);
-            c.Action.text=c.Selected?(allowed?"입장하기":"입장 조건 확인"):"";
-            c.Action.color=c.Selected?Color.black:new Color(.75f,.94f,1);
+        }
+        System.Collections.IEnumerator LoadArenaImage(ArenaCard card,string key,string binding)
+        {
+            // Images stay on the configured game server; never send credentials to an image host.
+            if(!System.Text.RegularExpressions.Regex.IsMatch(key,@"^/shop-images/uploads/[a-f0-9]{64}\.png$"))yield break;
+            using(var request=UnityEngine.Networking.UnityWebRequestTexture.GetTexture(GameApiClient.BaseUrl.TrimEnd('/')+key)) {
+                request.timeout=10;
+                yield return request.SendWebRequest();
+                if(request.result!=UnityEngine.Networking.UnityWebRequest.Result.Success)yield break;
+                var texture=UnityEngine.Networking.DownloadHandlerTexture.GetContent(request);
+                if(!card.Entrance || card.ImageBinding!=binding){Destroy(texture);yield break;}
+                shopTextures.Add(texture);card.Entrance.texture=texture;
+                // Centre-crop to the entrance window without stretching the uploaded artwork.
+                float ratio=(float)texture.width/texture.height,boxRatio=280f/174;
+                float w=ratio>boxRatio?boxRatio/ratio:1,h=ratio>boxRatio?1:ratio/boxRatio;
+                card.Entrance.uvRect=new Rect((1-w)/2,(1-h)/2,w,h);
+            }
         }
         void PositionArenaCards()
         {
@@ -138,10 +217,6 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 if(rebind)BindArenaCard(c);
             }
             int page=arenaCarousel.Index(arenaCarousel.Target);
-            if(page!=lastArenaPage)
-            {
-                lastArenaPage=page;arenaPage.text=count==0?"0 / 0":$"{page+1} / {count}";
-            }
             if(arenaCarousel.Settled && page>=0)selectedHall=page;
         }
         void RefreshArenaCards()
@@ -152,10 +227,30 @@ namespace Assets.Scripts.Sight.Surface.Consist
         }
     }
 
+    [RequireComponent(typeof(CanvasRenderer))]
+    public sealed class ArenaRoundedGraphic : MaskableGraphic
+    {
+        public float Radius=18;
+        protected override void OnPopulateMesh(VertexHelper vh)
+        {
+            vh.Clear();var r=rectTransform.rect;float radius=Mathf.Min(Radius,Mathf.Min(r.width,r.height)*.5f);
+            vh.AddVert(r.center,color,Vector2.zero);
+            for(int corner=0;corner<4;corner++) {
+                var centre=new Vector2(corner<2?r.xMax-radius:r.xMin+radius,corner==0||corner==3?r.yMin+radius:r.yMax-radius);
+                for(int step=0;step<=12;step++) {
+                    float a=(-90+corner*90+step*7.5f)*Mathf.Deg2Rad;
+                    vh.AddVert(centre+new Vector2(Mathf.Cos(a),Mathf.Sin(a))*radius,color,Vector2.zero);
+                }
+            }
+            for(int i=0;i<52;i++)vh.AddTriangle(0,i+1,(i+1)%52+1);
+        }
+    }
+
     // Radius follows half the button height, so both ends remain true semicircles.
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class ArenaEntryCapsuleGraphic : MaskableGraphic
     {
+        public bool UseTint;
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();
@@ -166,6 +261,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             Color Paint(float y)
             {
                 var tint=Color.Lerp(new Color(1,.65f,.035f),new Color(1,.95f,.24f),Mathf.InverseLerp(rect.yMin,rect.yMax,y));
+                if(UseTint)tint=Color.Lerp(color*.65f,color,Mathf.InverseLerp(rect.yMin,rect.yMax,y));
                 tint.a=color.a;return tint;
             }
             vh.AddVert(rect.center,Paint(rect.center.y),Vector2.zero);

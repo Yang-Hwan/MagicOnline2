@@ -473,6 +473,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
         }
         void OnDestroy()
         {
+            if(arenaBlueFrame)Dispose(arenaBlueFrame);
+            if(arenaSelectionMaterial)Dispose(arenaSelectionMaterial);
             ReleaseShopTextures();
             if (textMaterial) { if (Application.isPlaying) Destroy(textMaterial); else DestroyImmediate(textMaterial); }
         }
@@ -531,6 +533,6 @@ namespace Assets.Scripts.Sight.Surface.Consist
         }
         static void Clear(Transform parent)
         { for (int i = parent.childCount - 1; i >= 0; i--) { var child = parent.GetChild(i).gameObject; child.SetActive(false); Dispose(child); } }
-        static void Dispose(GameObject obj) { if (Application.isPlaying) Destroy(obj); else DestroyImmediate(obj); }
+        static void Dispose(UnityEngine.Object obj) { if (Application.isPlaying) Destroy(obj); else DestroyImmediate(obj); }
     }
 }

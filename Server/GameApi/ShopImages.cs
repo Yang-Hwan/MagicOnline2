@@ -17,10 +17,16 @@ public sealed class ShopImages(IConfiguration configuration, IWebHostEnvironment
 
     public record ImageOption(string Key, string Label, string PreviewUrl, string Group);
     public record UploadedImage(string Key, string Hash, int Width, int Height);
+    static readonly string ArenaDirectory=Path.Combine(AppContext.BaseDirectory,"ArenaImages");
 
     public IReadOnlyList<ImageOption> List()
     {
         var result = new List<ImageOption>();
+        string[] arenaTiers=["입문","초급","중급","고급","마스터"];
+        for(int tier=0;tier<arenaTiers.Length;tier++) {
+            string file=$"{tier}-2.png",key="/arena-images/"+file;
+            if(File.Exists(Path.Combine(ArenaDirectory,file)))result.Add(new(key,arenaTiers[tier]+" · 입구 2",key,"경기장 입구"));
+        }
         if (Directory.Exists(builtins))
             foreach (var path in Directory.EnumerateFiles(builtins, "*.png", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
             {
@@ -119,6 +125,12 @@ public sealed class ShopImages(IConfiguration configuration, IWebHostEnvironment
 
     public static void Map(WebApplication app)
     {
+        app.MapGet("/arena-images/{name}",(string name)=>
+        {
+            if(!Regex.IsMatch(name,@"^[0-4]-2\.png$"))return Results.NotFound();
+            var path=Path.Combine(ArenaDirectory,name);
+            return File.Exists(path)?Results.File(path,"image/png"):Results.NotFound();
+        });
         app.MapGet("/shop-images/builtin/{**key}", (string key, ShopImages images) =>
         {
             // Resolve through the packaged allowlist, never an arbitrary request path.

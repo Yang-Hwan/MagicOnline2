@@ -125,6 +125,17 @@ try
         await service.Save(owner,name,null,doc.Revision,values,"추가 검사","add");
         var added=await service.Load(name);
         Check(added.Rows.Count==doc.Rows.Count+1,name+" add persisted");
+        if(name=="SkillMatch") {
+            Check(added.Rows.Last()!["ArenaTier"]!.ToString()==(string.IsNullOrEmpty(values["ArenaTier"])?"0":values["ArenaTier"]),"arena tier defaults for legacy charts");
+            values["ArenaTier"]="5";
+            await Reject(name,added.Rows.Count-1,added.Revision,values,400);
+            values["ArenaTier"]="4";
+            values["ArenaImage"]="https://example.com/not-an-upload.png";
+            await Reject(name,added.Rows.Count-1,added.Revision,values,400);
+            values["ArenaImage"]="/arena-images/5-2.png";
+            await Reject(name,added.Rows.Count-1,added.Revision,values,400);
+            values["ArenaImage"]="/arena-images/4-2.png";
+        }
         if(name=="CommonCode") Check(added.Rows.Last()!["Ord"]!.ToString()=="12", "Ord persisted as integer");
         await Reject(name,null,doc.Revision,values,409);
         await Reject(name,null,added.Revision,values,400);
@@ -133,6 +144,8 @@ try
         await service.Save(owner,name,added.Rows.Count-1,added.Revision,values,"수정 검사","edit");
         var edited=await service.Load(name);
         Check(edited.Rows.Last()![key]!.ToString()==values[key],name+" edit persisted");
+        if(name=="SkillMatch") Check(edited.Rows.Last()!["ArenaTier"]!.ToString()=="4","master arena tier persists");
+        if(name=="SkillMatch") Check(edited.Rows.Last()!["ArenaImage"]!.ToString()==values["ArenaImage"],"arena alternate reference persists");
         values[AdminChartService.Fields(name).First(f=>f.Numeric).Key]="1.5";
         await Reject(name,edited.Rows.Count-1,edited.Revision,values,400);
         async Task RejectDelete(int row, string revision, int status, ClaimsPrincipal? actor = null)

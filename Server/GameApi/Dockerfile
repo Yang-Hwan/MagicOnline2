@@ -9,6 +9,7 @@ COPY Assets/Resources/Gameplay/DailyCues20261126/ Assets/Resources/Gameplay/Dail
 COPY Assets/Resources/Gameplay/PremiumCues/ Assets/Resources/Gameplay/PremiumCues/
 COPY Assets/Resources/Gameplay/level-up-*.png Assets/Resources/Gameplay/
 COPY Docs/BackendSeed/ Docs/BackendSeed/
+COPY Assets/Resources/Menu/Arenas/Alternates/ Assets/Resources/Menu/Arenas/Alternates/
 RUN dotnet publish Server/GameApi/GameApi.csproj -c Release -o /app/publish
 FROM mcr.microsoft.com/dotnet/aspnet:8.0
 WORKDIR /app

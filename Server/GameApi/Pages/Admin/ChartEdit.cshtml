@@ -1,10 +1,10 @@
-﻿@page "/admin/charts/edit"
+@page "/admin/charts/edit"
 @model MagicOnline.GameApi.Pages.Admin.ChartEditModel
 <div class="breadcrumb"><a href="/admin/charts?name=@Model.Name">차트 관리</a> / @(Model.Row.HasValue ? "항목 수정" : "항목 추가")</div>
 <div class="page-head"><div><h1>@(Model.Row.HasValue ? "차트 항목 수정" : "차트 항목 추가")</h1><p class="muted">@Model.Name</p></div></div>
 <section class="panel">
 @if(Model.Error!=null){<p class="error" role="alert">@Model.Error</p>}
-<form method="post" class="chart-form">
+<form method="post" class="chart-form" enctype="multipart/form-data">
 <input type="hidden" asp-for="Name"><input type="hidden" asp-for="Row"><input type="hidden" asp-for="Revision">
 <div class="chart-fields">
 @foreach(var field in Model.Fields){
@@ -15,6 +15,27 @@
 @foreach(var option in field.Key=="TypeCode" ? Model.Types : Model.Currencies){
 <option value="@option.Key" selected="@(Model.Values.GetValueOrDefault(field.Key)==option.Key.ToString())">@option.Value</option>}
 </select>
+}else if(field.Key=="ArenaImage"){
+<select id="field-@field.Key" name="Values[@field.Key]">
+<option value="">선택한 등급의 입구 1 (기본)</option>
+@foreach(var image in Model.ArenaImages){
+<option value="@image.Key" selected="@(Model.Values.GetValueOrDefault(field.Key)==image.Key)">@image.Label</option>}
+</select>
+<input asp-for="ArenaImageFile" type="file" accept="image/png">
+<details><summary>추가 입구 이미지 미리보기</summary>
+<div class="arena-image-gallery">
+@foreach(var image in Model.ArenaImages.Where(i=>i.Group=="경기장 입구")){
+<figure class="arena-image-option"><img src="@image.PreviewUrl" alt="@image.Label" class="arena-image-preview"><figcaption>@image.Label</figcaption></figure>
+}
+</div></details>
+<small class="muted">선택 사항 · PNG 8MB 이하 · 글자 없는 가로형 입구 이미지(권장 3:2). 새 파일 업로드가 선택 목록보다 우선합니다. 미지정 또는 불러오기 실패 시 등급별 기본 이미지를 사용합니다.</small>
+@if(!string.IsNullOrWhiteSpace(Model.Values.GetValueOrDefault(field.Key))){<img src="@Model.Values[field.Key]" alt="현재 경기장 입구" class="arena-image-preview">}
+}else if(field.Key=="ArenaTier"){
+<select id="field-@field.Key" name="Values[@field.Key]" required>
+@foreach(var option in new[]{("0","입문"),("1","초급"),("2","중급"),("3","고급"),("4","마스터")}){
+<option value="@option.Item1" selected="@(Model.Values.GetValueOrDefault(field.Key)==option.Item1)">@option.Item2</option>}
+</select>
+<small class="muted">카드에 표시할 등급입니다. 실제 입장 조건과 경기 규칙은 변경되지 않습니다.</small>
 }else if(field.Key=="IsUse" || field.Key=="MatchBall" || field.Key=="RewardType" || field.Key=="FinishMission"){
 <select id="field-@field.Key" name="Values[@field.Key]" required>
 <option value="">선택해 주세요</option>

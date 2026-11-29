@@ -1,0 +1,11 @@
+{
+  "common": "Landscape 3:2 polished detailed hand-painted Korean mobile billiards game illustration; exterior street-level three-quarter view, billiard tables visible inside, crisp edges and cinematic lighting. No lettering, numbers, venue names, UI, borders or people.",
+  "tool": "built-in image_gen",
+  "variants": {
+    "1-2": "Modern approachable club, blue steel framed glass, concrete timber, blue lamps",
+    "2-2": "Urban neon club, violet cyan diagonal lighting, angular dark metal and glass",
+    "3-2": "Luxury lounge, black marble gold brass, art deco arched doorway and amber lighting",
+    "0-2": "Cozy small brick neighborhood entrance, green cream awning, warm lanterns, wooden double door, plants",
+    "4-2": "Championship arena, futuristic glass portal, gold trophy, blue spotlights and gold banners"
+  }
+}
