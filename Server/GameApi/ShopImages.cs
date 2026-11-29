@@ -10,7 +10,8 @@ public sealed class ShopImages(IConfiguration configuration, IWebHostEnvironment
     public const long MaxBytes = 8 * 1024 * 1024;
     const string UploadPrefix = "/shop-images/uploads/";
     static readonly Regex HashName = new("^[a-f0-9]{64}\\.png$", RegexOptions.CultureInvariant);
-    readonly string builtins = Path.Combine(AppContext.BaseDirectory, "ShopImages", "Builtin");
+    readonly string builtins = Path.GetFullPath(configuration["ShopImages:BuiltinDirectory"]
+        ?? Path.Combine(AppContext.BaseDirectory, "ShopImages", "Builtin"));
     readonly string uploads = Path.GetFullPath(configuration["ShopImages:UploadDirectory"]
         ?? Path.Combine(environment.ContentRootPath, "App_Data", "shop-images"));
 
