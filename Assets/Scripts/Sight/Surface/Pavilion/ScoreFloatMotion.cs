@@ -44,7 +44,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             var screen = camera.WorldToScreenPoint(worldPosition);
             if (screen.z <= 0 || !current.SetArtwork(result)) return;
             // Capture once. Never retain a cue-ball Transform or track it during animation.
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(current.canvasRect, screen, null, out var point);
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(current.canvasRect, screen, Assets.Scripts.Often.GameplayViewport.EventCamera(current.canvasRect), out var point);
             current.origin = point + Vector2.up * 62;
             var bounds = current.canvasRect.rect;
             current.origin.x = Mathf.Clamp(current.origin.x, bounds.xMin + 120, bounds.xMax - 120);

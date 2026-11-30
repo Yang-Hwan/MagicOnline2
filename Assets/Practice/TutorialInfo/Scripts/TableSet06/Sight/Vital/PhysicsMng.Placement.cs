@@ -166,7 +166,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             {
                 var box = placementBoxes[i]; box.gameObject.SetActive(i != draggedBall);
                 Vector3 screen = camera.WorldToScreenPoint(ballcs[i].body.position);
-                RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screen, null, out var p);
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screen, Assets.Scripts.Often.GameplayViewport.EventCamera(parent), out var p);
                 box.anchoredPosition = p;
                 Vector3 side = camera.WorldToScreenPoint(ballcs[i].body.position + camera.transform.right * PlacementRadius(i));
                 float size = (Vector2.Distance(screen,side) * 2 + 16) / parent.GetComponent<Canvas>().scaleFactor;

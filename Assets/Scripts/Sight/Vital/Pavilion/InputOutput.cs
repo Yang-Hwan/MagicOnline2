@@ -108,11 +108,11 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
 
         public static Vector3 mouseScreenMidPosition
         {
-            get { return _mouseScreenMidPosition; }
+            get { return usedCamera ? usedCamera.ViewportToScreenPoint(new Vector3(.5f,.5f,0)) : _mouseScreenMidPosition; }
         }
         public static Vector3 mouseScreenMaxPosition
         {
-            get { return _mouseScreenMaxPosition; }
+            get { return usedCamera ? usedCamera.ViewportToScreenPoint(new Vector3(1,1,0)) : _mouseScreenMaxPosition; }
         }
 
 
@@ -267,16 +267,20 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
         private void OnEnable()
         {
             Rect rect = usedCamera.rect;
-            _mouseScreenMidPosition = usedCamera.ViewportToScreenPoint(rect.center);
-            _mouseScreenMaxPosition = usedCamera.ViewportToScreenPoint(rect.max);
+            _mouseScreenMidPosition = usedCamera.ViewportToScreenPoint(new Vector3(.5f,.5f,0));
+            _mouseScreenMaxPosition = usedCamera.ViewportToScreenPoint(new Vector3(1,1,0));
 
             //Debug.Log($"_mouseScreenMidPosition : {_mouseScreenMidPosition}, _mouseScreenMaxPosition : {_mouseScreenMaxPosition}");
 
         }
 
 
+        bool viewportPointer;
         private void Update()
         {
+            if (!usedCamera) return;
+            if(Input.GetMouseButtonDown(0))viewportPointer=usedCamera.pixelRect.Contains(Input.mousePosition);
+            if(!viewportPointer)return;
             if (Input.GetMouseButtonDown(0))
             {
                 //Debug.Log(isUseCueMove);
