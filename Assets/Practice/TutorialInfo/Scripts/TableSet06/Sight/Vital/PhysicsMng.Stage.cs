@@ -221,7 +221,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             var world = new Vector3(Mathf.Lerp(-1.304f,1.302f,point.x),
                 ballcs[replayCueId].body.position.y, Mathf.Lerp(.473f,-.792f,point.y));
             var screen = PlacementCamera.WorldToScreenPoint(world);
-            RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)rect.parent,screen,null,out var local);
+            RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)rect.parent,screen,Assets.Scripts.Often.GameplayViewport.EventCamera((RectTransform)rect.parent),out var local);
             rect.anchoredPosition = local;
         }
         void StartStageGuide()

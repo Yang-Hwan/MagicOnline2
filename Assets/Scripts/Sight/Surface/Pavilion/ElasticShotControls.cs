@@ -191,10 +191,10 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             foreach(var r in oldRenderers)if(r)r.enabled=false;
             if(oldPower)oldPower.transform.parent.gameObject.SetActive(false);
             if(oldFollow)oldFollow.transform.parent.gameObject.SetActive(false);
-            Place(panel,screenRect.x,camera.pixelRect.yMin+32*uiScale,width,bodyHeight);
+            Place(panel,screenRect.x-camera.pixelRect.xMin,32*uiScale,width,bodyHeight);
             // The cover has its own fixed layout; it never moves network/input
             // handles and stays visible even when the opponent hides those handles.
-            Place(metalCover,screenRect.x-2*uiScale,camera.pixelRect.yMin+30*uiScale,width+4*uiScale,bodyHeight+followTravelPixels+capH+4*uiScale);
+            Place(metalCover,screenRect.x-camera.pixelRect.xMin-2*uiScale,30*uiScale,width+4*uiScale,bodyHeight+followTravelPixels+capH+4*uiScale);
             metalCover.gameObject.SetActive(covered);
             panel.gameObject.SetActive(!covered);
             Place((RectTransform)panel.Find("Recess"),3,3,width-6,bodyHeight-6);

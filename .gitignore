@@ -25,3 +25,6 @@ Server/GameApi/App_Data/
 /Assets/_Recovery/
 *.dump
 *.backup
+
+# Unity temporary debugging artifacts.
+/.utmp/
