@@ -38,6 +38,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
         void Shop()
         {
             shopFilter = Mathf.Clamp(shopFilter, 0, 4);
+            shopMessageSelectedId = 0;
+            shopMessagePosition = 0;
             ReleaseShopTextures();
             // Reuse the clean patterned strip, without the painted products or side illustrations.
             for (float y = 127; y < 837; y += 140)
@@ -47,7 +49,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
                     var backdrop = Art("CatalogBackground", body, plates[4], x, y, w, h);
                     backdrop.uvRect = UV(new Rect(700, 130, w / 2, h / 2));
                 }
-            Box("CatalogTint", body, 0, 127, Width, 710, new Color(0, 0, 0, .22f));
+            Box("CatalogTint", body, 0, 127, Width, 710, new Color(0, 0, 0, shopFilter == 4 ? .68f : .22f));
             for (int i = 0; i < ShopTabs.Length; i++)
             {
                 int filter = i;
@@ -55,8 +57,10 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 { shopFilter = filter; shopPage = 0; shopCuePosition = 0; SelectPage(4); }, shopFilter == i);
             }
             shopCards = Node("CatalogCards", body, 0, 0, Width, Height);
-            shopStatus = Text("ShopStatus", body, "상품을 불러오는 중…", 48, 782, 1060, 36, 24, Color.white);
-            SolidButton("새로고침", body, 1418, 778, 206, 44, () => { shopPage = 0; SelectPage(4); });
+            shopStatus = Text("ShopStatus", body, "상품을 불러오는 중…", 48, shopFilter == 4 ? 212 : 782, 1060, shopFilter == 4 ? 26 : 36, shopFilter == 4 ? 20 : 24, Color.white);
+            if (shopFilter == 4)
+                MessageShopButton("RefreshMessages", body, "새로고침", 1450, 212, 174, 26, () => SelectPage(4), false);
+            else SolidButton("새로고침", body, 1418, 778, 206, 44, () => { shopPage = 0; SelectPage(4); });
             LoadShop(++shopRequest, shopCards);
         }
 
@@ -85,6 +89,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             ReleaseShopTextures();
             var items = shopProducts.Where(p => p.Kind == ShopKinds[shopFilter]).ToArray();
             if (shopFilter == 2) { DrawCueShopCarousel(items); return; }
+            if (shopFilter == 4) { DrawMessageShop(items); return; }
             int pages = Mathf.Max(1, (items.Length + 2) / 3);
             shopPage = Mathf.Clamp(shopPage, 0, pages - 1);
             var pending = PendingShopPurchase();
@@ -128,6 +133,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
 
         void ShowShopProduct(ShopProductData p)
         {
+            if (p.Kind == "MessagePack" && shopMessageDetails) { SelectMessageShopProduct(p); return; }
             if(p.Kind=="Cue"){ShowPremiumCueProduct(p);return;}
             string detail = p.Kind == "Cue" ? p.CueDetail :
                 p.Kind == "CoinPack" ? $"기본 코인 {p.CoinAmount:N0}개 + 추가 코인 {p.CoinBonus:N0}개\n총 {p.CoinAmount+p.CoinBonus:N0} 코인 지급 · 반복 구매 가능" :
@@ -292,7 +298,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
 
         void ConfirmShopPurchase(ShopProductData p)
         {
-            if (shopBuying) return;
+            if (shopBuying || p.Owned || !p.Purchasable) return;
             var pending = PendingShopPurchase();
             if (pending != null)
             {
@@ -301,6 +307,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 return;
             }
             if (string.IsNullOrEmpty(GameApiClient.UserId)) { Dialog("구매", "로그인 후 이용해 주세요."); return; }
+            if (p.Kind == "MessagePack") { ConfirmMessageShopPurchase(p); return; }
             var confirm = Dialog("상품 구매", $"{p.Name}\n보석 {p.PriceGem:N0}개로 구매하시겠습니까?\n보유 보석: {BackendGame.Instance.UserMainData.Jem:N0}개");
             // Persist this ID only after explicit confirmation, before sending a potentially committed request.
             SolidButton("구매 확정", confirm, 235, 240, 370, 60, () =>
@@ -319,6 +326,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
             string owner = GameApiClient.UserId, key = ShopPendingKey;
             Dialog("상품 구매", "구매 결과를 확인하고 있습니다…");
             string message;
+            ShopPurchaseResult messageReceipt = null;
+            bool messagePackPurchase = shopProducts.Any(p => p.Id == input.ProductId && p.Kind == "MessagePack");
             try
             {
                 var receipt = await GameApiClient.Request<ShopPurchaseResult>("/api/shop/purchases", "POST", input);
@@ -327,6 +336,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 PlayerPrefs.DeleteKey(key); PlayerPrefs.Save();
                 if (this && owner == GameApiClient.UserId) GameAudio.Play(SoundCue.Reward);
                 var product = shopProducts.FirstOrDefault(p => p.Id == receipt.ProductId);
+                if (messagePackPurchase) messageReceipt = receipt;
                 if (product != null && product.Kind!="CoinPack") product.Owned = true;
                 if(receipt.GrantedCoin>0)BackendGame.Instance.UserMainData.Coin=receipt.BalanceCoin;
                 BackendGame.Instance.UserMainData.Jem = receipt.BalanceGem;
@@ -353,7 +363,13 @@ namespace Assets.Scripts.Sight.Surface.Consist
             if (this && isActiveAndEnabled && owner == GameApiClient.UserId)
             {
                 RefreshUser();
-                if (CurrentPage == 4 && shopCards) { DrawShopCards(); Dialog("구매 결과", message); }
+                if (CurrentPage == 4 && shopCards)
+                {
+                    DrawShopCards();
+                    if (messagePackPurchase)
+                        ShowMessageShopResult(shopProducts.FirstOrDefault(p => p.Id == input.ProductId), messageReceipt, message);
+                    else Dialog("구매 결과", message);
+                }
             }
         }
 
