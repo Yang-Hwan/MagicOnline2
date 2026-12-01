@@ -1,6 +1,6 @@
 # 메시지 상점 시안
 
-이 폴더는 디자인 시안이며 Unity 런타임 UI 구현은 포함하지 않습니다.
+이 폴더는 디자인 시안입니다. 최종 수정 사항은 Unity의 `BottomMenuView.MessageShop.cs`에 구현되어 있습니다.
 
 ## 파일
 
@@ -23,6 +23,8 @@
 - 보석이 부족한 경우 `보석이 부족합니다.` 알림과 확인 버튼을 표시합니다.
 
 PNG는 위의 마지막 수정 사항을 반영하기 전의 시각 참고 자료입니다. 구현 시에는 이 문서의 최신 요구사항을 적용합니다.
+
+검증 메뉴: `Tools > Magic Online > Validate Message Shop`. 검증 결과와 유니티 렌더링 화면은 `Logs/MessageShop/`에 저장되며 실제 구매 요청은 전송하지 않습니다.
 
 얼굴 아이콘 원본과 생성 프롬프트는 `../MessagePackFaceIcons20261201/`에 있습니다.
 기존 상세 캐릭터 그림은 `../MessagePackCharacters20261201/`에 보관합니다.
