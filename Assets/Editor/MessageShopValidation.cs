@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using Assets.Scripts.Exert.BackSys;
+using Assets.Scripts.Often;
 using Assets.Scripts.Sight.Surface.Consist;
 using TMPro;
 using UnityEditor;
@@ -30,7 +31,6 @@ public static class MessageShopValidation
     {
         var scene = default(UnityEngine.SceneManagement.Scene);
         RenderTexture target = null;
-        var textures = new List<Texture2D>();
         int checks = 0;
         Directory.CreateDirectory(Folder);
         void Check(bool ok, string message) { if (!ok) throw new Exception(message); checks++; }
@@ -68,16 +68,14 @@ public static class MessageShopValidation
                 Check(handler == rect.gameObject, "Wrong hit target " + name + ": " + handler);
                 ExecuteEvents.Execute(handler, data, ExecuteEvents.pointerClickHandler);
             }
-            void PaintFaces()
+            void VerifyFaces()
             {
                 foreach (var id in new[] { 14, 15, 16, 77, 78, 79, 80 })
                 {
                     var card = Find("MessageCard" + id); if (!card) continue;
                     var image = card.Find("MessageFace").GetComponent<RawImage>();
-                    var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                    texture.LoadImage(File.ReadAllBytes("Tools/Art/MessagePackFaceIcons20261201/message-face-" + id + ".png")); textures.Add(texture);
-                    image.texture = texture; image.color = Color.white;
-                    card.Find("FacePlaceholder").gameObject.SetActive(false);
+                    Check(image.texture && image.color.a > .99f, "Bundled icon missing: " + id);
+                    Check(!card.Find("FacePlaceholder").gameObject.activeSelf, "Placeholder still visible: " + id);
                 }
             }
             void Capture(string name)
@@ -88,9 +86,8 @@ public static class MessageShopValidation
                     var face = dialog.GetComponentsInChildren<RawImage>().FirstOrDefault(i => i.name == "MessageFace");
                     if (face)
                     {
-                        face.texture = Find("MessageCard15").Find("MessageFace").GetComponent<RawImage>().texture;
-                        face.color = Color.white;
-                        face.transform.parent.Find("FacePlaceholder").gameObject.SetActive(false);
+                        Check(face.texture && face.color.a > .99f, "Popup must load its own bundled icon");
+                        Check(!face.transform.parent.Find("FacePlaceholder").gameObject.activeSelf, "Popup icon placeholder");
                     }
                 }
                 Prepare(); var previous = RenderTexture.active;
@@ -105,8 +102,12 @@ public static class MessageShopValidation
             var ids = new long[] { 14, 15, 16, 77, 78, 79, 80 };
             var messages = new[] { "어 공 열렸다, 고맙다", "치기 힘들텐데, 풀어보시오", "이건 내 인생 샷이다", "이걸 풀어내시네, 인정합니다", "오, 공 진짜 잘 보셨네요", "회전이 끝까지 살아있었네요." };
             var products = names.Select((n, i) => new ShopProductData { Id = ids[i], Kind = "MessagePack", Name = n, Personality = n,
-                Messages = messages, PriceGem = i == 0 ? 0 : 10, Owned = i == 0 || i == 2, Purchasable = true, Revision = 1 }).ToArray();
-            Set("shopProducts", products); Call("DrawShopCards"); PaintFaces(); Prepare();
+                Messages = messages, Thumbnail = i % 2 == 0 ? null : "/shop-images/uploads/missing-on-another-device.png",
+                PriceGem = i == 0 ? 0 : 10, Owned = i == 0 || i == 2, Purchasable = true, Revision = 1 }).ToArray();
+            Check(MessagePackFaceArt.ResourceKey("카리스마", "다른 상품명") == "Gameplay/MessagePackFaces/Charisma", "Personality-based mapping");
+            Check(MessagePackFaceArt.ResourceKey("", "카리스마") == "Gameplay/MessagePackFaces/Charisma", "Product-name fallback");
+            Check(MessagePackFaceArt.Load("알 수 없는 유형", "알 수 없는 상품") == null, "Unknown type does not show unrelated icon");
+            Set("shopProducts", products); Call("DrawShopCards"); VerifyFaces(); Prepare();
             Check(Find("MessageDetails").childCount == 0, "Details must start empty");
             var scroll = Find("MessageViewport").GetComponent<ScrollRect>();
             Check(scroll.horizontal && !scroll.vertical && scroll.content.childCount == 7, "Seven horizontal cards");
@@ -136,7 +137,7 @@ public static class MessageShopValidation
             Call("ShowMessageShopResult", products[1], null, "보석이 부족합니다.");
             Check(Find("PurchaseNotice").GetComponent<TMP_Text>().text == "보석이 부족합니다.", "Insufficient gems notice");
             Capture("04-insufficient"); Tap("MessageResultOk");
-            products[1].Owned = true; Call("DrawShopCards"); PaintFaces();
+            products[1].Owned = true; Call("DrawShopCards"); VerifyFaces();
             Check(!Find("BuyMessage15").GetComponent<Button>().interactable, "Purchased pack becomes owned");
             Check(Find("DetailTitle").GetComponent<TMP_Text>().text.Contains("카리스마"), "Selection persists on purchase redraw");
             Call("ShowMessageShopResult", products[1], new ShopPurchaseResult { ProductId = 15, PaidGem = 10, BalanceGem = 3230 }, "");
@@ -144,13 +145,17 @@ public static class MessageShopValidation
             menu.SelectPage(4); Check(Find("MessageDetails") == null, "Reentry waits for catalog");
             Set("shopProducts", products); Call("DrawShopCards");
             Check(Find("MessageDetails").childCount == 0, "Reentry clears selection");
-            File.WriteAllText(Folder + "result.txt", "PASS: " + checks + " checks; UI raycasts, four-card viewport, horizontal drag, seven packs, six messages, ownership, confirmation, cancellation, success and insufficient-balance notice. No network purchases sent.");
+            var custom = new GameObject("Custom icon verification", typeof(RectTransform));
+            custom.transform.SetParent(menu.DesignRoot, false);
+            Call("DrawMessageFace", new ShopProductData { Name = "기본형", Personality = "기본형", Thumbnail = "Gameplay/MessagePackFaces/Serene" }, custom.transform, 0f, 0f, 100f);
+            Check(custom.transform.Find("MessageFace").GetComponent<RawImage>().texture == Resources.Load<Texture2D>("Gameplay/MessagePackFaces/Serene"), "Configured resource thumbnail overrides bundled default");
+            UnityEngine.Object.DestroyImmediate(custom);
+            File.WriteAllText(Folder + "result.txt", "PASS: " + checks + " checks; bundled icons load without Tools/Art injection or local upload files, custom thumbnail priority, UI raycasts, four-card viewport, horizontal drag, seven packs, six messages, ownership, confirmation, cancellation, success and insufficient-balance notice. No network purchases sent.");
         }
         catch (Exception e) { File.WriteAllText(Folder + "result.txt", e.ToString()); Debug.LogException(e); }
         finally
         {
             if (target) UnityEngine.Object.DestroyImmediate(target);
-            foreach (var texture in textures) if (texture) UnityEngine.Object.DestroyImmediate(texture);
             if (scene.IsValid()) EditorSceneManager.ClosePreviewScene(scene);
         }
     }
