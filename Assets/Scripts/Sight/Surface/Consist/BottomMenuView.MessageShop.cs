@@ -116,10 +116,20 @@ namespace Assets.Scripts.Sight.Surface.Consist
         {
             var image = Art("MessageFace", parent, null, x, y, size, size); image.color = Color.clear;
             var placeholder = Text("FacePlaceholder", parent, "…", x, y, size, size, 26, Color.gray);
-            if (Application.isPlaying) StartCoroutine(LoadShopImage(p.Thumbnail, image, placeholder));
-            else
+            // These square defaults are shipped in the player, not read from a developer-only Tools/Art directory.
+            // Keep them visible if a custom server thumbnail is missing, offline or still downloading.
+            var fallback = MessagePackFaceArt.Load(p.Personality, p.Name);
+            if (fallback)
             {
-                var local = DailyCueArt.Load(p.Thumbnail ?? "");
+                image.texture = fallback; image.color = Color.white;
+                placeholder.gameObject.SetActive(false);
+            }
+            if (Application.isPlaying && !string.IsNullOrWhiteSpace(p.Thumbnail))
+                StartCoroutine(LoadShopImage(p.Thumbnail, image, placeholder));
+            else if (!string.IsNullOrWhiteSpace(p.Thumbnail) && !p.Thumbnail.StartsWith("/", StringComparison.Ordinal) &&
+                !Uri.TryCreate(p.Thumbnail, UriKind.Absolute, out _))
+            {
+                var local = DailyCueArt.Load(p.Thumbnail);
                 if (local) SetShopImage(local, image, placeholder);
             }
         }
