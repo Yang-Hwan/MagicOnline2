@@ -1,0 +1,72 @@
+[
+  {
+    "id": 14,
+    "name": "기본형",
+    "prompt": "Use case: stylized-concept. Asset: a single Korean game message-pack personality face icon. EXTREMELY SIMPLE exaggerated funny 2D cartoon emoticon, bold smooth thick black outline, 4 to 6 flat solid colors, round squishy head, deliberately goofy expressive caricature, minimal hair shapes, minimal dot or oval eyes, expressive bold eyebrows and huge mouth. Face/head ONLY, no neck, shoulders, body, hands, clothes, props, cue, accessory collection, text or label. NOT an anime avatar, no realistic anatomy, no detailed strands, no gradients, no painterly shading, no skin texture, no ornate details. Clear readable at 48 pixels. Large head centered in a square canvas with 10 percent empty padding all around. Genuine transparent background, no circle/frame/panel/shadow. One face only. Friendly ordinary personality: simple short black hair as one or two flat shapes, big warm uncomplicated smile, round happy eyes, approachable cheerful expression.",
+    "generation": "built-in image_gen",
+    "source": "C:\\Users\\oyh52\\.codex\\generated_images\\01a2160a-334f-77c3-88b7-4300b0696bdd\\exec-a5300a2f-0028-467f-ba80-54092c787dc0.png",
+    "file": "message-face-14.png",
+    "thumbnail": "/shop-images/uploads/cd29f4added1dc558e4f1e2c8673b0be812d2cbe9627f28733e2bac5e2b7157a.png",
+    "sha256": "cd29f4added1dc558e4f1e2c8673b0be812d2cbe9627f28733e2bac5e2b7157a"
+  },
+  {
+    "id": 15,
+    "name": "카리스마",
+    "prompt": "Use case: stylized-concept. Asset: a single Korean game message-pack personality face icon. EXTREMELY SIMPLE exaggerated funny 2D cartoon emoticon, bold smooth thick black outline, 4 to 6 flat solid colors, round squishy head, deliberately goofy expressive caricature, minimal hair shapes, minimal dot or oval eyes, expressive bold eyebrows and huge mouth. Face/head ONLY, no neck, shoulders, body, hands, clothes, props, cue, accessory collection, text or label. NOT an anime avatar, no realistic anatomy, no detailed strands, no gradients, no painterly shading, no skin texture, no ornate details. Clear readable at 48 pixels. Large head centered in a square canvas with 10 percent empty padding all around. Genuine transparent background, no circle/frame/panel/shadow. One face only. Charismatic personality: angular confident eyebrows, intense self-assured eyes, lifted chin implied by head shape, bold confident toothy grin, simple swept black hair. Comically overwhelming confidence.",
+    "generation": "built-in image_gen",
+    "source": "C:\\Users\\oyh52\\.codex\\generated_images\\01a2160a-334f-77c3-88b7-4300b0696bdd\\exec-a05b4843-ace9-4f7f-9e88-fdd777ad4a38.png",
+    "file": "message-face-15.png",
+    "thumbnail": "/shop-images/uploads/a0997451eb6da0dbf51abc7dcd87c57fbda4ad029d23e1ad8dd27fcc98f1adc6.png",
+    "sha256": "a0997451eb6da0dbf51abc7dcd87c57fbda4ad029d23e1ad8dd27fcc98f1adc6"
+  },
+  {
+    "id": 16,
+    "name": "영화광",
+    "prompt": "Use case: stylized-concept. Asset: a single Korean game message-pack personality face icon. EXTREMELY SIMPLE exaggerated funny 2D cartoon emoticon, bold smooth thick black outline, 4 to 6 flat solid colors, round squishy head, deliberately goofy expressive caricature, minimal hair shapes, minimal dot or oval eyes, expressive bold eyebrows and huge mouth. Face/head ONLY, no neck, shoulders, body, hands, clothes, props, cue, accessory collection, text or label. NOT an anime avatar, no realistic anatomy, no detailed strands, no gradients, no painterly shading, no skin texture, no ornate details. Clear readable at 48 pixels. Large head centered in a square canvas with 10 percent empty padding all around. Genuine transparent background, no circle/frame/panel/shadow. One face only. Movie fanatic personality: huge simple star-shaped sparkling eyes, enormous open excited mouth like watching the best scene ever, tiny simple round glasses, very simple brown hair. Pure overexcited fandom expressed in face only.",
+    "generation": "built-in image_gen",
+    "source": "C:\\Users\\oyh52\\.codex\\generated_images\\01a2160a-334f-77c3-88b7-4300b0696bdd\\exec-6f4349d8-ad98-435c-ad64-f688f806b83d.png",
+    "file": "message-face-16.png",
+    "thumbnail": "/shop-images/uploads/60486c3b17463018811da412f4e731e0289689f1bead4eac388c28c92f6c1d7e.png",
+    "sha256": "60486c3b17463018811da412f4e731e0289689f1bead4eac388c28c92f6c1d7e"
+  },
+  {
+    "id": 77,
+    "name": "비아냥",
+    "prompt": "Use case: stylized-concept. Asset: a single Korean game message-pack personality face icon. EXTREMELY SIMPLE exaggerated funny 2D cartoon emoticon, bold smooth thick black outline, 4 to 6 flat solid colors, round squishy head, deliberately goofy expressive caricature, minimal hair shapes, minimal dot or oval eyes, expressive bold eyebrows and huge mouth. Face/head ONLY, no neck, shoulders, body, hands, clothes, props, cue, accessory collection, text or label. NOT an anime avatar, no realistic anatomy, no detailed strands, no gradients, no painterly shading, no skin texture, no ornate details. Clear readable at 48 pixels. Large head centered in a square canvas with 10 percent empty padding all around. Genuine transparent background, no circle/frame/panel/shadow. One face only. Sarcastic personality: one eyebrow raised absurdly high, sideways half-lidded eyes, very exaggerated lopsided smug crooked smirk, simple reddish hair. Obviously teasing and sarcastic.",
+    "generation": "built-in image_gen",
+    "source": "C:\\Users\\oyh52\\.codex\\generated_images\\01a2160a-334f-77c3-88b7-4300b0696bdd\\exec-ae2620e1-5af7-4a2d-b527-85f4fec158ce.png",
+    "file": "message-face-77.png",
+    "thumbnail": "/shop-images/uploads/a93b327b249c17683fbbadfb2844288a8d5020b47860324ff2d65696058ef3dc.png",
+    "sha256": "a93b327b249c17683fbbadfb2844288a8d5020b47860324ff2d65696058ef3dc"
+  },
+  {
+    "id": 78,
+    "name": "핑계쟁이",
+    "prompt": "Use case: stylized-concept. Asset: a single Korean game message-pack personality face icon. EXTREMELY SIMPLE exaggerated funny 2D cartoon emoticon, bold smooth thick black outline, 4 to 6 flat solid colors, round squishy head, deliberately goofy expressive caricature, minimal hair shapes, minimal dot or oval eyes, expressive bold eyebrows and huge mouth. Face/head ONLY, no neck, shoulders, body, hands, clothes, props, cue, accessory collection, text or label. NOT an anime avatar, no realistic anatomy, no detailed strands, no gradients, no painterly shading, no skin texture, no ornate details. Clear readable at 48 pixels. Large head centered in a square canvas with 10 percent empty padding all around. Genuine transparent background, no circle/frame/panel/shadow. One face only. Excuse-making personality: eyes dart sideways, raised worried eyebrows, hilariously awkward wobbly embarrassed grin, one oversized sweat drop beside temple, very simple brown hair. Caught making excuses.",
+    "generation": "built-in image_gen",
+    "source": "C:\\Users\\oyh52\\.codex\\generated_images\\01a2160a-334f-77c3-88b7-4300b0696bdd\\exec-abe28447-0fd7-44fe-979b-0ee34fddc395.png",
+    "file": "message-face-78.png",
+    "thumbnail": "/shop-images/uploads/6d6b6695629dd7e999d332457f19a7191878bc2050136af8431d02d655a4329c.png",
+    "sha256": "6d6b6695629dd7e999d332457f19a7191878bc2050136af8431d02d655a4329c"
+  },
+  {
+    "id": 79,
+    "name": "부처",
+    "prompt": "Use case: stylized-concept. Asset: a single Korean game message-pack personality face icon. EXTREMELY SIMPLE exaggerated funny 2D cartoon emoticon, bold smooth thick black outline, 4 to 6 flat solid colors, round squishy head, deliberately goofy expressive caricature, minimal hair shapes, minimal dot or oval eyes, expressive bold eyebrows and huge mouth. Face/head ONLY, no neck, shoulders, body, hands, clothes, props, cue, accessory collection, text or label. NOT an anime avatar, no realistic anatomy, no detailed strands, no gradients, no painterly shading, no skin texture, no ornate details. Clear readable at 48 pixels. Large head centered in a square canvas with 10 percent empty padding all around. Genuine transparent background, no circle/frame/panel/shadow. One face only. Buddha-like unshakeably calm personality: smooth bald round head, closed curved smiling eyes, small perfectly peaceful smile, round rosy cheeks, large soft ears. Exaggerated serene patience, simple face only, no religious costume.",
+    "generation": "built-in image_gen",
+    "source": "C:\\Users\\oyh52\\.codex\\generated_images\\01a2160a-334f-77c3-88b7-4300b0696bdd\\exec-e3bc129a-9de8-4230-b07b-6886e2b8cd64.png",
+    "file": "message-face-79.png",
+    "thumbnail": "/shop-images/uploads/cc90992d041d6254c01a0184257b9761805d30e9eeaca44e00c7ed45cda05c35.png",
+    "sha256": "cc90992d041d6254c01a0184257b9761805d30e9eeaca44e00c7ed45cda05c35"
+  },
+  {
+    "id": 80,
+    "name": "현실도피",
+    "prompt": "Use case: stylized-concept. Asset: a single Korean game message-pack personality face icon. EXTREMELY SIMPLE exaggerated funny 2D cartoon emoticon, bold smooth thick black outline, 4 to 6 flat solid colors, round squishy head, deliberately goofy expressive caricature, minimal hair shapes, minimal dot or oval eyes, expressive bold eyebrows and huge mouth. Face/head ONLY, no neck, shoulders, body, hands, clothes, props, cue, accessory collection, text or label. NOT an anime avatar, no realistic anatomy, no detailed strands, no gradients, no painterly shading, no skin texture, no ornate details. Clear readable at 48 pixels. Large head centered in a square canvas with 10 percent empty padding all around. Genuine transparent background, no circle/frame/panel/shadow. One face only. Escapist daydreamer personality: eyes looking dreamily upward with simple spiral pupils, airy silly blissful smile, very simple lavender hair, head tilted a little. Vacant happy lost-in-daydream expression, no floating scenery.",
+    "generation": "built-in image_gen",
+    "source": "C:\\Users\\oyh52\\.codex\\generated_images\\01a2160a-334f-77c3-88b7-4300b0696bdd\\exec-f09d5e87-e953-4227-a10c-00428a78636e.png",
+    "file": "message-face-80.png",
+    "thumbnail": "/shop-images/uploads/87a295476750e1586cfd4f51a41e514a47e0f649ae09abf1541f4a5b6b0ddbc5.png",
+    "sha256": "87a295476750e1586cfd4f51a41e514a47e0f649ae09abf1541f4a5b6b0ddbc5"
+  }
+]
