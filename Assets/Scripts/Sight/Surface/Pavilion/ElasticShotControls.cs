@@ -31,6 +31,8 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         Material plastic,rubber;
         Texture2D photoAtlas;
         Rect screenRect;
+        float followBoundaryScreenY;
+        const float PowerGripTopPadding=12f;
         bool shown;
         public static ElasticShotControls Install(MonoBehaviour owner,Transform power,Transform follow,TMP_Text powerText,TMP_Text followText,Func<Camera> cameraProvider,Func<bool> opponentTurn=null,Func<bool> gameplayVisible=null)
         {
@@ -148,7 +150,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             isFollow=false;var a=Active;if(!a || !a.shown || a.IsCovered)return false;
             var hit=a.screenRect;hit.yMin-=hit.width*BottomPadding;hit.yMax+=hit.width*.45f;
             if(!hit.Contains(pointer))return false;
-            isFollow=pointer.y>=a.panel.position.y+a.panel.rect.height;return true;
+            isFollow=pointer.y>=a.followBoundaryScreenY;return true;
         }
         public static float DisplayPosition(float localY) => localY>0?localY*FollowTravel/LegacyFollowTravel:localY;
         public static float BandWidth(float tension) => Mathf.Lerp(.65f,.44f,Mathf.Clamp01(tension));
@@ -202,6 +204,10 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             float powerY=Mathf.Min(power.localPosition.y,follow.localPosition.y);
             float p=origin+(powerY>0 ? powerY/LegacyFollowTravel*followTravelPixels : powerY/PowerTravel*powerTravelPixels);
             float f=origin+Mathf.Clamp01(follow.localPosition.y/LegacyFollowTravel)*followTravelPixels;
+            // Input is in screen pixels. The canvas may be camera-space, so its
+            // world position cannot define a touch boundary. Follow the moving
+            // power grip and give its top edge a small, resolution-scaled margin.
+            followBoundaryScreenY=camera.pixelRect.yMin+32*uiScale+p+PowerGripTopPadding*uiScale;
             float tension=Mathf.Clamp01(-power.localPosition.y/PowerTravel);
             // Hide only the stem baked into the source housing; preserve original top screws and rails.
             Place(stemOcclusion,width*.25f,origin-45*uiScale,width*.50f,45*uiScale);

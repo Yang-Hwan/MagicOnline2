@@ -10,7 +10,13 @@ namespace Assets.Scripts.Often
     {
         public const string Prefix="Gameplay/DailyCues20261126/";
         static readonly Dictionary<string,Texture2D> images=new Dictionary<string,Texture2D>();
+        // Wide ornaments must not shorten a cue in a fixed-size catalog slot.
+        public static Vector2 DisplaySize(Texture texture,Vector2 box)
+        {
+            return new Vector2(box.x,Mathf.Min(box.y,box.x*texture.height/texture.width));
+        }
         public static bool Contains(string key)=>key!=null&&key.StartsWith(Prefix,StringComparison.Ordinal);
+        public static bool NeedsFraming(string key)=>Contains(key)||(key!=null&&key.StartsWith("Gameplay/ShopCues/",StringComparison.Ordinal));
         public static bool TryGetCached(string key,out Texture2D image)
         {
             image=null;
@@ -18,7 +24,7 @@ namespace Assets.Scripts.Often
         }
         public static Texture2D Load(string key)
         {
-            if(!Contains(key))return Resources.Load<Texture2D>(key);
+            if(!NeedsFraming(key))return Resources.Load<Texture2D>(key);
             if(images.TryGetValue(key,out var cached)&&cached)return cached;
             var source=Resources.Load<Texture2D>(key);if(!source)return null;
             var pixels=source.GetPixels32();int left=source.width,bottom=source.height,right=-1,top=-1;
@@ -26,7 +32,9 @@ namespace Assets.Scripts.Often
                 if(pixels[y*source.width+x].a>12){left=Math.Min(left,x);right=Math.Max(right,x);bottom=Math.Min(bottom,y);top=Math.Max(top,y);}
             if(right<left)return source;
             // Keep the striking tip on the centerline, including asymmetric ornament silhouettes.
-            int tip=0,count=0;for(int y=bottom;y<=top;y++)for(int x=Math.Max(left,right-18);x<=right;x++)
+            bool tipOnLeft=key.StartsWith("Gameplay/ShopCues/",StringComparison.Ordinal);
+            int tipLeft=tipOnLeft?left:Math.Max(left,right-18),tipRight=tipOnLeft?Math.Min(right,left+18):right;
+            int tip=0,count=0;for(int y=bottom;y<=top;y++)for(int x=tipLeft;x<=tipRight;x++)
                 if(pixels[y*source.width+x].a>120){tip+=y;count++;}
             int center=count>0?tip/count:(top+bottom)/2;
             int half=Math.Max(top-center,center-bottom)+5,w=right-left+9,h=half*2+1;

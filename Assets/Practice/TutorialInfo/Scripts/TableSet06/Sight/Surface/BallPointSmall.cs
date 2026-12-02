@@ -54,7 +54,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
             blindBack.SetActive(true);
             pointBig.SetActive(true);
             pointBig.GetComponent<Assets.Scripts.Often.CueAimPopup>()?.ShowMode(false);
-            pointBig.GetComponent<BallPointBig>().CueRotateState(transform.rotation);
+            pointBig.GetComponent<BallPointBig>().CueRotateState(transform.localRotation);
         }
 
 
@@ -75,7 +75,8 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
         void ShotController_OnCueRotateState(Quaternion quaternion)
         {
             Quaternion qua = new Quaternion(quaternion.x, 0, -quaternion.y, quaternion.w);
-            transform.rotation = qua;
+            // Keep the UI facing its canvas, including a rotated gameplay camera.
+            transform.localRotation = qua;
         }
 
         void BallPointBig_OnCueSpinState(Vector2 spin)

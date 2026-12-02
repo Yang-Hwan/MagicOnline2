@@ -205,8 +205,9 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
         public void CueRotateState(Quaternion quaternion)
         {
             Quaternion qua = quaternion;
-            transform.rotation = Quaternion.identity;
-            bigBallFrm.rotation = qua;
+            // The incoming rotation is in canvas space, not world space.
+            transform.localRotation = Quaternion.identity;
+            bigBallFrm.localRotation = qua;
             this.movAngle = qua.eulerAngles.z;
 
             point.anchoredPosition = Vector2.ClampMagnitude(point.anchoredPosition, CuePointGuide.Limit(bigBallFrm, point));

@@ -148,9 +148,14 @@ public static class MessageShopValidation
             var custom = new GameObject("Custom icon verification", typeof(RectTransform));
             custom.transform.SetParent(menu.DesignRoot, false);
             Call("DrawMessageFace", new ShopProductData { Name = "기본형", Personality = "기본형", Thumbnail = "Gameplay/MessagePackFaces/Serene" }, custom.transform, 0f, 0f, 100f);
-            Check(custom.transform.Find("MessageFace").GetComponent<RawImage>().texture == Resources.Load<Texture2D>("Gameplay/MessagePackFaces/Serene"), "Configured resource thumbnail overrides bundled default");
+            Check(custom.transform.Find("MessageFace").GetComponent<RawImage>().texture == Resources.Load<Texture2D>("Gameplay/MessagePackFaces/Basic"), "Approved built-in artwork is not replaced by stale catalog thumbnails");
             UnityEngine.Object.DestroyImmediate(custom);
-            File.WriteAllText(Folder + "result.txt", "PASS: " + checks + " checks; bundled icons load without Tools/Art injection or local upload files, custom thumbnail priority, UI raycasts, four-card viewport, horizontal drag, seven packs, six messages, ownership, confirmation, cancellation, success and insufficient-balance notice. No network purchases sent.");
+            custom = new GameObject("Additional personality verification", typeof(RectTransform));
+            custom.transform.SetParent(menu.DesignRoot, false);
+            Call("DrawMessageFace", new ShopProductData { Name = "추가 유형", Personality = "추가 유형", Thumbnail = "Gameplay/MessagePackFaces/Serene" }, custom.transform, 0f, 0f, 100f);
+            Check(custom.transform.Find("MessageFace").GetComponent<RawImage>().texture == Resources.Load<Texture2D>("Gameplay/MessagePackFaces/Serene"), "Additional personalities retain configured thumbnails");
+            UnityEngine.Object.DestroyImmediate(custom);
+            File.WriteAllText(Folder + "result.txt", "PASS: " + checks + " checks; approved built-in artwork priority, additional personality thumbnails, UI raycasts, four-card viewport, horizontal drag, seven packs, six messages, ownership, confirmation, cancellation, success and insufficient-balance notice. No network purchases sent.");
         }
         catch (Exception e) { File.WriteAllText(Folder + "result.txt", e.ToString()); Debug.LogException(e); }
         finally

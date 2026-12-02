@@ -158,6 +158,17 @@ public static class ElasticControlValidation
                     Check(Mathf.Abs(Bounds("panel").x-expected)<.1f,"Control follows centred table at "+size);
                     Check(Mathf.Abs(hit.x-expected)<.1f,"Touch bounds follow control at "+size);
                     Check(ElasticShotControls.TryClassify(new Vector2(hit.center.x,hit.yMin+10),out var isFollow)&&!isFollow,"Power drag works at relocated control at "+size);
+                    foreach(float followY in new[]{0f,ElasticShotControls.LegacyFollowTravel*.5f,ElasticShotControls.LegacyFollowTravel})
+                    {
+                        Layout(followY,followY);
+                        float scale=camera.pixelHeight/768f;
+                        // This pixel-sized canvas is laid out relative to the camera viewport.
+                        float top=camera.pixelRect.yMin+Bounds("panel").y+Bounds("powerPad").yMax;
+                        Check(ElasticShotControls.TryClassify(new Vector2(hit.center.x,top-2*scale),out var upperPower)&&!upperPower,"Power grip top stays power at "+size+" top="+top+" hit="+hit+" boundary="+Get("followBoundaryScreenY")+" canvas="+Rect("canvasRoot").rect);
+                        Check(ElasticShotControls.TryClassify(new Vector2(hit.center.x,top+10*scale),out var marginPower)&&!marginPower,"Margin above power grip stays power at "+size);
+                        float capCenter=camera.pixelRect.yMin+Bounds("panel").y+Bounds("followPad").center.y;
+                        Check(ElasticShotControls.TryClassify(new Vector2(hit.center.x,capCenter),out var capFollow)&&capFollow,"Follow cap remains draggable at "+size);
+                    }
                     opponentTurn=true;Layout(0,0);
                     Check(Mathf.Abs(Bounds("metalCover").x-(expected-2*size.y/768f))<.1f,"Opponent cover follows control at "+size);
                     opponentTurn=false;

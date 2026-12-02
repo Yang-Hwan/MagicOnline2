@@ -77,7 +77,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
                 return;
             }
             if (!key.StartsWith("Gameplay/ShopCues/", StringComparison.Ordinal)) return;
-            var texture = Resources.Load<Texture2D>(key);
+            var texture = DailyCueArt.Load(key);
             var shader = Resources.Load<Shader>("Gameplay/ShopCues/CueFinish");
             if (!texture || !shader) return;
             if (!shopFinish) shopFinish = new Material(shader);

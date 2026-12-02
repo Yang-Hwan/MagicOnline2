@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -40,6 +40,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
             shopFilter = Mathf.Clamp(shopFilter, 0, 4);
             shopMessageSelectedId = 0;
             shopMessagePosition = 0;
+            shopCharacterSelectedId = 0;
+            shopCharacterPosition = 0;
             ReleaseShopTextures();
             // Reuse the clean patterned strip, without the painted products or side illustrations.
             for (float y = 127; y < 837; y += 140)
@@ -49,7 +51,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
                     var backdrop = Art("CatalogBackground", body, plates[4], x, y, w, h);
                     backdrop.uvRect = UV(new Rect(700, 130, w / 2, h / 2));
                 }
-            Box("CatalogTint", body, 0, 127, Width, 710, new Color(0, 0, 0, shopFilter == 4 ? .68f : .22f));
+            Box("CatalogTint", body, 0, 127, Width, 710, new Color(0, 0, 0, shopFilter >= 2 ? .68f : .22f));
             for (int i = 0; i < ShopTabs.Length; i++)
             {
                 int filter = i;
@@ -57,8 +59,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 { shopFilter = filter; shopPage = 0; shopCuePosition = 0; SelectPage(4); }, shopFilter == i);
             }
             shopCards = Node("CatalogCards", body, 0, 0, Width, Height);
-            shopStatus = Text("ShopStatus", body, "상품을 불러오는 중…", 48, shopFilter == 4 ? 212 : 782, 1060, shopFilter == 4 ? 26 : 36, shopFilter == 4 ? 20 : 24, Color.white);
-            if (shopFilter == 4)
+            shopStatus = Text("ShopStatus", body, "상품을 불러오는 중…", 48, shopFilter >= 2 ? 212 : 782, 1060, shopFilter >= 2 ? 26 : 36, shopFilter >= 2 ? 20 : 24, Color.white);
+            if (shopFilter >= 2)
                 MessageShopButton("RefreshMessages", body, "새로고침", 1450, 212, 174, 26, () => SelectPage(4), false);
             else SolidButton("새로고침", body, 1418, 778, 206, 44, () => { shopPage = 0; SelectPage(4); });
             LoadShop(++shopRequest, shopCards);
@@ -90,6 +92,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             var items = shopProducts.Where(p => p.Kind == ShopKinds[shopFilter]).ToArray();
             if (shopFilter == 2) { DrawCueShopCarousel(items); return; }
             if (shopFilter == 4) { DrawMessageShop(items); return; }
+            if (shopFilter == 3) { DrawCharacterShop(items); return; }
             int pages = Mathf.Max(1, (items.Length + 2) / 3);
             shopPage = Mathf.Clamp(shopPage, 0, pages - 1);
             var pending = PendingShopPurchase();
@@ -133,6 +136,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
 
         void ShowShopProduct(ShopProductData p)
         {
+            if (p.Kind == "Character" && shopCharacterDetails) { SelectCharacterShopProduct(p); return; }
             if (p.Kind == "MessagePack" && shopMessageDetails) { SelectMessageShopProduct(p); return; }
             if(p.Kind=="Cue"){ShowPremiumCueProduct(p);return;}
             string detail = p.Kind == "Cue" ? p.CueDetail :
@@ -152,9 +156,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
 
         void DrawCueShopCarousel(ShopProductData[] items)
         {
-            const float cardWidth = 1000, stride = 1032, viewportWidth = Width - 64;
-            float padding = (viewportWidth - cardWidth) / 2;
-            var viewport = Node("ShopCueViewport", shopCards, 32, 246, viewportWidth, 474);
+            const float cardWidth = 1000, stride = 1032, viewportWidth = 1470;
+            var viewport = Node("ShopCueViewport", shopCards, 101, 246, viewportWidth, 474);
             var surface = viewport.gameObject.AddComponent<Image>();
             surface.color = Color.clear;
             viewport.gameObject.AddComponent<RectMask2D>();
@@ -179,28 +182,26 @@ namespace Assets.Scripts.Sight.Surface.Consist
                     Dispose(cards[index].gameObject);
                     cards.Remove(index);
                 }
-                // Start the centered artwork first, then preload adjacent cards.
+                // Start the leading artwork first, then preload adjacent cards.
                 foreach (int offset in new[] { 0, -1, 1, -2, 2 })
                 {
                     int index = center + offset;
                     if (index < 0 || index >= items.Length || cards.ContainsKey(index)) continue;
-                    var card = Node("ShopCue" + items[index].Id, content, padding + index * stride, 0, cardWidth, 470);
+                    var card = Node("ShopCue" + items[index].Id, content, index * stride, 0, cardWidth, 470);
                     cards.Add(index, card);
                     DrawShopCueCard(card, items[index]);
                 }
             }
             var pending = PendingShopPurchase();
             shopStatus.text = pending != null ? "확인이 끝나지 않은 구매가 있습니다." :
-                items.Length == 0 ? "표시할 큐대가 없습니다." : $"총 {items.Length}개 · 좌우로 밀어 큐대를 확인하세요";
+                items.Length == 0 ? "표시할 큐대가 없습니다." : "";
             if (pending != null)
-                SolidButton(shopBuying ? "구매 확인 중…" : "구매 결과 확인", shopCards, 1168, 778, 230, 44, () => PurchaseShop(pending));
+                MessageShopButton("RetryCuePurchase", shopCards, shopBuying ? "구매 확인 중…" : "구매 결과 확인", 1168, 212, 230, 26, () => PurchaseShop(pending), false, !shopBuying);
             if (items.Length == 0) return;
-            var counter = Text("CueCatalogPosition", shopCards, "", 726, 730, 220, 42, 26, Yellow);
             void UpdatePosition(Vector2 position)
             {
                 shopCuePosition = Mathf.Clamp01(position.x);
                 int index = Mathf.RoundToInt(shopCuePosition * (items.Length - 1));
-                counter.text = $"{index + 1} / {items.Length}";
                 ShowWindow(index);
             }
             void Move(int direction)
@@ -212,9 +213,19 @@ namespace Assets.Scripts.Sight.Surface.Consist
             }
             if (items.Length > 1)
             {
-                CueButton("PreviousCue", shopCards, "‹", 640, 730, 70, 42, () => Move(-1), false);
-                CueButton("NextCue", shopCards, "›", 962, 730, 70, 42, () => Move(1), false);
+                MessageShopButton("PreviousCue", shopCards, "‹", 28, 440, 54, 66, () => Move(-1), false);
+                MessageShopButton("NextCue", shopCards, "›", 1590, 440, 54, 66, () => Move(1), false);
             }
+            var track = Node("CueScrollTrack", shopCards, 560, 754, 552, 12);
+            MessagePanel("Track", track, 0, 3, 552, 6, Color.gray, Color.gray, 3, 0);
+            var slider = track.gameObject.AddComponent<Scrollbar>();
+            slider.direction = Scrollbar.Direction.LeftToRight;
+            var slide = Node("SlidingArea", track, 0, 0, 552, 12);
+            var thumb = MessagePanel("Thumb", slide, 0, 0, 552, 12, Yellow, Yellow, 6, 0);
+            Stretch(thumb.rectTransform); thumb.raycastTarget = true;
+            slider.handleRect = thumb.rectTransform; slider.targetGraphic = thumb;
+            scroll.horizontalScrollbar = slider;
+            Canvas.ForceUpdateCanvases();
             scroll.horizontalNormalizedPosition = Mathf.Clamp01(shopCuePosition);
             UpdatePosition(new Vector2(scroll.horizontalNormalizedPosition, 0));
             scroll.onValueChanged.AddListener(UpdatePosition);
@@ -222,9 +233,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
 
         void DrawShopCueCard(RectTransform card, ShopProductData cue)
         {
-            Box("CueCardBackground", card, 0, 0, 1000, 470, new Color(0, 0, 0, .68f));
-            Box("CueCardAccent", card, 0, 0, 1000, 3, Yellow);
-            Box("CueTitleBand", card, 0, 3, 1000, 56, new Color(.08f, .18f, .27f, .85f));
+            MessagePanel("CueCardBackground", card, 0, 0, 1000, 470, Yellow, new Color(.025f, .028f, .035f, .93f), 22, 3);
             Text("CueGrade", card, cue.CueAbility == null ? "큐대" : cue.CueAbility.Grade + "급", 24, 8, 110, 45, 28, Yellow);
             Text("CueName", card, cue.Name, 145, 8, 645, 45, 34, Color.white, autoSize: true);
             Text("CueOwned", card, cue.Equipped ? "장착 중" : cue.Owned ? "보유 중" : "", 804, 8, 172, 45, 24, Yellow);
@@ -235,43 +244,39 @@ namespace Assets.Scripts.Sight.Surface.Consist
             if (Application.isPlaying) StartCoroutine(LoadShopImage(asset, image, placeholder));
             else { var local = DailyCueArt.Load(asset ?? ""); if (local) SetShopImage(local, image, placeholder); }
             PremiumCuePreview.Attach(image, cue.Visual);
-            Hit("CueArtworkDetails", card, 0, 60, 1000, 156, () => ShowShopProduct(cue));
             DrawShopCueStats(card, cue, 24, 236);
-            CueButton("CueDetails", card, "상세 보기", 742, 252, 230, 54, () => ShowShopProduct(cue), false);
-            CueButton("BuyCue", card, cue.Owned ? "보유 중" : !cue.Purchasable ? "판매 중지" : $"보석 {cue.PriceGem:N0}개\n구매", 742, 326, 230, 104,
-                () => ConfirmShopPurchase(cue), true, !cue.Owned && cue.Purchasable && !shopBuying);
+            Text("CuePrice", card, $"보석 {cue.PriceGem:N0}개", 742, 284, 230, 42, 28, Color.white, autoSize: true);
+            MessageShopButton("BuyCue", card, cue.Owned ? "보유 중" : !cue.Purchasable ? "판매 중지" : "구매", 742, 346, 230, 64,
+                () => ConfirmShopPurchase(cue), true, !cue.Owned && cue.Purchasable && !shopBuying, cue.Owned);
         }
 
         void DrawShopCueStats(RectTransform parent, ShopProductData cue, float x, float y)
         {
             var ability = cue.CueAbility;
-            var levels = ability == null ? null : CueAbilitySettings.WithGuide(
-                ability.LevelsFromSteps(cue.CueSteps + cue.CuePending / Math.Max(1, ability.Reach)));
+            var levels = CueLevels(cue);
             var maximum = ability == null ? null : CueAbilitySettings.WithGuide(ability.Maximum);
-            string[] names = { "파워", "팔로스루", "당점", "준비시간", "가이드" };
             int[] legacy = { cue.Power, cue.FollowThrough, cue.Tip, cue.ShotSeconds, 0 };
-            for (int i = 0; i < names.Length; i++)
+            for (int row = 0; row < CueRowNames.Length; row++)
             {
-                float top = y + i * 35;
-                Text("CueStatName" + i, parent, names[i], x, top, 126, 30, 23, Color.white, TextAlignmentOptions.MidlineLeft);
+                int i = CueRowOrder[row];
+                float top = y + row * 35;
+                Text("CueStatName" + i, parent, CueRowNames[row], x, top, 126, 30, 23, Color.white, TextAlignmentOptions.MidlineLeft);
                 if (ability == null)
                 {
-                    Text("CueStatValue" + i, parent, i == 4 ? "—" : legacy[i].ToString("+0;-0;0") + (i == 3 ? "초" : "%"),
+                    // Legacy seconds cannot be represented as an ability percentage without growth settings.
+                    Text("CueStatValue" + i, parent, i >= 3 ? "—" : legacy[i].ToString("+0;-0;0") + "%",
                         x + 140, top, 510, 30, 24, Color.white, TextAlignmentOptions.MidlineLeft);
                     continue;
                 }
-                int current = ability.Percent(levels[i]), max = ability.Percent(maximum[i]);
+                int current = CueDisplayLevel(cue, i, levels[i]), max = CueDisplayLevel(cue, i, maximum[i]);
                 Box("CueStatTrack" + i, parent, x + 140, top + 7, 324, 16, new Color(.08f, .14f, .17f, .9f));
                 Box("CueStatGrowth" + i, parent, x + 140, top + 7, 324 * max / 100f, 16, new Color(.64f, .18f, .72f));
                 Box("CueStatFill" + i, parent, x + 140, top + 7, 324 * current / 100f, 16, new Color(.35f, .85f, .18f));
-                int minSeconds = cue.CueTimeMin > 0 ? cue.CueTimeMin : 20;
-                int maxSeconds = Math.Max(minSeconds, cue.CueTimeMax);
-                string value = i == 3 ? ((int)Math.Round(minSeconds + (maxSeconds - minSeconds) * current / 100.0, MidpointRounding.AwayFromZero)) + "초" : current + "%";
+                string value = current + "%";
                 Text("CueStatValue" + i, parent, value, x + 472, top, 90, 30, 24, Color.white);
-                Text("CueStatMaximum" + i, parent, "최대 " + (i == 3 ? ((int)Math.Round(minSeconds + (maxSeconds - minSeconds) * max / 100.0, MidpointRounding.AwayFromZero)) + "초" : max + "%"),
+                Text("CueStatMaximum" + i, parent, "최대 " + max + "%",
                     x + 570, top, 122, 30, 20, new Color(.87f, .58f, 1));
             }
-            Text("CueStatLegend", parent, ability == null ? "기본 큐대 보정 수치" : "초록: 현재 능력 · 보라: 성장 가능 범위", x, y + 180, 690, 30, 19, CueQuiet, TextAlignmentOptions.MidlineLeft);
         }
 
         void ShowPremiumCueProduct(ShopProductData p)
@@ -308,6 +313,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             }
             if (string.IsNullOrEmpty(GameApiClient.UserId)) { Dialog("구매", "로그인 후 이용해 주세요."); return; }
             if (p.Kind == "MessagePack") { ConfirmMessageShopPurchase(p); return; }
+            if (p.Kind == "Cue" || p.Kind == "Character") { ConfirmEquipmentShopPurchase(p); return; }
             var confirm = Dialog("상품 구매", $"{p.Name}\n보석 {p.PriceGem:N0}개로 구매하시겠습니까?\n보유 보석: {BackendGame.Instance.UserMainData.Jem:N0}개");
             // Persist this ID only after explicit confirmation, before sending a potentially committed request.
             SolidButton("구매 확정", confirm, 235, 240, 370, 60, () =>
@@ -317,6 +323,42 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 PlayerPrefs.SetString(ShopPendingKey, JsonUtility.ToJson(input)); PlayerPrefs.Save();
                 PurchaseShop(input);
             });
+        }
+
+        void ConfirmEquipmentShopPurchase(ShopProductData p)
+        {
+            bool cue = p.Kind == "Cue";
+            string kind = cue ? "큐대" : "캐릭터";
+            float offset = cue ? 60 : 0;
+            var panel = MessageShopDialog(kind + " 구매", 474 + offset);
+            if (cue)
+            {
+                Text("PurchaseName", panel, p.Name, 60, 105, 700, 48, 36, Color.white, autoSize: true);
+                Text("PurchaseContents", panel, p.CueAbility == null ? "큐대" : p.CueAbility.Grade + "급", 60, 153, 700, 32, 25, Color.white);
+                var image = Art("PurchaseCue", panel, null, 40, 213, 740, 60); image.color = Color.clear;
+                var placeholder = Text("PurchaseArtPlaceholder", panel, "이미지 준비 중", 40, 213, 740, 60, 25, Color.gray);
+                string asset = string.IsNullOrWhiteSpace(p.Thumbnail) ? p.Visual : p.Thumbnail;
+                if (Application.isPlaying) StartCoroutine(LoadShopImage(asset, image, placeholder));
+                else { var local = DailyCueArt.Load(asset ?? ""); if (local) SetShopImage(local, image, placeholder); }
+                PremiumCuePreview.Attach(image, p.Visual);
+            }
+            else
+            {
+                DrawCharacterArt(p.Emotions?.FirstOrDefault(e => e.Code == "기본")?.Asset ?? p.Thumbnail, panel, "PurchasePortrait", 182, 108, 106, 106);
+                Text("PurchaseName", panel, p.Name, 310, 118, 410, 48, 36, Color.white, TextAlignmentOptions.MidlineLeft, true);
+                Text("PurchaseContents", panel, $"감정 {p.Emotions?.Length ?? 0}종", 310, 170, 410, 35, 25, Color.white, TextAlignmentOptions.MidlineLeft);
+            }
+            Text("PurchaseQuestion", panel, kind + "를 구매하시겠습니까?", 45, 230 + offset, 730, 42, 29, Color.white, autoSize: true);
+            MessagePanel("PriceBand", panel, 94, 287 + offset, 632, 54, new Color(.6f, .62f, .65f), new Color(.1f, .11f, .13f));
+            Text("PurchasePrice", panel, $"구매 금액     보석 {p.PriceGem:N0}개", 114, 287 + offset, 592, 54, 29, Color.white);
+            MessageShopButton("CancelEquipmentPurchase", panel, "취소", 80, 376 + offset, 306, 62, CloseModal, false);
+            MessageShopButton("ConfirmEquipmentPurchase", panel, "구매 확정", 410, 376 + offset, 330, 62, () =>
+            {
+                if (shopBuying || PendingShopPurchase() != null) return;
+                var input = new ShopPurchaseInput { RequestId = Guid.NewGuid().ToString(), ProductId = p.Id, ExpectedPriceGem = p.PriceGem, ExpectedRevision = p.Revision };
+                PlayerPrefs.SetString(ShopPendingKey, JsonUtility.ToJson(input)); PlayerPrefs.Save();
+                PurchaseShop(input);
+            }, true);
         }
 
         async void PurchaseShop(ShopPurchaseInput input)
@@ -404,11 +446,11 @@ namespace Assets.Scripts.Sight.Surface.Consist
                     yield return loading;
                     if (!target || !target.gameObject.activeInHierarchy)
                     {
-                        if (DailyCueArt.Contains(key) && loading.asset) Resources.UnloadAsset(loading.asset);
+                        if (DailyCueArt.NeedsFraming(key) && loading.asset) Resources.UnloadAsset(loading.asset);
                         yield break;
                     }
                     Texture2D local;
-                    if (DailyCueArt.Contains(key))
+                    if (DailyCueArt.NeedsFraming(key))
                     {
                         // At most one cold crop per frame; the UI can paint between images.
                         while (shopArtFrame == Time.frameCount)
@@ -446,10 +488,14 @@ namespace Assets.Scripts.Sight.Surface.Consist
             var box = rect.sizeDelta;
             float scale = Mathf.Min(box.x / texture.width, box.y / texture.height);
             var size = new Vector2(texture.width, texture.height) * scale;
+            bool cueImage = target.name == "PurchaseCue" || target.name == "PremiumPreview" ||
+                (target.name == "ProductImage" && target.transform.parent.name.StartsWith("ShopCue", StringComparison.Ordinal));
+            if (cueImage) size = DailyCueArt.DisplaySize(texture, box);
             rect.anchoredPosition += Vector2.Scale((box - size) * .5f, new Vector2(1, -1));
             rect.sizeDelta = size;
             target.texture = texture;
             target.color = Color.white;
+            if (cueImage) SteamCueLayout.Apply(target);
             if (placeholder) placeholder.gameObject.SetActive(false);
         }
 
