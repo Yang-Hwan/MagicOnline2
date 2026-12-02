@@ -8,6 +8,20 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
 {
     public class BallPointBig : MonoBehaviour
     {
+        // Update the indicator without opening the selector or changing the AI's physical shot.
+        public void ShowComputerPoint(Vector2 contact, Quaternion rotation)
+        {
+            if (!bigBallFrm) bigBallFrm = transform.Find("BallFrm").GetComponent<RectTransform>();
+            if (!point) point = transform.Find("BallFrm/Point").GetComponent<RectTransform>();
+            if (!point_v) point_v = transform.Find("Point_V").GetComponent<RectTransform>();
+            radius = .5f * (bigBallFrm.sizeDelta.x - point.sizeDelta.x);
+            bigBallFrm.localRotation = rotation;
+            movAngle = rotation.eulerAngles.z;
+            point.anchoredPosition = Vector2.ClampMagnitude(contact, 1) * radius;
+            point_v.anchoredPosition = ChAngToPos(point.anchoredPosition);
+            OnCueSpinState?.Invoke(point.anchoredPosition);
+        }
+
         public void ResetToCenter(ShotCtrl controller)
         {
             // The enlarged selector may not have been opened (Awake has not run).

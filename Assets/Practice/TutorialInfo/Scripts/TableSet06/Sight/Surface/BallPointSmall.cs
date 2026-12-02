@@ -22,12 +22,15 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
             if (!physics) return;
             if (physics.IsPracticeReplay) { wasMoving = false; return; }
             bool moving = physics.inMove;
+            if (!shot) shot = FindAnyObjectByType<ShotCtrl>();
             if (wasMoving && !moving)
             {
                 if (!shot) shot = FindAnyObjectByType<ShotCtrl>();
                 pointBig.GetComponent<BallPointBig>().ResetToCenter(shot);
                 point.anchoredPosition = Vector2.zero;
             }
+            if (!moving && physics.IsComputerTurn && shot && shot.HasPreparedComputerStroke && !shot.IsShotAnimating)
+                pointBig.GetComponent<BallPointBig>().ShowComputerPoint(shot.PreparedComputerContact, transform.localRotation);
             wasMoving = moving;
         }
 
@@ -50,7 +53,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
         void pointBigOpen_Click()
         {
             var physics = FindAnyObjectByType<PhysicsMng>();
-            if (physics && physics.IsPracticeReplay) return;
+            if (physics && (physics.IsPracticeReplay || physics.IsComputerTurn)) return;
             blindBack.SetActive(true);
             pointBig.SetActive(true);
             pointBig.GetComponent<Assets.Scripts.Often.CueAimPopup>()?.ShowMode(false);

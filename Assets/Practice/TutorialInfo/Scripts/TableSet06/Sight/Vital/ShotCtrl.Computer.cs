@@ -7,6 +7,8 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
     public partial class ShotCtrl
     {
         MatchShotCommand preparedComputerStroke;
+        public bool HasPreparedComputerStroke => preparedComputerStroke != null;
+        public Vector2 PreparedComputerContact => preparedComputerStroke != null ? preparedComputerStroke.contact : Vector2.zero;
         public void PrepareComputerStroke(MatchShotCommand shot)
         {
             CueReadyShot();
@@ -17,14 +19,24 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             float radius=cueBall.GetComponent<SphereCollider>().radius*Mathf.Abs(cueBall.transform.lossyScale.x);
             cueDisplacement.position+=radius*(Vector3.Cross(Vector3.up,forward)*shot.contact.x+Vector3.up*shot.contact.y);
             pushNormal=shot.contact;
-            ShowOnlineStroke(shot.power,shot.followThrough);
-            cueSlider.localPosition=new Vector3(0,0,forceSliderYPos*forceSliderToCueRate);
+            UpdateComputerStrokePreparation(0);
             OnCueRotateState?.Invoke(cuePivot.localRotation);
+        }
+        public void UpdateComputerStrokePreparation(float progress)
+        {
+            if(preparedComputerStroke==null)return;
+            float power=preparedComputerStroke.power*Mathf.SmoothStep(0,1,Mathf.Clamp01(progress));
+            ShowOnlineStroke(power,preparedComputerStroke.followThrough);
+            cueSlider.localPosition=new Vector3(0,0,forceSliderYPos*forceSliderToCueRate);
+            ringCue.SetFloat("_Percentage",force);
         }
         public bool PlayComputerStroke()
         {
             if(!physicsManager.IsComputerTurn || physicsManager.inMove || IsShotAnimating ||
-                physicsManager.IsPracticeReplay || physicsManager.IsBallPlacement || force<=0 || preparedComputerStroke==null)return false;
+                physicsManager.IsPracticeReplay || physicsManager.IsBallPlacement || preparedComputerStroke==null)return false;
+            // Finish at the exact planned strength even when the last preview frame was skipped.
+            UpdateComputerStrokePreparation(1);
+            if(force<=0)return false;
             WaitAndStartShot().Forget();
             return true;
         }

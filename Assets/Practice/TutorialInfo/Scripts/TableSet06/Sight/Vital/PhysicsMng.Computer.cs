@@ -158,9 +158,14 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 computerPrediction.Dispose();computerPrediction=null;
                 if(!Valid())yield break;
                 shotController.PrepareComputerStroke(best);
-                float readyAt=Time.realtimeSinceStartup+.55f;
+                float readyStarted=Time.time;
                 PoolCoach.Instance.SetMatchInfo("컴퓨터가 샷합니다");
-                while(Time.realtimeSinceStartup<readyAt){yield return null;if(!Valid())yield break;}
+                while(Time.time-readyStarted<.55f)
+                {
+                    shotController.UpdateComputerStrokePreparation((Time.time-readyStarted)/.55f);
+                    yield return null;
+                    if(!Valid())yield break;
+                }
                 shotController.PlayComputerStroke();
             }
             finally

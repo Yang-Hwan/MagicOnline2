@@ -362,7 +362,8 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Excert.Match
             }
             if (_physicsMng.inMove || _shotCtrl.IsShotAnimating) return;
 
-            if (calculateTime && !(_physicsMng.IsComputerTurn && _physicsMng.ComputerIsThinking))
+            // Computer planning is part of its turn, so the clock and green HUD bar keep advancing.
+            if (calculateTime)
             {
                 CallOnUpdateTime(deltaTime);
             }
