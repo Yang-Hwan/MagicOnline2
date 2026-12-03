@@ -7,7 +7,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
 {
     public static class ComputerShotPlanner
     {
-        struct Ranked { public MatchShotCommand shot; public float score; public int order; }
+        struct Ranked { public MatchShotCommand shot; public float score; public int order; public bool bank; }
         public const int ShortlistCount=192;
         public const float MinimumObjectThickness=.10f;
         // Fraction of the combined ball diameter overlapped by the incoming ray.
@@ -30,7 +30,8 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         }
         // Reflected object-ball images supply tangent caroms after zero to four rails.
         // Geometry only orders candidates; actual local PhysX decides their final score.
-        public static List<MatchShotCommand> Candidates(BallC[] balls,int seat,Rect area,int cushions)
+        public static List<MatchShotCommand> Candidates(BallC[] balls,int seat,Rect area,int cushions,
+            List<MatchShotCommand> objectFirstCandidates=null,List<MatchShotCommand> bankCandidates=null)
         {
             var angles=new List<float>();var positions=new Vector2[balls.Length];var radii=new float[balls.Length];
             for(int i=0;i<balls.Length;i++){positions[i]=Flat(balls[i].body.position);radii[i]=Radius(balls[i]);}
@@ -86,15 +87,20 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 foreach(var contact in Contacts)
                 {
                     var shot=new MatchShotCommand{seat=seat,yaw=yaw,power=power,contact=contact,followThrough=ShotCtrl.DefaultFollowThrough};
-                    float score=QuickScore(shot,positions,radii,area,targetMask,cushions);
-                    if(!float.IsNegativeInfinity(score))ranked.Add(new Ranked{shot=shot,score=score,order=order++});
+                    float score=QuickScore(shot,positions,radii,area,targetMask,cushions,out bool bank);
+                    if(!float.IsNegativeInfinity(score))ranked.Add(new Ranked{shot=shot,score=score,order=order++,bank=bank});
                 }
             }
             ranked.Sort((a,b)=>{int score=b.score.CompareTo(a.score);return score!=0?score:a.order.CompareTo(b.order);});
+            // Survey both route kinds within the time budget instead of allowing one to fill the shortlist.
+            var directRanked=ranked.FindAll(candidate=>!candidate.bank);
+            var bankRanked=ranked.FindAll(candidate=>candidate.bank);
+            List<MatchShotCommand> Shortlist(List<Ranked> routes)
+            {
             var result=new List<MatchShotCommand>();
             // Keep different powers/spins/routes in the physical shortlist instead of
             // letting dozens of nearly identical tangent rays consume the turn.
-            foreach(var candidate in ranked)
+            foreach(var candidate in routes)
             {
                 bool duplicate=false;
                 foreach(var accepted in result)if(Mathf.Abs(Mathf.DeltaAngle(accepted.yaw,candidate.shot.yaw))<.25f &&
@@ -103,6 +109,16 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 if(result.Count==ShortlistCount)break;
             }
             return result;
+            }
+            var direct=Shortlist(directRanked);var bankShortlist=Shortlist(bankRanked);
+            objectFirstCandidates?.AddRange(direct);bankCandidates?.AddRange(bankShortlist);
+            var combined=new List<MatchShotCommand>();
+            for(int i=0;i<Mathf.Max(direct.Count,bankShortlist.Count) && combined.Count<ShortlistCount;i++)
+            {
+                if(i<direct.Count)combined.Add(direct[i]);
+                if(i<bankShortlist.Count && combined.Count<ShortlistCount)combined.Add(bankShortlist[i]);
+            }
+            return combined;
         }
         public static IEnumerable<MatchShotCommand> SafeFallbacks(BallC[] balls,int seat)
         {
@@ -114,8 +130,9 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             }
         }
         static float Image(float value,float min,float max,int tile) => tile*(max-min)+((tile&1)==0?value:min+max-value);
-        static float QuickScore(MatchShotCommand shot,Vector2[] balls,float[] radii,Rect area,int targets,int cushions)
+        static float QuickScore(MatchShotCommand shot,Vector2[] balls,float[] radii,Rect area,int targets,int cushions,out bool bank)
         {
+            bank=false;
             Vector2 position=balls[shot.seat];float angle=shot.yaw*Mathf.Deg2Rad;
             Vector2 velocity=new Vector2(Mathf.Sin(angle),Mathf.Cos(angle));
             float travel=0,near=100,range=3+shot.power*shot.power*35;
@@ -149,6 +166,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 if(travel>=range-.0001f)break;
                 if(hit>=0)
                 {
+                    if((mask&targets)==0 && (targets&(1<<hit))!=0)bank=rails>0;
                     if(balls.Length==4 && hit==1-shot.seat)return -10000-travel;
                     Vector2 impactNormal=(balls[hit]-position).normalized;
                     if((targets&(1<<hit))!=0 && 1-Mathf.Abs(Vector2.Dot(direction,Perpendicular(impactNormal)))<MinimumObjectThickness)
@@ -192,6 +210,13 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             contact=Vector2.ClampMagnitude(seed.contact+spin,.8f),followThrough=seed.followThrough};
         public static bool ForbiddenBankRoute(int leadingRails,int railsAtSecondObject,bool ticky) =>
             leadingRails>0 && railsAtSecondObject>leadingRails && !ticky;
+        // Choose only between physically verified scoring routes. A lone route never loses to chance.
+        public static MatchShotCommand ChooseScoringRoute(MatchShotCommand objectFirst,MatchShotCommand bank,System.Random random)
+        {
+            if(objectFirst==null)return bank;
+            if(bank==null)return objectFirst;
+            return random.NextDouble()<.2 ? bank : objectFirst;
+        }
         public static bool AllowedRoute(ShotPrediction prediction) =>
             prediction.MinimumObjectThickness>=MinimumObjectThickness &&
             !ForbiddenBankRoute(prediction.RailsBeforeFirstObject,prediction.RailsAtSecondObject,prediction.FirstObjectIsTicky);

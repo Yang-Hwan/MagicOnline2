@@ -10,6 +10,7 @@ namespace Assets.Scripts.Often
         Bounds bounds;
         Texture2D artwork;
         PremiumCueStyle style;
+        bool steam;
         Mesh body,effects;
         Material bodyMaterial,effectMaterial;
         readonly CueEffectGeometry geometry=new CueEffectGeometry();
@@ -17,12 +18,14 @@ namespace Assets.Scripts.Often
         float charge,flash=-100;
         Camera cameraView;
         float visualTime;Vector3 visualNormal;Vector3? replayNormal;
-        [System.Serializable] public sealed class ReplayState {public Bounds bounds;public PremiumCueStyle style;public float time,charge,flash;public Vector3 normal;}
+        [System.Serializable] public sealed class ReplayState {public Bounds bounds;public PremiumCueStyle style;public float time,charge,flash;public Vector3 normal;public bool steam;}
         public Texture2D ReplayArtwork=>artwork;
-        public ReplayState CaptureReplayState()=>new ReplayState{bounds=bounds,style=style,time=visualTime,charge=charge,flash=flash,normal=visualNormal};
+        public ReplayState CaptureReplayState()=>new ReplayState{bounds=bounds,style=style,time=visualTime,charge=charge,flash=flash,normal=visualNormal,steam=steam};
         public static PremiumCueWorld CreateReplay(GameObject node,Texture2D artwork,ReplayState state)
         {
-            var cue=node.AddComponent<PremiumCueWorld>();cue.enabled=false;cue.standard=node.transform.parent;cue.bounds=state.bounds;cue.style=state.style;cue.artwork=artwork;cue.CreateVisuals();return cue;
+            var cue=node.AddComponent<PremiumCueWorld>();cue.enabled=false;cue.standard=node.transform.parent;cue.bounds=state.bounds;cue.style=state.style;cue.artwork=artwork;
+            cue.steam=state.steam || (artwork && (artwork.name==DailyCueArt.Prefix+"SteamLegend" || artwork.name=="SteamLegend"));
+            cue.CreateVisuals();return cue;
         }
         public void ApplyReplayState(ReplayState state){bounds=state.bounds;style=state.style;charge=state.charge;flash=state.flash;replayNormal=state.normal;UpdateGeometry(state.time);}
         public void SetCharge(float value){charge=Mathf.Clamp01(value);}
@@ -40,6 +43,7 @@ namespace Assets.Scripts.Often
             if(style==PremiumCueStyle.None || !standard || !image || !shader)return null;
             var node=new GameObject("PremiumCue");node.layer=standard.gameObject.layer;node.transform.SetParent(standard,false);
             var cue=node.AddComponent<PremiumCueWorld>();cue.standard=standard;cue.bounds=standard.GetComponent<MeshFilter>().sharedMesh.bounds;cue.artwork=image;cue.style=style;
+            cue.steam=key==DailyCueArt.Prefix+"SteamLegend";
             cue.CreateVisuals();
             standard.GetComponent<MeshRenderer>().enabled=false;cue.UpdateGeometry(0);return cue;
         }
@@ -47,7 +51,8 @@ namespace Assets.Scripts.Often
         {
             var shader=Resources.Load<Shader>("Gameplay/PremiumCues/PremiumCue");
             body=new Mesh{name="Premium cue body"};effects=new Mesh{name="Premium cue animated effects"};effects.MarkDynamic();body.MarkDynamic();
-            bodyMaterial=new Material(shader){mainTexture=artwork};effectMaterial=new Material(shader);effectMaterial.SetFloat("_DstBlend",1);effectMaterial.renderQueue=3001;
+            var bodyShader=steam?Resources.Load<Shader>("Gameplay/PremiumCues/SteamCueWorld"):shader;
+            bodyMaterial=new Material(bodyShader?bodyShader:shader){mainTexture=artwork};effectMaterial=new Material(shader);effectMaterial.SetFloat("_DstBlend",1);effectMaterial.renderQueue=3001;
             Renderer("IllustratedBody",body,bodyMaterial);Renderer("MovingEffects",effects,effectMaterial);
         }
         void Renderer(string name,Mesh mesh,Material material)
@@ -60,6 +65,8 @@ namespace Assets.Scripts.Often
         public void UpdateGeometry(float time)
         {
             if(!standard || !body)return;
+            // Use the supplied frame time so replay seeking and pauses reproduce the same smoke and wheel positions.
+            if(steam)bodyMaterial.SetFloat("_SteamTime",time);
             if(!cameraView)cameraView=Camera.main;
             else if(!cameraView.isActiveAndEnabled){var main=Camera.main;if(main)cameraView=main;}
             var axis=standard.TransformVector(Vector3.back*bounds.size.z);float length=axis.magnitude;

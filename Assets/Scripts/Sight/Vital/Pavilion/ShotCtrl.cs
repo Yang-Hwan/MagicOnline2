@@ -369,8 +369,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
             cueVertical.localRotation = Quaternion.identity;
             cueDisplacement.localPosition = Vector3.zero;
             //Debug.Log($" CueReadyShot parent : {cuePivot.parent.name} ");
-
-
+            ResetTurnControls();
         }
 
 
@@ -1185,6 +1184,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
 
             cueBallMaxVelocity = 6f;
             cueBallRadius = 0.5f * cueBall.transform.lossyScale.x;
+            ResetTurnControls();
 
             GuideLineReset();
 
@@ -1197,6 +1197,23 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
 
             //pnlMatch.PoolCoach_OnSetGameInfo($"SetCueBall myturn : {PoolPlayer.mainPlayer.myTurn}, turnId : {PoolPlayer.turnId}, ord : {PoolPlayer.ord}");
 
+        }
+
+        void ResetTurnControls()
+        {
+            force = 0f;
+            forceSliderYPos = forceSliderMinYPos = 0f;
+            cueSliderDisplacementY = 0f;
+            forceHandle.localPosition = Vector3.zero;
+            cueSlider.localPosition = Vector3.zero;
+            _targetEquip = TargetEquip.None;
+            SetFollowThrough(DefaultFollowThrough);
+            pushNormal = Vector2.zero;
+            cueVerticalLocalRotationX = 0f;
+            cueDisplacementLocalPositionXY = Vector2.zero;
+            cueSliderLocalPositionZ = 0f;
+            pullBarHandleLocalPositionY = pullSliderYPos;
+            FindAnyObjectByType<Assets.Scripts.Sight.Surface.Pavilion.BallPointSmall>()?.ResetForTurn(this);
         }
 
         bool ChkBallPos(Vector3 origin)

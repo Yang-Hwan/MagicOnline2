@@ -16,6 +16,16 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
         ShotCtrl shot;
         bool wasMoving;
 
+        public void ResetForTurn(ShotCtrl controller)
+        {
+            pointBig.GetComponent<BallPointBig>().ResetToCenter(controller);
+            point.anchoredPosition = Vector2.zero;
+            pointBig.GetComponent<Assets.Scripts.Often.CueAimPopup>()?.Refresh();
+            pointBig.SetActive(false);
+            if (blindBack) blindBack.SetActive(false);
+            wasMoving = false;
+        }
+
         private void LateUpdate()
         {
             if (!physics) physics = FindAnyObjectByType<PhysicsMng>();

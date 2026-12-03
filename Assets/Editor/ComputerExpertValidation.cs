@@ -79,7 +79,7 @@ public static class ComputerExpertValidation
                 if(hit&&!foul)points++;
                 if(manager.ComputerBestScore>=10000 && (!hit||foul))wrongPredictions++;
                 if(manager.ComputerCandidatesCompleted<1)throw new Exception("A partially simulated shot was selected");
-                report.AppendLine($"actual {fixture}: point={hit&&!foul}, foul={foul}, prediction={manager.ComputerBestScore:F1}, completed={manager.ComputerCandidatesCompleted}, search={manager.ComputerSearchSeconds:F2}s, free={manager.ComputerFreeFlightSteps}");
+                report.AppendLine($"actual {fixture}: point={hit&&!foul}, foul={foul}, prediction={manager.ComputerBestScore:F1}, completed={manager.ComputerCandidatesCompleted}, search={manager.ComputerSearchSeconds:F2}s, free={manager.ComputerFreeFlightSteps}, objectTests={manager.ComputerObjectCandidates}, bankTests={manager.ComputerBankCandidates}, objectFound={manager.ComputerFoundObjectRoute}, bankFound={manager.ComputerFoundBankRoute}, choice={manager.ComputerRouteChoice}");
                 File.WriteAllText(path,report.ToString());yield return null;
             }
             Passed=points>=2 && wrongPredictions==0;

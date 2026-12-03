@@ -321,8 +321,9 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             cueVertical.localRotation = Quaternion.identity;
             cueDisplacement.localPosition = Vector3.zero;
             //Debug.Log($" CueReadyShot parent : {cuePivot.parent.name} ");
-
-            
+            SetFollowThrough(DefaultFollowThrough);
+            pushNormal = Vector2.zero;
+            FindAnyObjectByType<Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface.BallPointSmall>()?.ResetForTurn(this);
         }
       
 

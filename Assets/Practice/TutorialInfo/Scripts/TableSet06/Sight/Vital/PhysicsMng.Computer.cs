@@ -21,6 +21,11 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         public float ComputerSearchSeconds { get; private set; }
         public int ComputerFreeFlightSteps { get; private set; }
         public bool ComputerSearchTimedOut { get; private set; }
+        public int ComputerObjectCandidates { get; private set; }
+        public int ComputerBankCandidates { get; private set; }
+        public string ComputerRouteChoice { get; private set; }
+        public bool ComputerFoundObjectRoute { get; private set; }
+        public bool ComputerFoundBankRoute { get; private set; }
         public MatchShotCommand LastComputerShot { get; private set; }
 
         Coroutine computerRoutine;
@@ -59,7 +64,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         [System.Diagnostics.Conditional("UNITY_EDITOR")]
         void LogComputerSearch()
         {
-            Debug.Log($"[Computer AI] balls={ballcs.Length} completed={ComputerCandidatesCompleted} score={ComputerBestScore:F1} seconds={ComputerSearchSeconds:F2} freeSteps={ComputerFreeFlightSteps} timeout={ComputerSearchTimedOut}",this);
+            Debug.Log($"[Computer AI] balls={ballcs.Length} completed={ComputerCandidatesCompleted} score={ComputerBestScore:F1} seconds={ComputerSearchSeconds:F2} freeSteps={ComputerFreeFlightSteps} timeout={ComputerSearchTimedOut} objectTests={ComputerObjectCandidates} bankTests={ComputerBankCandidates} objectFound={ComputerFoundObjectRoute} bankFound={ComputerFoundBankRoute} choice={ComputerRouteChoice}",this);
         }
 
         IEnumerator PlayComputerTurn()
@@ -81,27 +86,43 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 yield return null;
                 if(!Valid())yield break;
                 computerPrediction=new ShotPrediction(this);
-                var candidates=ComputerShotPlanner.Candidates(ballcs,1,ComputerShotPlanner.PlayingArea(this),PoolCoach.Instance.Configuration.CushionCount);
+                var directCandidates=new List<MatchShotCommand>();var bankCandidates=new List<MatchShotCommand>();
+                ComputerShotPlanner.Candidates(ballcs,1,ComputerShotPlanner.PlayingArea(this),PoolCoach.Instance.Configuration.CushionCount,directCandidates,bankCandidates);
                 // Try visible, centre-ball fallback shots first. They still go through
                 // the same collision/thickness validation as every scoring route.
-                candidates.InsertRange(0,ComputerShotPlanner.SafeFallbacks(ballcs,1));
+                directCandidates.InsertRange(0,ComputerShotPlanner.SafeFallbacks(ballcs,1));
                 MatchShotCommand best=null;
+                MatchShotCommand objectFirst=null,bank=null;
+                float objectFirstScore=float.NegativeInfinity,bankScore=float.NegativeInfinity;
+                bool bestIsBank=false;
                 float bestScore=float.NegativeInfinity;
                 float started=Time.realtimeSinceStartup, deadline=started+6f;
                 long frameStart=System.Diagnostics.Stopwatch.GetTimestamp();
                 double FrameMs() => (System.Diagnostics.Stopwatch.GetTimestamp()-frameStart)*1000.0/System.Diagnostics.Stopwatch.Frequency;
                 double FrameBudget() => System.Math.Max(10,System.Math.Min(28,Time.unscaledDeltaTime*650));
-                int coarse=0,iteration=0,refinedGroups=0;
-                var refinements=new Queue<MatchShotCommand>();
+                int directIndex=0,bankIndex=0,iteration=0,directIteration=0,bankIteration=0;
+                var directRefinements=new Queue<MatchShotCommand>();var bankRefinements=new Queue<MatchShotCommand>();
+                float directMissScore=100,bankMissScore=100;
                 var tested=new HashSet<string>();
                 ComputerCandidatesEvaluated=ComputerCandidatesCompleted=ComputerFreeFlightSteps=0;
                 ComputerBestScore=float.NegativeInfinity;ComputerSearchTimedOut=false;
-                while(coarse<candidates.Count || refinements.Count>0)
+                ComputerObjectCandidates=ComputerBankCandidates=0;
+                ComputerFoundObjectRoute=ComputerFoundBankRoute=false;ComputerRouteChoice="none";
+                while(true)
                 {
-                    // Survey different routes before refining a miss. Never consume
-                    // the entire turn on neighbours of the first weak candidate.
-                    bool refine=refinements.Count>0 && (++iteration%3==0 || coarse>=candidates.Count);
-                    var candidate=refine ? refinements.Dequeue() : candidates[coarse++];
+                    bool directAvailable=objectFirst==null && (directIndex<directCandidates.Count || directRefinements.Count>0);
+                    bool bankAvailable=bank==null && (bankIndex<bankCandidates.Count || bankRefinements.Count>0);
+                    if(!directAvailable && !bankAvailable)break;
+                    // Spend three of four search slots on object-first routes. Once either
+                    // kind scores, all remaining work goes to the still-missing kind.
+                    bool searchDirect=directAvailable && (!bankAvailable || ++iteration%4!=0);
+                    var routes=searchDirect?directCandidates:bankCandidates;
+                    var refinements=searchDirect?directRefinements:bankRefinements;
+                    int index=searchDirect?directIndex:bankIndex;
+                    int routeIteration=searchDirect?++directIteration:++bankIteration;
+                    bool refine=refinements.Count>0 && (routeIteration%3==0 || index>=routes.Count);
+                    var candidate=refine?refinements.Dequeue():routes[index];
+                    if(!refine){if(searchDirect)directIndex++;else bankIndex++;}
                     string key=$"{candidate.yaw:F3}/{candidate.power:F3}/{candidate.contact.x:F2}/{candidate.contact.y:F2}";
                     if(!tested.Add(key))continue;
                     if(!Valid())yield break;
@@ -119,17 +140,37 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                     float score=ComputerShotPlanner.Score(computerPrediction,ballcs,1,candidate.power,PoolCoach.Instance.Configuration.CushionCount);
                     ComputerCandidatesEvaluated++;ComputerCandidatesCompleted++;
                     ComputerFreeFlightSteps+=computerPrediction.FreeFlightSteps;
-                    if(score>bestScore){bestScore=score;best=candidate;}
-                    if(bestScore>=10000)break;
-                    if(ComputerCandidatesCompleted%6==0 && bestScore>100 && refinedGroups<8)
+                    bool isBank=computerPrediction.RailsBeforeFirstObject>0;
+                    if(searchDirect)ComputerObjectCandidates++;else ComputerBankCandidates++;
+                    if(score>bestScore){bestScore=score;best=candidate;bestIsBank=isBank;}
+                    if(score>=10000)
                     {
-                        foreach(var neighbour in ComputerShotPlanner.Refine(best))refinements.Enqueue(neighbour);
-                        refinedGroups++;
+                        if(isBank && score>bankScore){bank=candidate;bankScore=score;}
+                        if(!isBank && score>objectFirstScore){objectFirst=candidate;objectFirstScore=score;}
+                    }
+                    // Finding one scoring route must not prevent discovering the other kind.
+                    if(objectFirst!=null && bank!=null)break;
+                    // Refine improving misses in the missing route class, never an already scoring bank.
+                    if(score<10000 && score>(isBank?bankMissScore:directMissScore) && (isBank?bank==null:objectFirst==null))
+                    {
+                        var missingRefinements=isBank?bankRefinements:directRefinements;
+                        missingRefinements.Clear();
+                        foreach(var neighbour in ComputerShotPlanner.Refine(candidate))missingRefinements.Enqueue(neighbour);
+                        if(isBank)bankMissScore=score;else directMissScore=score;
                     }
                     if(Time.realtimeSinceStartup>=deadline){ComputerSearchTimedOut=true;break;}
                     if(FrameMs()>=FrameBudget()){yield return null;frameStart=System.Diagnostics.Stopwatch.GetTimestamp();}
                 }
+                var scoringChoice=ComputerShotPlanner.ChooseScoringRoute(objectFirst,bank,computerAccuracyRandom);
+                if(scoringChoice!=null)
+                {
+                    best=scoringChoice;bestIsBank=ReferenceEquals(best,bank);
+                    bestScore=bestIsBank?bankScore:objectFirstScore;
+                }
                 ComputerBestScore=bestScore;
+                ComputerFoundObjectRoute=objectFirst!=null;ComputerFoundBankRoute=bank!=null;
+                ComputerRouteChoice=best==null?"none":(bestIsBank?"bank":"object")+
+                    (objectFirst!=null && bank!=null?"/80:20":scoringChoice!=null?"/only-found":"/fallback");
                 if(best==null) {
                     ComputerSearchSeconds=Time.realtimeSinceStartup-started;
                     LogComputerSearch();
@@ -150,7 +191,8 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                         yield return null;if(!Valid())yield break;
                     }
                     // Keep the verified shot when optional error checking runs out of time.
-                    if(accuracyComplete && ComputerShotPlanner.AllowedRoute(computerPrediction))best=inaccurate;
+                    if(accuracyComplete && ComputerShotPlanner.AllowedRoute(computerPrediction) &&
+                        (computerPrediction.RailsBeforeFirstObject>0)==bestIsBank)best=inaccurate;
                 }
                 LastComputerShot=best;
                 ComputerSearchSeconds=Time.realtimeSinceStartup-started;

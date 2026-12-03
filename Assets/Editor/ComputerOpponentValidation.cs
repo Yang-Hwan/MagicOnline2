@@ -75,6 +75,16 @@ public static class ComputerOpponentValidation
             double elapsed=EditorApplication.timeSinceStartup-changed;
             if(elapsed>(phase==8?420:60))throw new Exception($"Computer opponent timed out: balls={balls}, phase={phase}");
             if(phase==0){
+                var direct=new MatchShotCommand{yaw=10};var bank=new MatchShotCommand{yaw=90};
+                var routeRandom=new System.Random(2718);
+                Check(ComputerShotPlanner.ChooseScoringRoute(null,bank,routeRandom)==bank,"Bank-only scoring route rejected");
+                Check(ComputerShotPlanner.ChooseScoringRoute(direct,null,routeRandom)==direct,"Object-only scoring route rejected");
+                Check(ComputerShotPlanner.ChooseScoringRoute(null,null,routeRandom)==null,"Missing scoring route invented");
+                int banks=0;
+                for(int sample=0;sample<10000;sample++)
+                    if(ComputerShotPlanner.ChooseScoringRoute(direct,bank,routeRandom)==bank)banks++;
+                Check(banks>=1850 && banks<=2150,"Bank choice is not approximately 20 percent");
+                File.WriteAllText("Logs/computer-route-selection.txt",$"PASS: bank-only, object-only, no scoring route; both available: object={10000-banks}, bank={banks} / 10000.");
                 Check(ComputerShotPlanner.ForbiddenBankRoute(1,2,false),"One bank/object/rail/object accepted");
                 Check(ComputerShotPlanner.ForbiddenBankRoute(3,4,false),"Multiple banks/object/rail/object accepted");
                 Check(!ComputerShotPlanner.ForbiddenBankRoute(1,3,true),"Ticky exception rejected");
@@ -93,6 +103,36 @@ public static class ComputerOpponentValidation
                 var controller=manager.GetComponent<ShotCtrl>();
                 var indicator=UnityEngine.Object.FindAnyObjectByType<PracticeBallPointSmall>();
                 var selector=indicator.pointBig.GetComponent<PracticeBallPointBig>();
+                // Exercise the real countdown-expiry path without moving any balls.
+                void DirtyControls()
+                {
+                    var aim=controller.CapturePracticeAim();aim.vertical=Quaternion.Euler(35,0,0);
+                    aim.contact=new Vector3(.01f,.01f,0);aim.normal=new Vector2(.4f,.3f);aim.follow=.8f;
+                    controller.RestorePracticeAim(aim);controller.ShowOnlineStroke(.7f,.8f);
+                    indicator.pointBig.SetActive(true);
+                    selector.ShowComputerPoint(aim.normal,indicator.transform.localRotation);
+                    if(indicator.blindBack)indicator.blindBack.SetActive(true);
+                }
+                void CheckDefaults()
+                {
+                    var aim=controller.CapturePracticeAim();
+                    Check(controller.force==0 && controller.forceHandle.localPosition==Vector3.zero,"Turn power did not reset");
+                    Check(Mathf.Abs(controller.pull-ShotCtrl.DefaultFollowThrough)<.0001f,"Turn follow-through did not reset");
+                    Check(aim.normal==Vector2.zero && aim.contact.sqrMagnitude<.000001f,"Physical contact did not reset");
+                    Check(Quaternion.Angle(aim.vertical,Quaternion.identity)<.001f,"Elevation did not reset");
+                    Check(selector.transform.Find("BallFrm/Point").GetComponent<RectTransform>().anchoredPosition==Vector2.zero &&
+                        indicator.transform.Find("Point").GetComponent<RectTransform>().anchoredPosition==Vector2.zero,"Contact UI did not reset");
+                    Check(!indicator.pointBig.activeSelf && (!indicator.blindBack || !indicator.blindBack.activeSelf),"Old selector remained open");
+                }
+                DirtyControls();controller.CueReadyShot();CheckDefaults();
+                for(int timeout=0;timeout<2;timeout++)
+                {
+                    DirtyControls();int previousTurn=PoolPlayer.turnId;
+                    typeof(PoolCoach).GetMethod("CallOnUpdateTime",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(PoolCoach.Instance,new object[]{100000f});
+                    Check(PoolPlayer.turnId!=previousTurn,"Timeout did not change turn");
+                    Check(PoolCoach.Instance.playTime==0 && PoolCoach.Instance.calculateTime,"Timeout did not restart clock");
+                    CheckDefaults();
+                }
                 var originalAim=controller.CapturePracticeAim();
                 var dot=selector.transform.Find("BallFrm/Point").GetComponent<RectTransform>();
                 float pointRadius=(indicator.bigBallFrm.sizeDelta.x-dot.sizeDelta.x)*.5f;

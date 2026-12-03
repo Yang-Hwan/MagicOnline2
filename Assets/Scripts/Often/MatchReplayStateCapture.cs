@@ -225,7 +225,7 @@ namespace Assets.Scripts.Often
                 var s=new ReplayVisualState{id=item.node.id,frame=frame,active=t.gameObject.activeInHierarchy,sibling=t.GetSiblingIndex(),position=t.localPosition,rotation=t.localRotation,scale=t.localScale,alpha=item.group?item.group.alpha:1,enabled=true};
                 if(t is RectTransform rect){s.anchorMin=rect.anchorMin;s.anchorMax=rect.anchorMax;s.pivot=rect.pivot;s.size=rect.sizeDelta;s.anchored=rect.anchoredPosition;}
                 var g=item.graphic;
-                if(item.premium){var value=item.premium.CaptureReplayState();var old=item.premiumState;if(old==null||old.time!=value.time||old.charge!=value.charge||old.flash!=value.flash||old.style!=value.style||old.normal!=value.normal||!old.bounds.Equals(value.bounds)){item.premiumState=value;item.geometry=Part(time,value);}s.geometry=item.geometry;}
+                if(item.premium){var value=item.premium.CaptureReplayState();var old=item.premiumState;if(old==null||old.time!=value.time||old.charge!=value.charge||old.flash!=value.flash||old.style!=value.style||old.steam!=value.steam||old.normal!=value.normal||!old.bounds.Equals(value.bounds)){item.premiumState=value;item.geometry=Part(time,value);}s.geometry=item.geometry;}
                 if(g){
                     s.enabled=g.enabled;s.color=g.color;s.canvasTint=g.canvasRenderer.GetColor();s.texture=Asset(g.mainTexture);s.material=Material(g is TMP_Text fontText?fontText.fontSharedMaterial:g.material).ToString();
                     if(g is TMP_Text text){s.text=text.text;s.asset=Asset(text.font);s.fill=text.fontSize;}
