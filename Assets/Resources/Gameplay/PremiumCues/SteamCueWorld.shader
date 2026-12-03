@@ -1,11 +1,12 @@
 Shader "MagicCushion/SteamCueWorld"
 {
- Properties { _MainTex("Artwork",2D)="white"{} _SteamTime("Animation time",Float)=0 }
+ Properties { [Enum(UnityEngine.Rendering.CompareFunction)] _ZTest("Depth test",Float)=4 _MainTex("Artwork",2D)="white"{} _SteamTime("Animation time",Float)=0 }
  SubShader
  {
   Tags {"Queue"="Transparent" "RenderType"="Transparent" "IgnoreProjector"="True"}
   Blend SrcAlpha OneMinusSrcAlpha
   ZWrite Off
+  ZTest [_ZTest]
   Cull Off
   Pass
   {

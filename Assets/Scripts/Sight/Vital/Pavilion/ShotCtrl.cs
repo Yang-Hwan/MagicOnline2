@@ -668,7 +668,11 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
 
             physicsManager.StartShot(cueBall, impulse, "");
             doubleTap?.Strike();
-            premiumCue?.Strike();
+            if(premiumCue)
+            {
+                float radius=cueBall.GetComponent<SphereCollider>().radius*Mathf.Abs(cueBall.transform.lossyScale.x);
+                premiumCue.Strike(PremiumCueWorld.SurfaceContact(cueDisplacement.position,cueSlider.forward,cueBall.body.worldCenterOfMass,radius));
+            }
 
             /////////////////////////////////////////////////////////////////////////////
             //WaitAndStartShotStart();

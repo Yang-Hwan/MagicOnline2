@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -32,7 +32,7 @@ public static class DailyCueShopValidation
             var products=rows.Select((r,i)=>new ShopProductData{Id=20000+i,Kind="Cue",Name=r.name+" 큐",Visual=DailyCueArt.Prefix+r.key,Thumbnail=DailyCueArt.Prefix+r.key,PriceGem=r.priceGem,Purchasable=true,CueAbility=new CueAbilitySettings{Initial=new[]{50,50,50,50,50},Maximum=new[]{100,100,100,100,100}}}).ToArray();
             void ClearArt()=>typeof(DailyCueArt).GetMethod("Reset",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,null);
             ClearArt();var timing=System.Diagnostics.Stopwatch.StartNew();
-            foreach(var p in products){var image=DailyCueArt.Load(p.Visual);Check(image&&image.width>900&&image.height<image.width*.4f,"Tightly framed artwork: "+p.Name);Check(DailyCueArt.Load(p.Visual)==image,"Texture cache: "+p.Name);Check(PremiumCueDesign.Style(p.Visual)==PremiumCueStyle.Illustrated,"Match visual route: "+p.Name);}
+            foreach(var p in products){var image=DailyCueArt.Load(p.Visual);Check(image&&image.width>900&&image.height<image.width*.4f,"Tightly framed artwork: "+p.Name);Check(DailyCueArt.Load(p.Visual)==image,"Texture cache: "+p.Name);var expected=p.Visual==DailyCueArt.Prefix+"PhotonEdge"?PremiumCueStyle.Photon:p.Visual==DailyCueArt.Prefix+"BlossomEntwine"?PremiumCueStyle.Blossom:p.Visual==DailyCueArt.Prefix+"FrostBloom"?PremiumCueStyle.Frost:p.Visual==DailyCueArt.Prefix+"VioletStorm"?PremiumCueStyle.VioletSpark:p.Visual==DailyCueArt.Prefix+"ScarletHeart"?PremiumCueStyle.Scarlet:p.Visual==DailyCueArt.Prefix+"EmeraldWyrm"?PremiumCueStyle.Emerald:p.Visual==DailyCueArt.Prefix+"CobraSovereign"?PremiumCueStyle.CobraRig:p.Visual==DailyCueArt.Prefix+"SapphirePrism"?PremiumCueStyle.Sapphire:p.Visual==DailyCueArt.Prefix+"GoldenTiger"?PremiumCueStyle.Tiger:p.Visual==DailyCueArt.Prefix+"AzureDragon"?PremiumCueStyle.Azure:p.Visual==DailyCueArt.Prefix+"PhoenixRebirth"?PremiumCueStyle.Phoenix:PremiumCueStyle.Illustrated;Check(PremiumCueDesign.Style(p.Visual)==expected,"Match visual route: "+p.Name);}
             timing.Stop();long fullCatalogArtMs=timing.ElapsedMilliseconds;ClearArt();
             var roots=scene.GetRootGameObjects();var legacy=roots.SelectMany(r=>r.GetComponentsInChildren<MainSwipe>(true)).Single();
             var menu=BottomMenuView.Install(legacy);menu.transform.parent.gameObject.SetActive(true);

@@ -55,7 +55,15 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             doubleTap?.SetCharge(IsShotAnimating ? 0 : force);
             premiumCue?.SetCharge(IsShotAnimating ? 0 : force);
         }
-        void StrikeCueAppearance(){doubleTap?.Strike();premiumCue?.Strike();}
+        void StrikeCueAppearance()
+        {
+            doubleTap?.Strike();
+            if(premiumCue)
+            {
+                float radius=cueBall.GetComponent<SphereCollider>().radius*Mathf.Abs(cueBall.transform.lossyScale.x);
+                premiumCue.Strike(PremiumCueWorld.SurfaceContact(cueDisplacement.position,cueSlider.forward,cueBall.body.worldCenterOfMass,radius));
+            }
+        }
         void DisposeCueAppearance(){if(shopFinish)Destroy(shopFinish);}
     }
 }

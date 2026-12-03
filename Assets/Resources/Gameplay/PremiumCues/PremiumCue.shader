@@ -1,11 +1,12 @@
 Shader "MagicCushion/PremiumCue"
 {
- Properties { _MainTex("Artwork",2D)="white"{} [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend("Destination blend",Float)=10 }
+ Properties { [Enum(UnityEngine.Rendering.CompareFunction)] _ZTest("Depth test",Float)=4 _MainTex("Artwork",2D)="white"{} [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend("Destination blend",Float)=10 }
  SubShader
  {
   Tags {"Queue"="Transparent" "RenderType"="Transparent" "IgnoreProjector"="True"}
   Blend SrcAlpha [_DstBlend]
   ZWrite Off
+  ZTest [_ZTest]
   Cull Off
   Pass
   {
