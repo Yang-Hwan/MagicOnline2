@@ -175,42 +175,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
             return panel;
         }
 
-        void ConfirmMessageShopPurchase(ShopProductData p)
-        {
-            var panel = MessageShopDialog("메시지묶음 구매", 474);
-            DrawMessageFace(p, panel, 182, 108, 106);
-            Text("PurchasePersonality", panel, MessagePersonality(p), 310, 118, 410, 48, 36, Color.white, TextAlignmentOptions.MidlineLeft, true);
-            Text("PurchaseContents", panel, $"메시지 {p.Messages?.Length ?? 0}종", 310, 170, 410, 35, 25, Color.white, TextAlignmentOptions.MidlineLeft);
-            Text("PurchaseQuestion", panel, "메시지묶음을 구매하시겠습니까?", 45, 230, 730, 42, 29, Color.white, autoSize: true);
-            MessagePanel("PriceBand", panel, 94, 287, 632, 54, new Color(.6f, .62f, .65f), new Color(.1f, .11f, .13f));
-            Text("PurchasePrice", panel, $"구매 금액     보석 {p.PriceGem:N0}개", 114, 287, 592, 54, 29, Color.white);
-            MessageShopButton("CancelMessagePurchase", panel, "취소", 80, 376, 306, 62, CloseModal, false);
-            MessageShopButton("ConfirmMessagePurchase", panel, "구매 확정", 410, 376, 330, 62, () =>
-            {
-                if (shopBuying || PendingShopPurchase() != null) return;
-                // The server remains authoritative; a rejected insufficient balance is rendered by the result dialog.
-                var input = new ShopPurchaseInput { RequestId = Guid.NewGuid().ToString(), ProductId = p.Id, ExpectedPriceGem = p.PriceGem, ExpectedRevision = p.Revision };
-                PlayerPrefs.SetString(ShopPendingKey, JsonUtility.ToJson(input)); PlayerPrefs.Save();
-                PurchaseShop(input);
-            }, true);
-        }
+        void ConfirmMessageShopPurchase(ShopProductData p) => ConfirmUnifiedShopPurchase(p);
 
-        void ShowMessageShopResult(ShopProductData p, ShopPurchaseResult receipt, string message)
-        {
-            var panel = MessageShopDialog(receipt != null ? "구매 완료" : "구매 안내", receipt != null ? 448 : 354);
-            if (receipt != null && p != null)
-            {
-                DrawMessageFace(p, panel, 352, 106, 116);
-                Text("PurchaseComplete", panel, MessagePersonality(p) + " 메시지묶음을 구매했습니다.", 50, 236, 720, 44, 29, Color.white, autoSize: true);
-                Text("PurchaseAdded", panel, $"메시지 {p.Messages?.Length ?? 0}종이 보유 목록에 추가되었습니다.", 50, 286, 720, 38, 24, MessageMint, autoSize: true);
-                MessageShopButton("MessageResultOk", panel, "확인", 180, 354, 460, 58, CloseModal, true);
-            }
-            else
-            {
-                var text = Text("PurchaseNotice", panel, message, 50, 112, 720, 125, 29, Color.white, autoSize: true);
-                text.textWrappingMode = TextWrappingModes.Normal;
-                MessageShopButton("MessageResultOk", panel, "확인", 180, 260, 460, 58, CloseModal, true);
-            }
-        }
+        void ShowMessageShopResult(ShopProductData p, ShopPurchaseResult receipt, string message) => ShowUnifiedShopResult(p, receipt, message);
     }
 }

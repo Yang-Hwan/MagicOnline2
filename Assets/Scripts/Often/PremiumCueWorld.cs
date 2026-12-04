@@ -146,8 +146,9 @@ namespace Assets.Scripts.Often
             float half=artwork.height/(float)artwork.width*.5f;
             Vector3 Map(Vector3 p)=>standard.InverseTransformPoint(origin+axis*p.x+side*(p.y*length));
             float padding=style==PremiumCueStyle.CobraRig?1.8f:CreatureCueProfile.Supports(style)?1.2f:1;half*=padding;
-            body.vertices=new[]{Map(new Vector3(0,-half)),Map(new Vector3(1,-half)),Map(new Vector3(1,half)),Map(new Vector3(0,half))};
-            float uvMin=(1-padding)*.5f,uvMax=1-uvMin;body.uv=new[]{new Vector2(0,uvMin),new Vector2(1,uvMin),new Vector2(1,uvMax),new Vector2(0,uvMax)};body.colors=new[]{Color.white,Color.white,Color.white,Color.white};body.triangles=new[]{0,1,2,0,2,3};body.RecalculateBounds();
+            float left=style==PremiumCueStyle.CobraRig?-.02f:0;
+            body.vertices=new[]{Map(new Vector3(left,-half)),Map(new Vector3(1,-half)),Map(new Vector3(1,half)),Map(new Vector3(left,half))};
+            float uvMin=(1-padding)*.5f,uvMax=1-uvMin;body.uv=new[]{new Vector2(left,uvMin),new Vector2(1,uvMin),new Vector2(1,uvMax),new Vector2(left,uvMax)};body.colors=new[]{Color.white,Color.white,Color.white,Color.white};body.triangles=new[]{0,1,2,0,2,3};body.RecalculateBounds();
             float strength=Mathf.Clamp01(.25f+charge*.45f+Mathf.Max(0,1-(time-flash)*4)*.4f);
             geometry.Build(style,time,strength,charge);positions.Clear();effectColors.Clear();effectIndices.Clear();
             void Append(CueEffectGeometry source,System.Func<Vector3,Vector3> map)

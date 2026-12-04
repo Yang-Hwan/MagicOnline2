@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -168,7 +168,7 @@ public static class CueShopPresentationValidation
                 Check(Find("PurchaseName").GetComponent<TMP_Text>().text == product.Name, "Purchase product name");
                 Check(Find("PurchasePrice").GetComponent<TMP_Text>().text.Contains(product.PriceGem.ToString()), "Catalog purchase price");
                 Check(Find(artwork).GetComponent<RawImage>().texture, "Purchase artwork loaded");
-                Check(!dialog.GetComponentsInChildren<TMP_Text>().Any(t => t.text.Contains("보유 보석") || t.text.Contains("최대 ")), "Simple purchase without balance or stats");
+                Check(Find("PurchaseBalance") && !dialog.GetComponentsInChildren<TMP_Text>().Any(t => t.text.Contains("최대 ")), "Purchase balance without detailed stats");
                 Check(Find("ConfirmEquipmentPurchase").GetComponent<Button>().interactable, "Confirm enabled");
                 Capture(capture);
                 Set("shopBuying", true); Tap("ConfirmEquipmentPurchase");
@@ -183,7 +183,17 @@ public static class CueShopPresentationValidation
             Set("shopFilter", 3); menu.SelectPage(4); Set("shopProducts", new[] { character }); Call("DrawShopCards"); Prepare();
             Tap("BuyCharacter100"); Check(Find("Modal"), "Character purchase button opens guarded dialog"); Call("CloseModal");
             CheckPurchase(character, "PurchasePortrait", "04-character-purchase");
+            foreach(string key in new[]{"Huntsman","Inferno","Pulsar","Seraphim"})
+            {
+                var legacy=new ShopProductData{Id=99000,Kind="Cue",Name=key,Visual="Gameplay/ShopCues/"+key,PriceGem=100,Purchasable=true};
+                Set("shopFilter",2);menu.SelectPage(4);Set("shopProducts",new[]{legacy});Call("DrawShopCards");Prepare();
+                var art=Find("ShopCue99000").Find("ProductImage").GetComponent<RawImage>();
+                Check(art.uvRect==new Rect(1,0,-1,1),key+" list grip left");Capture("direction-"+key);
+                Call("ConfirmEquipmentShopPurchase",legacy);Prepare();
+                Check(Find("PurchaseCue").GetComponent<RawImage>().uvRect==new Rect(1,0,-1,1),key+" purchase grip left");Call("CloseModal");
+            }
             Set("shopFilter", 2); menu.SelectPage(4); Set("shopProducts", new[] { products[0] }); Call("DrawShopCards"); Prepare();
+            Check(Find("ProductImage").GetComponent<RawImage>().uvRect==new Rect(0,0,1,1),"Normal cue orientation preserved");
             Check(!Find("NextCue") && !Find("PreviousCue"), "Single cue has no arrows");
             Set("shopProducts", Array.Empty<ShopProductData>()); Call("DrawShopCards"); Prepare();
             Check(Find("ShopStatus").GetComponent<TMP_Text>().text.Contains("없습니다"), "Empty cue catalog");

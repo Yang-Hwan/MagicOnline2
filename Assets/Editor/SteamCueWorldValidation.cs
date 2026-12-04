@@ -52,7 +52,21 @@ public static class SteamCueWorldValidation
             Check(later.SequenceEqual(Render("03-replay")),"Replay frame exactly matches recorded match frame");
             replay.ApplyReplayState(initial);Check(first.SequenceEqual(Render("04-replay-seek")),"Seeking restores initial animation");
             replay.ApplyReplayState(initial);Check(first.SequenceEqual(Render("05-replay-paused")),"Paused replay is stable");
-            replay.Remove();var ordinary=PremiumCueWorld.Equip(slider.transform,DailyCueArt.Prefix+"AmberNoir");
+            replay.Remove();cue.gameObject.SetActive(true);
+            camera.orthographicSize=105;camera.transform.position=new Vector3(-300,0,-100);
+            // Render one complete forward wheel revolution with the production shader.
+            // Close-ups expose the fixed hub, eccentric pin, rigid beam and sliding crosshead.
+            Directory.CreateDirectory(Folder+"linkage");
+            var frames=new System.Collections.Generic.HashSet<string>();
+            for(int frame=0;frame<60;frame++)
+            {
+                cue.UpdateGeometry(frame*(Mathf.PI*2/1.9f)/60);
+                var pixels=Render("linkage/frame-"+frame.ToString("D3"));
+                frames.Add(Convert.ToBase64String(System.Security.Cryptography.SHA256.Create().ComputeHash(pixels)));
+            }
+            Check(frames.Count==60,"Every frame of the linkage revolution moves");
+            cue.gameObject.SetActive(false);
+            var ordinary=PremiumCueWorld.Equip(slider.transform,DailyCueArt.Prefix+"AmberNoir");
             Check(ordinary.transform.Find("IllustratedBody").GetComponent<MeshRenderer>().sharedMaterial.shader.name=="MagicCushion/PremiumCue","Other cue shader unchanged");
             File.WriteAllText(Folder+"result.txt","PASS: "+checks+" checks. Gameplay equip, shader compilation, animated frames, fixed geometry, unchanged physics/random state, exact replay, seek/pause, other skin isolation.");
         }catch(Exception e){File.WriteAllText(Folder+"result.txt",e.ToString());Debug.LogException(e);}

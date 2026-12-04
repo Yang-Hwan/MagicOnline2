@@ -49,7 +49,9 @@ public static class CobraRigValidation
                 var image=new Texture2D(1400,700,TextureFormat.RGB24,false);image.ReadPixels(new Rect(0,0,1400,700),0,0);image.Apply();
                 var bytes=image.EncodeToPNG();File.WriteAllBytes(Folder+name+".png",bytes);UnityEngine.Object.DestroyImmediate(image);RenderTexture.active=old;return bytes;
             }
-            cue.UpdateGeometry(0);var original=Render("01-neutral");
+            cue.UpdateGeometry(0);
+            Check(cue.transform.Find("IllustratedBody").GetComponent<MeshFilter>().sharedMesh.uv.Min(v=>v.x)<0,"Head mesh includes leftward turn overscan");
+            var original=Render("01-neutral");
             cue.UpdateGeometry(2.4f);var toward=Render("02-toward-viewer");var state=cue.CaptureReplayState();
             cue.UpdateGeometry(.8f);var away=Render("03-away-from-viewer");
             Check(!original.SequenceEqual(toward)&&!toward.SequenceEqual(away),"Small-angle seventeen-view turn changes direction");
@@ -102,7 +104,16 @@ public static class CobraRigValidation
             Check(lateFrame.SequenceEqual(Render("05-replay")),"Exact replay pose restored");
             replay.ApplyReplayState(state);Check(lateFrame.SequenceEqual(Render("06-replay-paused")),"Paused pose remains stable");
             Check(random.Equals(UnityEngine.Random.state)&&!cue.GetComponentInChildren<Collider>(),"Physics and random state unchanged");
-            replay.Remove();cue.Remove();
+            replay.Remove();cue.gameObject.SetActive(true);
+            // Magnify the head/neck boundary at every turn pose to catch sprite-box clipping.
+            camera.orthographicSize=95;camera.transform.position=new Vector3(-350,30,-100);
+            for(int pose=0;pose<=16;pose++)
+            {
+                material.SetFloat("_PoseOverride",pose);
+                Render("neck-closeup-"+pose.ToString("D2"));
+            }
+            material.SetFloat("_PoseOverride",-1);
+            cue.Remove();
             foreach(var path in new[]{"Assets/Practice/Scenes/TableSet07.unity","Assets/Scenes/Pavilion.unity"})
             {
                 var gameScene=EditorSceneManager.OpenPreviewScene(path);

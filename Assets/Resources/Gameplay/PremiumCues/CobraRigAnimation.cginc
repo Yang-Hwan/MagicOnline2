@@ -11,7 +11,8 @@ fixed4 RigBlend(fixed4 a,fixed4 b,float t)
 float PoseEase(float t){return t*t*t*(t*(t*6-15)+10);}
 fixed4 ContinuousHead(float2 uv,float pose)
 {
-    if(any(uv<0)||any(uv>1))return 0;
+    // Test the inverse-warped source below, not the unwarped destination box.
+    // The neck/hood can move outside that box while still sampling valid artwork.
     float look=clamp((pose-8)/8,-1,1);
     float bend=smoothstep(.2,.72,uv.y);
     float2 root=float2(.9,.1),local=uv-root;

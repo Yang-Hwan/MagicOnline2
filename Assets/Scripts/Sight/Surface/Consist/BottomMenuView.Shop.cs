@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -307,69 +307,27 @@ namespace Assets.Scripts.Sight.Surface.Consist
             var pending = PendingShopPurchase();
             if (pending != null)
             {
-                var panel = Dialog("이전 구매 확인", "이전 구매 결과를 먼저 확인해 주세요.\n새로운 구매를 진행하기 전에 중복 결제를 확인합니다.");
-                SolidButton("구매 결과 확인", panel, 235, 240, 370, 60, () => PurchaseShop(pending));
+                var panel = PurchaseDialog("이전 구매 확인",false,390);
+                var notice = Text("PurchaseNotice",panel,"이전 구매 결과를 먼저 확인해 주세요.\n같은 요청으로 확인하므로 중복 차감되지 않습니다.",70,117,800,150,28,Color.white,autoSize:true);
+                notice.textWrappingMode=TextWrappingModes.Normal;
+                MessageShopButton("CheckPendingPurchase",panel,"구매 결과 확인",180,300,580,58,()=>PurchaseShop(pending),true);
                 return;
             }
-            if (string.IsNullOrEmpty(GameApiClient.UserId)) { Dialog("구매", "로그인 후 이용해 주세요."); return; }
-            if (p.Kind == "MessagePack") { ConfirmMessageShopPurchase(p); return; }
-            if (p.Kind == "Cue" || p.Kind == "Character") { ConfirmEquipmentShopPurchase(p); return; }
-            var confirm = Dialog("상품 구매", $"{p.Name}\n보석 {p.PriceGem:N0}개로 구매하시겠습니까?\n보유 보석: {BackendGame.Instance.UserMainData.Jem:N0}개");
-            // Persist this ID only after explicit confirmation, before sending a potentially committed request.
-            SolidButton("구매 확정", confirm, 235, 240, 370, 60, () =>
-            {
-                if (shopBuying || PendingShopPurchase() != null) return;
-                var input = new ShopPurchaseInput { RequestId = Guid.NewGuid().ToString(), ProductId = p.Id, ExpectedPriceGem = p.PriceGem, ExpectedRevision = p.Revision };
-                PlayerPrefs.SetString(ShopPendingKey, JsonUtility.ToJson(input)); PlayerPrefs.Save();
-                PurchaseShop(input);
-            });
+            if (string.IsNullOrEmpty(GameApiClient.UserId)) { ShowShopPurchaseNotice("구매 안내", "로그인 후 이용해 주세요.",true); return; }
+            ConfirmUnifiedShopPurchase(p);
         }
 
-        void ConfirmEquipmentShopPurchase(ShopProductData p)
-        {
-            bool cue = p.Kind == "Cue";
-            string kind = cue ? "큐대" : "캐릭터";
-            float offset = cue ? 60 : 0;
-            var panel = MessageShopDialog(kind + " 구매", 474 + offset);
-            if (cue)
-            {
-                Text("PurchaseName", panel, p.Name, 60, 105, 700, 48, 36, Color.white, autoSize: true);
-                Text("PurchaseContents", panel, p.CueAbility == null ? "큐대" : p.CueAbility.Grade + "급", 60, 153, 700, 32, 25, Color.white);
-                var image = Art("PurchaseCue", panel, null, 40, 213, 740, 60); image.color = Color.clear;
-                var placeholder = Text("PurchaseArtPlaceholder", panel, "이미지 준비 중", 40, 213, 740, 60, 25, Color.gray);
-                string asset = string.IsNullOrWhiteSpace(p.Thumbnail) ? p.Visual : p.Thumbnail;
-                if (Application.isPlaying) StartCoroutine(LoadShopImage(asset, image, placeholder));
-                else { var local = DailyCueArt.Load(asset ?? ""); if (local) SetShopImage(local, image, placeholder); }
-                PremiumCuePreview.Attach(image, p.Visual);
-            }
-            else
-            {
-                DrawCharacterArt(p.Emotions?.FirstOrDefault(e => e.Code == "기본")?.Asset ?? p.Thumbnail, panel, "PurchasePortrait", 182, 108, 106, 106);
-                Text("PurchaseName", panel, p.Name, 310, 118, 410, 48, 36, Color.white, TextAlignmentOptions.MidlineLeft, true);
-                Text("PurchaseContents", panel, $"감정 {p.Emotions?.Length ?? 0}종", 310, 170, 410, 35, 25, Color.white, TextAlignmentOptions.MidlineLeft);
-            }
-            Text("PurchaseQuestion", panel, kind + "를 구매하시겠습니까?", 45, 230 + offset, 730, 42, 29, Color.white, autoSize: true);
-            MessagePanel("PriceBand", panel, 94, 287 + offset, 632, 54, new Color(.6f, .62f, .65f), new Color(.1f, .11f, .13f));
-            Text("PurchasePrice", panel, $"구매 금액     보석 {p.PriceGem:N0}개", 114, 287 + offset, 592, 54, 29, Color.white);
-            MessageShopButton("CancelEquipmentPurchase", panel, "취소", 80, 376 + offset, 306, 62, CloseModal, false);
-            MessageShopButton("ConfirmEquipmentPurchase", panel, "구매 확정", 410, 376 + offset, 330, 62, () =>
-            {
-                if (shopBuying || PendingShopPurchase() != null) return;
-                var input = new ShopPurchaseInput { RequestId = Guid.NewGuid().ToString(), ProductId = p.Id, ExpectedPriceGem = p.PriceGem, ExpectedRevision = p.Revision };
-                PlayerPrefs.SetString(ShopPendingKey, JsonUtility.ToJson(input)); PlayerPrefs.Save();
-                PurchaseShop(input);
-            }, true);
-        }
+        void ConfirmEquipmentShopPurchase(ShopProductData p) => ConfirmUnifiedShopPurchase(p);
 
         async void PurchaseShop(ShopPurchaseInput input)
         {
             if (shopBuying || !Application.isPlaying || string.IsNullOrEmpty(GameApiClient.UserId)) return;
             shopBuying = true;
             string owner = GameApiClient.UserId, key = ShopPendingKey;
-            Dialog("상품 구매", "구매 결과를 확인하고 있습니다…");
+            ShowShopPurchaseNotice("구매 확인 중", "구매 결과를 확인하고 있습니다…", false);
             string message;
-            ShopPurchaseResult messageReceipt = null;
-            bool messagePackPurchase = shopProducts.Any(p => p.Id == input.ProductId && p.Kind == "MessagePack");
+            ShopPurchaseResult purchaseReceipt = null;
+            var purchasedProduct = shopProducts.FirstOrDefault(p => p.Id == input.ProductId);
             try
             {
                 var receipt = await GameApiClient.Request<ShopPurchaseResult>("/api/shop/purchases", "POST", input);
@@ -378,7 +336,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 PlayerPrefs.DeleteKey(key); PlayerPrefs.Save();
                 if (this && owner == GameApiClient.UserId) GameAudio.Play(SoundCue.Reward);
                 var product = shopProducts.FirstOrDefault(p => p.Id == receipt.ProductId);
-                if (messagePackPurchase) messageReceipt = receipt;
+                purchaseReceipt = receipt;
                 if (product != null && product.Kind!="CoinPack") product.Owned = true;
                 if(receipt.GrantedCoin>0)BackendGame.Instance.UserMainData.Coin=receipt.BalanceCoin;
                 BackendGame.Instance.UserMainData.Jem = receipt.BalanceGem;
@@ -408,9 +366,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 if (CurrentPage == 4 && shopCards)
                 {
                     DrawShopCards();
-                    if (messagePackPurchase)
-                        ShowMessageShopResult(shopProducts.FirstOrDefault(p => p.Id == input.ProductId), messageReceipt, message);
-                    else Dialog("구매 결과", message);
+                    ShowUnifiedShopResult(purchasedProduct, purchaseReceipt, message);
                 }
             }
         }
@@ -495,6 +451,10 @@ namespace Assets.Scripts.Sight.Surface.Consist
             rect.sizeDelta = size;
             target.texture = texture;
             target.color = Color.white;
+            // Legacy ShopCues artwork has its striking tip on the left. Mirror only
+            // catalog previews so every shop cue has its grip on the left.
+            if (cueImage) target.uvRect = texture.name.StartsWith("Gameplay/ShopCues/", StringComparison.Ordinal)
+                ? new Rect(1, 0, -1, 1) : new Rect(0, 0, 1, 1);
             if (cueImage) SteamCueLayout.Apply(target);
             if (placeholder) placeholder.gameObject.SetActive(false);
         }
