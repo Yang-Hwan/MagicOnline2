@@ -5,11 +5,13 @@ using UnityEngine.UI;
 
 namespace Assets.Scripts.Often
 {
-    public enum PremiumCueStyle { None,Thunder,Nebula,Flame,Illustrated,Photon,Blossom,Frost,VioletSpark,Scarlet,Emerald,CobraRig,Sapphire,Tiger,Azure,Phoenix,Olympian,Ocean,Infernal,Silver,Dark,Abyss }
+    public enum PremiumCueStyle { None,Thunder,Nebula,Flame,Illustrated,Photon,Blossom,Frost,VioletSpark,Scarlet,Emerald,CobraRig,Sapphire,Tiger,Azure,Phoenix,Olympian,Ocean,Infernal,Silver,Dark,Abyss,Pulsar,Ion }
     public static class PremiumCueDesign
     {
         public static PremiumCueStyle Style(string key)
         {
+            if(key==DailyCueArt.Prefix+"IonStriker")return PremiumCueStyle.Ion;
+            if(key=="Gameplay/ShopCues/Pulsar")return PremiumCueStyle.Pulsar;
             if(key==DailyCueArt.Prefix+"AbyssalSoul")return PremiumCueStyle.Abyss;
             if(key==DailyCueArt.Prefix+"SilverCyborg")return PremiumCueStyle.Silver;
             if(key==DailyCueArt.Prefix+"DarkKnight")return PremiumCueStyle.Dark;
@@ -62,7 +64,7 @@ namespace Assets.Scripts.Often
         }
         public void Build(PremiumCueStyle style,float time,float strength,float charge=-1,bool includeTipFlow=true)
         {
-            Vertices.Clear();Colors.Clear();Indices.Clear();if(style==PremiumCueStyle.None||style==PremiumCueStyle.Illustrated||style==PremiumCueStyle.CobraRig||CreatureCueProfile.Supports(style))return;
+            Vertices.Clear();Colors.Clear();Indices.Clear();if(style==PremiumCueStyle.None||style==PremiumCueStyle.Illustrated||style==PremiumCueStyle.Ion||style==PremiumCueStyle.CobraRig||CreatureCueProfile.Supports(style))return;
             strength=Mathf.Clamp01(strength);var tint=PremiumCueDesign.Tint(style);tint.a=.65f+strength*.35f;
             if(style==PremiumCueStyle.Abyss)
             {
@@ -126,35 +128,48 @@ namespace Assets.Scripts.Often
                 }
                 return;
             }
-            if(style==PremiumCueStyle.Thunder)
+            if(style==PremiumCueStyle.Thunder||style==PremiumCueStyle.Pulsar)return;
+            if(style==PremiumCueStyle.Nebula)
             {
-                for(int arc=0;arc<3;arc++)
-                {
-                    var last=new Vector2(.04f,0);int tick=Mathf.FloorToInt(time*13);
-                    for(int j=1;j<=38;j++){float u=j/38f;float wave=(Seed(j+arc*59+tick*137)-.5f)*(.04f+strength*.025f);var next=new Vector2(.04f+u*.91f,wave);Strip(last,next,.0009f+strength*.0006f,tint);last=next;}
-                }
-                for(int j=0;j<30;j++){float life=Frac(time*(.5f+Seed(j)*.6f)+Seed(j+33));var p=new Vector2(Seed(j+11)*.9f,Mathf.Sin(j*12.1f)*life*.065f);var c=Color.Lerp(tint,Color.white,.65f);c.a=(1-life)*.85f;Dot(p,.003f,c);}
-            }
-            else if(style==PremiumCueStyle.Nebula)
-            {
-                for(int ribbon=0;ribbon<2;ribbon++)
-                {
-                    var color=ribbon==0?tint:new Color(.15f,.8f,1,.8f);Vector2 last=Vector2.zero;
-                    for(int j=0;j<=72;j++){float u=j/72f;float phase=u*18-time*2.7f+ribbon*Mathf.PI;var next=new Vector2(.04f+u*.89f,Mathf.Sin(phase)*.048f*(1-u*.35f));if(j>0)Strip(last,next,.0013f+strength*.0007f,color);last=next;}
-                }
                 for(int j=0;j<42;j++){float phase=time*(.6f+Seed(j)) + j*3.3f;var p=new Vector2(.04f+Seed(j+8)*.9f,Mathf.Sin(phase)*(.018f+Seed(j+71)*.055f));var c=Color.Lerp(tint,Color.white,Seed(j+9));c.a=.3f+.7f*Mathf.Pow(Mathf.Max(0,Mathf.Sin(phase*2)),4);Dot(p,.002f+Seed(j)*.002f,c);}
             }
             else
             {
-                for(int flame=0;flame<22;flame++)
+                for(int flame=0;flame<44;flame++)
                 {
-                    float x=.025f+Seed(flame+6)*.79f,side=flame%2==0?1:-1;var last=new Vector2(x,0);
-                    for(int j=1;j<=10;j++){float u=j/10f;float sway=Mathf.Sin(time*5+flame*2+u*4);var next=new Vector2(x+u*(.075f+Seed(flame)*.05f),side*(u*(1-u*.4f)*(.035f+Seed(flame+31)*.035f)+sway*u*.01f));var c=Color.Lerp(new Color(1,.8f,.13f,1),new Color(1,.05f,0,0),u);Strip(last,next,.0028f*(1-u)+.0003f,c);last=next;}
+                    float x=.40f+Seed(flame+6)*.41f,side=flame%2==0?1:-1;var last=new Vector2(x,0);
+                    for(int j=1;j<=10;j++){float u=j/10f;float sway=Mathf.Sin(time*5+flame*2+u*4);var next=new Vector2(x+u*(.0375f+Seed(flame)*.025f),side*(u*(1-u*.4f)*(.0175f+Seed(flame+31)*.0175f)+sway*u*.005f));var c=Color.Lerp(new Color(1,.8f,.13f,1),new Color(1,.05f,0,0),u);Strip(last,next,.0014f*(1-u)+.00015f,c);last=next;}
                 }
-                for(int j=0;j<40;j++){float life=Frac(time*(.28f+Seed(j)*.45f)+Seed(j+13));var c=new Color(1,.32f+Seed(j)*.5f,.04f,(1-life)*.9f);Dot(new Vector2(.03f+Seed(j+1)*.82f+life*.08f,(j%2==0?1:-1)*life*.09f),.002f+Seed(j)*.0017f,c);}
+                for(int j=0;j<40;j++){float life=Frac(time*(.28f+Seed(j)*.45f)+Seed(j+13));var c=new Color(1,.32f+Seed(j)*.5f,.04f,(1-life)*.9f);Dot(new Vector2(.40f+Seed(j+1)*.42f+life*.08f,(j%2==0?1:-1)*life*.09f),.002f+Seed(j)*.0017f,c);}
+            }
+            if(style==PremiumCueStyle.Flame)
+            {
+                // Small independent four-point glints around the gem; no handle flames.
+                for(int i=0;i<8;i++)
+                {
+                    float angle=i*Mathf.PI*.25f;
+                    float glintPulse=Mathf.Pow(Mathf.Max(0,Mathf.Sin(time*(1.7f+Seed(i)*.7f)+i*2.3f)),7);
+                    var p=new Vector2(.071f+Mathf.Cos(angle)*.041f,Mathf.Sin(angle)*.041f);
+                    float size=.0015f+.004f*glintPulse;var c=new Color(1,.85f,.5f,glintPulse*.9f);
+                    Strip(p-Vector2.right*size,p+Vector2.right*size,.00045f,c);
+                    Strip(p-Vector2.up*size,p+Vector2.up*size,.00045f,c);
+                    Dot(p,size*.25f,new Color(1,1,.9f,glintPulse));
+                }
+                return;
             }
             // The core pulses independently from the body texture.
             float pulse=1+Mathf.Sin(time*3)*.15f;Dot(new Vector2(.075f,0),(.022f+strength*.01f)*pulse,new Color(tint.r,tint.g,tint.b,.42f));
+        }
+
+        public void BuildIonStrike(float age,float power)
+        {
+            Vertices.Clear();Colors.Clear();Indices.Clear();
+            if(age<0||age>=.14f)return;
+            float fade=1-age/.14f;float size=(.004f+Mathf.Clamp01(power)*.003f)*(1+age*3);
+            var tip=new Vector2(.984f,0);var color=new Color(.65f,.94f,1,fade*.9f);
+            Dot(tip,size*.6f,color);
+            Strip(tip-Vector2.right*size,tip+Vector2.right*size,.0007f*fade,color);
+            Strip(tip-Vector2.up*size,tip+Vector2.up*size,.0007f*fade,color);
         }
 
         public void BuildPhotonStrike(float age,float power,bool contact)
@@ -583,7 +598,8 @@ namespace Assets.Scripts.Often
             var effect=node.AddComponent<PremiumCuePreview>();effect.Style=style;effect.raycastTarget=false;
             if(CreatureCueProfile.Supports(style)){TigerCuePreviewAnimation.Apply(image,style);return effect;}
             if(style==PremiumCueStyle.CobraRig)CobraRigPreviewAnimation.Apply(image);
-            if(CueEnergyPalette.Supports(style))VioletEnergyPreviewAnimation.Apply(image,style);
+            if(CueEnergyPalette.Supports(style)||style==PremiumCueStyle.Flame||style==PremiumCueStyle.Pulsar||style==PremiumCueStyle.Ion)VioletEnergyPreviewAnimation.Apply(image,style);
+            if(style==PremiumCueStyle.Ion)return effect;
             if(style==PremiumCueStyle.Frost)FrostCuePreviewArtwork.Apply(image);
             if(style==PremiumCueStyle.Blossom){BlossomCuePreviewAnimation.Apply(image);return effect;}
             if(style==PremiumCueStyle.Sapphire)return effect;

@@ -438,6 +438,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 loadRect.anchorMin = loadRect.anchorMax = new Vector2(.5f, 0); loadRect.pivot = new Vector2(.5f, 0);
                 loadRect.anchoredPosition = new Vector2(110, 18); loadRect.sizeDelta = new Vector2(200, 52);
                 undoButtonRect.anchoredPosition = new Vector2(-110, 18);
+                Assets.Scripts.Often.PracticeToolButtonArtwork.Apply(replayLoad,1);
                 RefreshReplaySlots();
             }
             UpdateReplayTitle();

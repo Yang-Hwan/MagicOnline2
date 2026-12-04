@@ -12,6 +12,9 @@ Shader "MagicCushion/VioletEnergyUI"
   _StencilReadMask("Stencil read mask",Float)=255
   _ColorMask("Color mask",Float)=15
 
+  _PulsarReverse("Pulsar gameplay artwork direction",Float)=0
+  _AbyssShortFlame("Additional short broad fire",Range(0,1))=1
+  _AbyssLayer("Abyss preview: composite / artwork / fire",Float)=0
   _HandleMotion("Handle motion",Range(0,1))=1
   _EnergyKind("Palette",Float)=0
   _EnergyTint("Energy",Color)=(.58,.25,.9,1)
@@ -34,7 +37,7 @@ Shader "MagicCushion/VioletEnergyUI"
    #pragma multi_compile_local _ UNITY_UI_CLIP_RECT
    #include "UnityCG.cginc"
    #include "UnityUI.cginc"
-   float _HandleMotion;float _EnergyKind;float4 _EnergyTint,_HighlightTint,_ShaftRange,_GemRegion;
+   float _PulsarReverse;float _AbyssShortFlame;float _AbyssLayer;float _HandleMotion;float _EnergyKind;float4 _EnergyTint,_HighlightTint,_ShaftRange,_GemRegion;
    sampler2D _MainTex;
    float _VioletTime,_Charge;
    float4 _ClipRect;

@@ -9,17 +9,13 @@ namespace Assets.Scripts.Often
         static readonly string[] Colors = { "White", "Yellow", "Red" };
         static readonly Material[,] Materials = new Material[3,3];
 
-        // Online peers receive the same per-round GUID; cosmetic choice uses no physics RNG.
-        public static int Choose(string matchId)
-        {
-            if (string.IsNullOrEmpty(matchId)) matchId = Guid.NewGuid().ToString("N");
-            uint hash = 2166136261u;
-            foreach (char ch in matchId) hash = unchecked((hash ^ ch) * 16777619u);
-            return (int)(hash % 3);
-        }
+        // All gameplay modes use dots, independent of match ID or saved style selection.
+        public static int Choose(string matchId) => 0;
 
         public static void Apply(Transform ball, int style)
         {
+            if (!ball) return;
+            style = 0;
             var source = ball.GetComponent<MeshRenderer>();
             if (!source || !source.sharedMaterial) return;
             // Use the ball's actual material: the practice and Pavilion scenes assign

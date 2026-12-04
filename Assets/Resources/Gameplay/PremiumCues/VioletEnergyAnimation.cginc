@@ -1,4 +1,6 @@
 #include "OlympianElectricity.cginc"
+#include "PulsarElectricity.cginc"
+#include "IonStrikerAnimation.cginc"
 float EnergyAffinity(float3 color)
 {
     if(_EnergyKind>1.5)return saturate((color.g-color.r)*5)*saturate((color.g-color.b)*4);
@@ -66,79 +68,117 @@ float SoulGreen(float3 c)
 fixed4 AbyssSoulSample(float2 uv)
 {
     fixed4 original=tex2D(_MainTex,uv);
-    // Keep the cue artwork fixed; fire is composited over it instead of clipped by its alpha.
-    // Remove baked green fire completely; only procedural flames are composited back.
-    float protectEyes=1-smoothstep(.8,1,length((uv-float2(.071,.5))/float2(.029,.14)));
-    float protectGem=1-smoothstep(.95,1.15,length((uv-float2(.37,.5))/float2(.028,.22)));
-    float eraseRegion=(1-smoothstep(.39,.41,uv.x))*(1-protectEyes)*(1-protectGem);
-    float oldFire=eraseRegion*smoothstep(.01,.06,min(original.g-original.r,original.g-original.b));
+    // Cut out the baked fire and the negative spaces, keeping the actual gem,
+    // eyes and bone/metal silhouette. These coordinates use DailyCueArt's framed UVs.
+    float2 gem=abs((uv-float2(.369,.5))/float2(.026,.103));
+    float protectGem=1-smoothstep(.92,1.08,gem.x+gem.y);
+    float protectEyes=0;
+    protectEyes=max(protectEyes,1-smoothstep(.75,1.1,length((uv-float2(.062,.514))/float2(.009,.035))));
+    protectEyes=max(protectEyes,1-smoothstep(.75,1.1,length((uv-float2(.083,.514))/float2(.01,.035))));
+    float protectedArt=max(protectEyes,protectGem);
+    float green=min(original.g-original.r,original.g-original.b);
+    float eraseRegion=1-smoothstep(.405,.42,uv.x);
+    // Bone rims pick up green reflections too; retain their warm red channel.
+    float reflectedBone=smoothstep(.12,.26,original.r)*(1-smoothstep(1.5,2,original.g/max(original.r,.001)));
+    float oldFire=eraseRegion*smoothstep(.035,.12,green)*(1-protectedArt)*(1-reflectedBone);
     float solid=original.a*(1-oldFire);
-    // Remove dark baked flame backing only around the flame sockets, not across the cue.
-    float backing=0;
-    [unroll] for(int socket=0;socket<4;socket++)
-    {
-        float front=fmod(socket,2),upper=socket<2?1:0;
-        float2 center=float2(front>.5?.345:.105,upper>.5?.69:.25);
-        float2 radius=float2(front>.5?.038:.033,.12);
-        backing=max(backing,1-smoothstep(.7,1.15,length((uv-center)/radius)));
-    }
-    // Fully discard the dark backing inside the sockets; partial removal left a smoky rim.
-    float darkness=1-step(.19,max(original.r,max(original.g,original.b)));
-    float clearBacking=step(.05,backing)*darkness*(1-step(.05,protectEyes))*(1-step(.05,protectGem));
+    // Holes between the skeletal fingers and around the pommel are not black material.
+    // Keep their bright bone rims and the burgundy grip/wings; clear only dark backing.
+    float sockets=0;
+    sockets=max(sockets,1-smoothstep(.85,1.05,length((uv-float2(.35,.64))/float2(.052,.17))));
+    sockets=max(sockets,1-smoothstep(.85,1.05,length((uv-float2(.35,.32))/float2(.052,.17))));
+    sockets=max(sockets,1-smoothstep(.85,1.05,length((uv-float2(.025,.52))/float2(.024,.25))));
+    float brightness=max(original.r,max(original.g,original.b));
+    float burgundy=smoothstep(.008,.03,original.r-original.g);
+    float clearBacking=sockets*(1-smoothstep(.07,.20,brightness))*(1-burgundy)*(1-protectedArt);
     solid*=1-clearBacking;
-    // One shared ignition pool per socket; six strands keep the previous total flame count.
+    // Two broad ignition sources sit on the cue centreline: eyes and green gem.
+    // X=1 is the tip. Every tongue travels towards decreasing X (the handle).
     float tongues=0,hot=0;
-    [unroll] for(int emitter=0;emitter<4;emitter++)
+    [unroll] for(int emitter=0;emitter<2;emitter++)
     {
-        float upper=emitter<2?1:-1;
-        float group=fmod(emitter,2);
-        float2 root=float2(group<.5?.105:.355,upper>0?.665:.25);
-        // Persistent egg-shaped ignition pool: a rounded cap and a wider left-facing belly.
+        float2 root=float2(emitter==0?.073:.369,.5);
         float breath=.94+.06*sin(_VioletTime*2.1+emitter*2.7);
-        float2 local=uv-(root-float2(.004,0));
-        float radiusX=local.x>0?.010:.017;
-        float egg=length(local/float2(radiusX,.088*breath));
-        float baseFire=1-smoothstep(.35,1.15,egg);
-        tongues+=baseFire*(.85+.12*sin(_VioletTime*3.2+emitter));
-        hot+=(1-smoothstep(.12,.6,egg))*.6;
-        [unroll] for(int strand=0;strand<6;strand++)
+        float2 local=uv-root;
+        // A complete rounded ignition cap extends to BOTH sides of the root.
+        // Avoid step(0,u): it cut every tongue off on one common vertical line.
+        float egg=length(local/float2(.014,.185*breath));
+        float baseFire=1-smoothstep(.2,1.05,egg);
+        tongues+=baseFire*.55;
+        hot+=(1-smoothstep(.1,.65,egg))*.25;
+        [unroll] for(int strand=0;strand<3;strand++)
         {
-            float id=emitter*19+strand*47;
-            float speed=.75+OlympianHash(id+5)*.55;
-            float cycle=floor(_VioletTime*speed+strand/6.0);
-            float life=frac(_VioletTime*speed+strand/6.0);
-            float random=OlympianHash(cycle*37+id);
-            float growth=smoothstep(0,.55,life);
-            float length=.045+random*.055;
-            float h=root.x-uv.x;
-            float u=h/max(length*growth,.001);
-            float tip=1-smoothstep(.65,1,u);
-            float curl=sin(u*5-life*4+id)*.045*u+sin(u*11-life*6+id)*.016*u;
-            float center=root.y+upper*(.018+random*.07)*u+curl+(OlympianHash(id+83)-.5)*.05*smoothstep(0,.3,u);
-            float width=(.045+random*.018)*pow(saturate(1-u),.8);
+            float id=emitter*137+strand*47;
+            float side=strand-1.0;
+            float activity=strand==1?1:smoothstep(-.25,.55,sin(_VioletTime*(.95+strand*.19)+emitter*2.7+strand*2.2));
+            float flameLength=(emitter==0?.06:.095)+.025*(.5+.5*sin(_VioletTime*1.3+id));
+            float u=(root.x-uv.x)/flameLength;
+            float along=saturate(u);
+            float taper=pow(saturate(1-along),.85);
+            // Three separate curved spines keep dark gaps between their narrowing tips.
+            float fan=side*.105*(1-.35*along);
+            float curl=(sin(along*7-_VioletTime*3.1+id)*.044+sin(along*14-_VioletTime*4.2+id)*.012)*sin(along*3.14159265);
+            float center=root.y+fan+curl;
+            float cap=sqrt(saturate(1-pow(min(u,0)/.17,2)));
+            float width=(.045+.008*sin(_VioletTime*2.3+id+along*10))*taper*cap;
             float gap=abs(uv.y-center);
-            // A second narrow tongue peels away from the main tongue near its end.
-            float fork=abs(uv.y-center-sin(u*2.7)*.065*smoothstep(.3,.9,u));
-            float field=max(exp(-pow(gap/max(width,.0002),2)),exp(-pow(fork/max(width*.42,.0002),2))*.65);
-            float advected=.5+.5*sin(u*18-life*22+sin(uv.y*39+id+life*7));
-            float breakup=lerp(1,smoothstep(.18,.65,advected),smoothstep(.65,.98,u));
-            float envelope=smoothstep(0,.09,u)*(1-step(1,u))*smoothstep(0,.12,life)*(1-smoothstep(.58,1,life));
-            tongues+=field*tip*breakup*envelope;
-            hot+=exp(-pow(gap/max(width*.28,.0001),2))*tip*breakup*envelope;
+            float field=exp(-pow(gap/max(width,.0002),2));
+            float advected=.5+.5*sin(along*19-_VioletTime*7+id);
+            float breakup=lerp(1,lerp(.4,1,advected),smoothstep(.4,.95,along));
+            float envelope=smoothstep(-.17,-.03,u)*(1-smoothstep(.65,1,u))*activity;
+            // max keeps overlapping roots from becoming one saturated triangular mass.
+            tongues=max(tongues,field*breakup*envelope);
+            hot=max(hot,exp(-pow(gap/max(width*.28,.0001),2))*breakup*envelope*.65);
+        }
+        // A second, short and broad flame layer shares the same rounded ignition.
+        // It stays near the source, leaving the existing long tongues untouched downstream.
+        [unroll] for(int shortBranch=0;shortBranch<2;shortBranch++)
+        {
+            float side=shortBranch==0?-1:1;
+            float phase=_VioletTime*(2.6+shortBranch*.4)+emitter*2.3+shortBranch*2.1;
+            // Measure both axes in cue-length units: UV Y is compressed by the artwork aspect.
+            // Rounded, gently breathing lobes replace the short layer's flat tapered wedges.
+            float radius=.025+.0025*sin(phase*.7);
+            float2 center=root+float2(-.013+.002*sin(phase*.6),side*(.035+.008*sin(phase)));
+            float2 localRound=(uv-center)*float2(1,.139877);
+            float angle=atan2(localRound.y,localRound.x);
+            float ripple=1+.065*sin(angle*3-phase)+.035*sin(angle*5+phase*1.3);
+            float distance=length(localRound)/max(radius*ripple,.001);
+            float shortFire=(1-smoothstep(.35,1.08,distance))*(.8+.08*sin(phase))*_AbyssShortFlame;
+            tongues=max(tongues,shortFire);
+            hot=max(hot,shortFire*.4);
         }
     }
     float edge= smoothstep(0,.025,uv.x)*smoothstep(0,.04,uv.y)*(1-smoothstep(.96,1,uv.y));
-    // Do not multiply by (1-solid): that made opaque metal cut rectangular holes in the fire.
+    // Fire is the rear layer. Opaque bone, metal, eyes and gem always cover it.
     float freshAlpha=saturate(tongues*.7)*edge;
     // Edge softness comes from alpha alone, never a dark-green fringe.
     float3 freshColor=lerp(float3(.08,.95,.10),float3(.65,1,.17),saturate(hot));
-    float alpha=solid*(1-freshAlpha)+freshAlpha;
-    float3 premul=original.rgb*solid*(1-freshAlpha)+freshColor*freshAlpha;
+    float alpha=solid+freshAlpha*(1-solid);
+    float3 premul=original.rgb*solid+freshColor*freshAlpha*(1-solid);
+    if(_AbyssLayer>.5 && _AbyssLayer<1.5)return fixed4(original.rgb,solid);
+    if(_AbyssLayer>1.5)return fixed4(freshColor,freshAlpha);
     return fixed4(premul/max(alpha,.00001),alpha);
+}
+// Retain the crimson gem's original facets; sweep a narrow warm reflection across them.
+fixed4 CrimsonGemSample(float2 uv)
+{
+    fixed4 art=tex2D(_MainTex,uv);
+    float2 gem=(uv-float2(.071,.5))/float2(.028,.24);
+    float mask=(1-smoothstep(.77,1,length(gem)))*art.a;
+    float phase=frac(_VioletTime/3.4);
+    float gate=smoothstep(0,.07,phase)*(1-smoothstep(.36,.46,phase));
+    float sweep=lerp(-1.5,1.5,saturate(phase/.46));
+    float reflection=exp(-pow((gem.x+gem.y*.42-sweep)/.13,2))*gate*mask;
+    art.rgb+=float3(1,.8,.5)*reflection*.65;
+    return art;
 }
 // Animate sampled original artwork; never replace the shaft with a flat painted cylinder.
 fixed4 VioletEnergySample(float2 uv)
 {
+    if(_EnergyKind>10.5)return IonStrikerSample(uv);
+    if(_EnergyKind>9.5)return PulsarElectricity(uv);
+    if(_EnergyKind>8.5)return CrimsonGemSample(uv);
     if(_EnergyKind>7.5)return AbyssSoulSample(uv);
     if(_EnergyKind>2.5)return OlympianElectricity(uv);
     fixed4 original=tex2D(_MainTex,EnergyHandleUV(uv));

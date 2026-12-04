@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Exert.Match;
+using Assets.Scripts.Exert.Match;
 using Assets.Scripts.Exert.Network;
 using Assets.Scripts.Often;
 using Assets.Scripts.Sight.Surface.Arise;
@@ -141,7 +141,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
 
             matchReplayPanel = PnlMatch.Instance;
             // Fallback for any alternate entry path: stop without capturing this screen.
-            if (matchReplayPanel) matchReplayPanel.StopMatchReplay();
+            if (matchReplayPanel) { matchReplayPanel.StopMatchReplay(); matchReplayPanel.HideAimPreview(); }
             if (btnSaveMatchReplay) btnSaveMatchReplay.gameObject.SetActive(true);
 
             NetworkManager.network.OnNetwork += NetworkManager_network_OnNetwork;

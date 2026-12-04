@@ -125,27 +125,9 @@
      color=Pin(p,slider,4,0,color);
      color=Pin(p,a,10,angle,color);color=Pin(p,b,10,angle,color);color=Pin(p,c,10,angle,color);
     }
-    if(p.x>95 && p.x<1000 && p.y<254)
-    {
-     // Lift briefly from the chimney, then trail behind the left-facing locomotive.
-     float density=0,light=0;
-     [unroll] for(int k=0;k<10;k++)
-     {
-      float age=frac(_SteamTime*.32+k/10.0);
-      float lift=35*(1-exp(-age*14))+7*age;
-      float2 center=float2(169+600*age,252-lift+sin(age*12+k*1.3)*5*age);
-      float radius=8+18*age;
-      float2 delta=(p-center)/float2(18+65*sqrt(age),radius);
-      float cloud=exp(-dot(delta,delta)*2.5);
-      float fade=smoothstep(0,.045,age)*(1-smoothstep(.45,1,age));
-      float alpha=cloud*fade*.55;
-      density=1-(1-density)*(1-alpha);
-      light+=alpha*(.58+.13*sin(k+age*5));
-     }
-     density*=smoothstep(154,170,p.y)*(1-smoothstep(250,254,p.y));
-     color=fixed4(.67,.66,.63,density);
-     color.rgb+=min(light,.15);
-    }
+    // Clear both the painted plume and emitted smoke above the chimney.
+    // The chimney itself starts at y=254 and remains intact.
+    if(p.x>95 && p.x<1000 && p.y<254)color=0;
     return color;
    }
 #endif

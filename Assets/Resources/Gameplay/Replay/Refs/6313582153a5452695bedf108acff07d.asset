@@ -13,7 +13,6 @@ MonoBehaviour:
   m_Name: 6313582153a5452695bedf108acff07d
   m_EditorClassIdentifier: Assembly-CSharp::Assets.Scripts.Often.ReplayAssetReference
   objects:
-  - {fileID: 4362962105363994262, guid: 6313582153a5452695bedf108acff07d, type: 3}
   - {fileID: -8680650094459268211, guid: 6313582153a5452695bedf108acff07d, type: 3}
   - {fileID: -6968234284350613108, guid: 6313582153a5452695bedf108acff07d, type: 3}
   - {fileID: -6271897200390792742, guid: 6313582153a5452695bedf108acff07d, type: 3}
@@ -30,5 +29,6 @@ MonoBehaviour:
   - {fileID: 3447038591770236762, guid: 6313582153a5452695bedf108acff07d, type: 3}
   - {fileID: 3471069022482739842, guid: 6313582153a5452695bedf108acff07d, type: 3}
   - {fileID: 4137455876009383503, guid: 6313582153a5452695bedf108acff07d, type: 3}
+  - {fileID: 4362962105363994262, guid: 6313582153a5452695bedf108acff07d, type: 3}
   - {fileID: 6552503254863439366, guid: 6313582153a5452695bedf108acff07d, type: 3}
   - {fileID: 7770318624900243041, guid: 6313582153a5452695bedf108acff07d, type: 3}

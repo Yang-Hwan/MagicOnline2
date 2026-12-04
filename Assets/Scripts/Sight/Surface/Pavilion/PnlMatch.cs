@@ -288,8 +288,14 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             WaitInit().Forget();
         }
 
+        public void HideAimPreview()
+        {
+            if(shotController){shotController.HideAimPreview();shotController.HideGaugeValueLabels();}
+        }
+
         private void OnDisable()
         {
+            HideAimPreview();
             ThreeCushionTechniqueMotion.Hide();
             coinGainInitialized=false;coinGainVersion++;
             matchViewLifetime?.Cancel();

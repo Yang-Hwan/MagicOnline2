@@ -78,8 +78,26 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
         float previousTopspinCarry;
         float previousImpactPowerAngle, previousImpactSpinAngle;
 
+        public void HideAimPreview()
+        {
+            prediction?.Cancel();
+            pendingPreview=false;predictionDirty=true;
+            quickPreview.Clear();quickPreviewDistance=0;
+            if(cueBallLines!=null)foreach(var line in cueBallLines)if(line)line.positionCount=0;
+            if(targetBallLines!=null)foreach(var line in targetBallLines)if(line)line.positionCount=0;
+            if(ballCheckerRenderer)ballCheckerRenderer.forceRenderingOff=true;
+            HideOverlapPreview();
+        }
+
         void LateUpdate()
         {
+            // The shot controller outlives the match panel. Never rebuild guides behind results/rematch.
+            if(!pnlMatch || !pnlMatch.isActiveAndEnabled ||
+                Assets.Scripts.Exert.Match.PoolLogic.gameState==null ||
+                Assets.Scripts.Exert.Match.PoolLogic.gameState.gameIsComplete)
+            {
+                HideAimPreview();HideGaugeValueLabels();return;
+            }
             RefreshCueAppearance();
             if (cueBallLineMaterials == null) return;
             UpdateGaugeValueLabels();

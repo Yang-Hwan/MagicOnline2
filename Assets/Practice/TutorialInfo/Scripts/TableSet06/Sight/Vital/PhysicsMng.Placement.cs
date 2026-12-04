@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using Assets.TutorialInfo.Scripts.TableSet06.Excert.Match;
@@ -134,6 +134,8 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             placementButton.GetComponentInChildren<TMP_Text>().rectTransform.sizeDelta = rect.sizeDelta;
             undoButtonRect.anchoredPosition = new Vector2(-220,18);
             ((RectTransform)replayLoad.transform).anchoredPosition = new Vector2(0,18);
+            Assets.Scripts.Often.PracticeToolButtonArtwork.Apply(placementButton,2);
+            Assets.Scripts.Often.PracticeToolButtonArtwork.Arrange(undoButton,replayLoad,placementButton);
             placementBoxes = new RectTransform[ballcs.Length];
             for (int i = 0; i < ballcs.Length; i++)
             {

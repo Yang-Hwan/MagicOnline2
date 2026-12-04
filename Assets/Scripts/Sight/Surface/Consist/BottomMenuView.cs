@@ -485,8 +485,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
             var image = Box(name, parent, x, y, w, h, Color.white); image.raycastTarget = true;
             var button = image.gameObject.AddComponent<Button>(); button.targetGraphic = image;
             var colors = ColorBlock.defaultColorBlock;
-            colors.normalColor = Color.clear; colors.highlightedColor = new Color(1, 1, 1, .1f);
-            colors.selectedColor = new Color(1, 1, 1, .12f); colors.pressedColor = new Color(0, 0, 0, .3f);
+            colors.normalColor = colors.highlightedColor = Color.clear;
+            colors.selectedColor = Color.clear; colors.pressedColor = new Color(0, 0, 0, .3f);
             colors.disabledColor = new Color(0, 0, 0, .18f); colors.fadeDuration = 0; button.colors = colors;
             image.canvasRenderer.SetColor(Color.clear);
             button.onClick.AddListener(action); return button;

@@ -15,6 +15,9 @@ namespace Assets.Scripts.Often
         public static void Configure(Material material,PremiumCueStyle style)
         {
             if(!material)return;
+            if(style==PremiumCueStyle.Ion){material.SetFloat("_EnergyKind",11);return;}
+            if(style==PremiumCueStyle.Pulsar){material.SetFloat("_EnergyKind",10);material.SetFloat("_PulsarReverse",0);return;}
+            if(style==PremiumCueStyle.Flame){material.SetFloat("_EnergyKind",9);return;}
             if(style==PremiumCueStyle.Abyss){material.SetFloat("_EnergyKind",8);return;}
             if(style==PremiumCueStyle.Ocean||style==PremiumCueStyle.Infernal||IsMetalDischarge(style))
             {

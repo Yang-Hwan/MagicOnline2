@@ -195,6 +195,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             label.color = Color.white;
             label.raycastTarget = false;
             undoButton.interactable = false;
+            Assets.Scripts.Often.PracticeToolButtonArtwork.Apply(undoButton,0);
         }
         public bool IsPointerOverUndoButton() => IsPointerOverUndoButton(Input.mousePosition);
         bool IsPointerOverUndoButton(Vector2 screenPosition) =>

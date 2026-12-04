@@ -77,7 +77,7 @@ namespace Assets.Scripts.Often
             var shader=Resources.Load<Shader>("Gameplay/PremiumCues/PremiumCue");
             body=new Mesh{name="Premium cue body"};effects=new Mesh{name="Premium cue animated effects"};effects.MarkDynamic();body.MarkDynamic();
             var bodyShader=steam?Resources.Load<Shader>("Gameplay/PremiumCues/SteamCueWorld"):shader;
-            if(CueEnergyPalette.Supports(style))bodyShader=Resources.Load<Shader>("Gameplay/PremiumCues/VioletEnergyWorld");
+            if(CueEnergyPalette.Supports(style)||style==PremiumCueStyle.Flame||style==PremiumCueStyle.Pulsar||style==PremiumCueStyle.Ion)bodyShader=Resources.Load<Shader>("Gameplay/PremiumCues/VioletEnergyWorld");
             if(style==PremiumCueStyle.CobraRig)bodyShader=Resources.Load<Shader>("Gameplay/PremiumCues/CobraRigWorld");
             if(CreatureCueProfile.Supports(style))bodyShader=Resources.Load<Shader>("Gameplay/PremiumCues/TigerCueWorld");
             if(style==PremiumCueStyle.Frost)bodyShader=Resources.Load<Shader>("Gameplay/PremiumCues/FrostCueWorld");
@@ -88,7 +88,8 @@ namespace Assets.Scripts.Often
             effectMaterial.SetFloat("_ZTest",(float)CompareFunction.Always);effectMaterial.renderQueue=2991;
             if(style==PremiumCueStyle.CobraRig)CobraRigAssets.Configure(bodyMaterial);
             if(CreatureCueProfile.Supports(style))CreatureCueProfile.Configure(bodyMaterial,style);
-            if(CueEnergyPalette.Supports(style))CueEnergyPalette.Configure(bodyMaterial,style);
+            if(CueEnergyPalette.Supports(style)||style==PremiumCueStyle.Flame||style==PremiumCueStyle.Pulsar||style==PremiumCueStyle.Ion)CueEnergyPalette.Configure(bodyMaterial,style);
+            if(style==PremiumCueStyle.Pulsar)bodyMaterial.SetFloat("_PulsarReverse",1);
             if(style==PremiumCueStyle.Blossom||style==PremiumCueStyle.Sapphire)effectMaterial.SetFloat("_DstBlend",10);
             Renderer("IllustratedBody",body,bodyMaterial);Renderer("MovingEffects",effects,effectMaterial);
         }
@@ -135,7 +136,7 @@ namespace Assets.Scripts.Often
             if(style==PremiumCueStyle.Photon){bodyMaterial.SetFloat("_PhotonTime",time);bodyMaterial.SetFloat("_Charge",charge);}
             if(CreatureCueProfile.Supports(style))bodyMaterial.SetFloat("_TigerTime",time);
             if(style==PremiumCueStyle.CobraRig)bodyMaterial.SetFloat("_CobraTime",time);
-            if(CueEnergyPalette.Supports(style))bodyMaterial.SetFloat("_VioletTime",time);
+            if(CueEnergyPalette.Supports(style)||style==PremiumCueStyle.Flame||style==PremiumCueStyle.Pulsar||style==PremiumCueStyle.Ion)bodyMaterial.SetFloat("_VioletTime",time);
             if(style==PremiumCueStyle.Blossom){bodyMaterial.SetFloat("_BlossomTime",time);bodyMaterial.SetFloat("_Charge",charge);}
             if(!cameraView)cameraView=Camera.main;
             else if(!cameraView.isActiveAndEnabled){var main=Camera.main;if(main)cameraView=main;}
@@ -194,6 +195,11 @@ namespace Assets.Scripts.Often
                 Append(strikeGeometry,p=>standard.InverseTransformPoint(strikeOrigin+strikeAxis*p.x+strikeSide*(p.y*size)));
                 strikeGeometry.BuildPhotonStrike(time-flash,strikePower,true);
                 Append(strikeGeometry,p=>standard.InverseTransformPoint(strikeContact+strikeAxis*p.x+strikeSide*(p.y*size)));
+            }
+            if(style==PremiumCueStyle.Ion && strikeAxis.sqrMagnitude>0)
+            {
+                strikeGeometry.BuildIonStrike(time-flash,strikePower);
+                Append(strikeGeometry,Map);
             }
             if(style==PremiumCueStyle.Blossom && strikeAxis.sqrMagnitude>0)
             {

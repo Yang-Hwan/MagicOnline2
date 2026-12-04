@@ -224,6 +224,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
 
         private void OnDisable()
         {
+            HideAimPreview();
             HideGaugeValueLabels();
             HideOverlapPreview();
             InputOutput.OnMouseState -= InputOutput_OnMouseState;
@@ -234,7 +235,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
         private void Start()
         {
             physicsManager = PhysicsMng.FindObjectOfType<PhysicsMng>();
-            pnlMatch = PnlMatch.FindObjectOfType<PnlMatch>();
+            pnlMatch = FindFirstObjectByType<PnlMatch>(FindObjectsInactive.Include);
             cueBallLineMaterials = Array.ConvertAll(cueBallLines, item => item.material);
             targetBallLineMaterials = Array.ConvertAll(targetBallLines, item => item.material);
             CreateGaugeValueLabels(); CreateOverlapPreview();
