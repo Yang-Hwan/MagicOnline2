@@ -6,44 +6,39 @@ namespace Assets.Scripts.Often
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class CueLockerGraphic : MaskableGraphic
     {
-        public enum Finish { Panel, Inset, Gold, Muted, Fill, Blue, Header, Background, Group }
+        public enum Finish { Panel, Inset, Gold, Muted, Fill, Blue, Header, Background, Group, Cream, Equipped, Outline }
         public Finish finish;
         public float previewEndWidth;
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();var r=rectTransform.rect;float solidEnd=r.xMax;
+            if(finish==Finish.Outline){
+                float outlineRadius=Mathf.Min(20,Mathf.Min(r.width,r.height)*.5f);var inside=Inset(r,2.5f);
+                for(int corner=0;corner<4;corner++)for(int step=0;step<=8;step++){
+                    float angle=(corner*90+step*90f/8)*Mathf.Deg2Rad;
+                    Vector2 Point(Rect bounds,float curve)=>new Vector2((corner==0||corner==3?bounds.xMax-curve:bounds.xMin+curve)+Mathf.Cos(angle)*curve,(corner<2?bounds.yMax-curve:bounds.yMin+curve)+Mathf.Sin(angle)*curve);
+                    vh.AddVert(Point(r,outlineRadius),new Color(1,.88f,.28f),Vector2.zero);
+                    vh.AddVert(Point(inside,Mathf.Max(0,outlineRadius-2.5f)),new Color(1,.88f,.28f),Vector2.zero);
+                }
+                for(int i=0;i<36;i++){int next=(i+1)%36;vh.AddTriangle(i*2,next*2,next*2+1);vh.AddTriangle(i*2,next*2+1,i*2+1);}
+                return;
+            }
             bool preview=finish==Finish.Fill&&previewEndWidth>r.width;
             if(preview)r.width=previewEndWidth;
-            float radius=Mathf.Min(9,r.height*.22f);
+            bool gold=finish==Finish.Gold,fill=finish==Finish.Fill;
+            bool header=finish==Finish.Header,backdrop=finish==Finish.Background||finish==Finish.Group;
+            bool panel=finish==Finish.Panel||finish==Finish.Equipped,cream=finish==Finish.Cream;
+            float radius=backdrop?28:panel?20:Mathf.Min(13,r.height*.3f);
             if(r.width<1||r.height<1)return;
-            if(finish==Finish.Group){
-                Layer(vh,r,24,new Color(.02f,.36f,.66f),new Color(.16f,.87f,1));
-                r=Inset(r,3);Layer(vh,r,21,new Color(.01f,.04f,.13f),new Color(.025f,.16f,.30f));
-                r=Inset(r,2);Layer(vh,r,19,new Color(.015f,.06f,.15f),new Color(.025f,.15f,.27f));return;
-            }
-            bool gold=finish==Finish.Gold,fill=finish==Finish.Fill,blue=finish==Finish.Blue||finish==Finish.Header;
-            bool backdrop=finish==Finish.Background,panel=finish==Finish.Panel;
-            Layer(vh,new Rect(r.x+1,r.y-3,r.width,r.height),radius,new Color(0,0,0,.35f),new Color(0,0,0,.35f));
-            Layer(vh,r,radius,new Color(.02f,.09f,.19f),blue?new Color(.29f,.78f,.96f):gold?new Color(.9f,.78f,.25f):new Color(.15f,.35f,.54f));
-            r=Inset(r,1.4f);
-            Color bottom=gold?new Color(.64f,.44f,.055f):fill?new Color(.16f,.57f,.025f):blue?new Color(.09f,.32f,.57f):backdrop?new Color(.04f,.13f,.40f):new Color(.015f,.035f,.10f,.96f);
-            Color top=gold?new Color(1,.94f,.26f):fill?new Color(.47f,.99f,.16f):blue?new Color(.28f,.67f,.93f):backdrop?new Color(.06f,.48f,.72f):finish==Finish.Muted?new Color(.20f,.27f,.34f):new Color(.045f,.14f,.27f,.96f);
-            Layer(vh,r,radius-1,bottom,top);
-            if(gold||fill||blue){
-                Layer(vh,new Rect(r.x+2,r.y+r.height*.54f,r.width-4,r.height*.42f),Mathf.Max(1,radius-3),new Color(1,1,1,.02f),new Color(1,1,1,.26f));
-                Layer(vh,new Rect(r.x+radius,r.yMax-2,Mathf.Max(0,r.width-radius*2),1),.5f,new Color(1,1,1,.25f),new Color(1,1,1,.4f));
-            }
-            if(backdrop||panel){
-                // Low-contrast halftone and billiard-ball silhouettes keep the cue readable.
-                float spacing=Mathf.Max(23,Mathf.Sqrt(r.width*r.height/1400));
-                for(float x=r.x+16;x<r.xMax-12;x+=spacing)for(float y=r.y+15;y<r.yMax-12;y+=spacing){
-                    float alpha=.018f+.025f*(.5f+.5f*Mathf.Sin(x*.013f+y*.02f));
-                    var tint=new Color(.20f,.80f,1,alpha);Dot(vh,new Vector2(x,y),3.5f,tint);
-                }
-                float size=Mathf.Min(r.width*.18f,r.height*.75f);
-                Ring(vh,new Vector2(r.x+r.width*.77f,r.y+r.height*.48f),size,.13f*size,new Color(.25f,.84f,1,backdrop?.13f:.055f));
-                Ring(vh,new Vector2(r.x+r.width*.23f,r.y+r.height*.45f),size*.67f,.10f*size,new Color(.25f,.84f,1,backdrop?.11f:.04f));
-            }
+            Layer(vh,new Rect(r.x+1,r.y-3,r.width,r.height),radius,new Color(0,0,0,.25f),new Color(0,0,0,.25f));
+            bool inset=finish==Finish.Inset||finish==Finish.Muted;
+            var brass=finish==Finish.Equipped?new Color(1,.86f,.25f):inset?new Color(.63f,.65f,.38f,.10f):new Color(.68f,.59f,.33f,.88f);
+            Layer(vh,r,radius,brass,finish==Finish.Equipped?new Color(1,.96f,.58f):inset?new Color(.78f,.75f,.44f,.12f):new Color(.90f,.79f,.47f,.92f));
+            r=Inset(r,finish==Finish.Equipped?2.5f:1.4f);
+            Color bottom=gold||fill?new Color(.68f,.49f,.08f):cream?new Color(.88f,.83f,.65f):finish==Finish.Muted?new Color(.18f,.20f,.11f,1):inset?new Color(.003f,.045f,.023f,1):new Color(.005f,.16f,.095f,1);
+            Color top=gold||fill?new Color(1,.88f,.25f):cream?new Color(1,.975f,.86f):header?new Color(.035f,.29f,.18f):finish==Finish.Muted?new Color(.27f,.29f,.12f,1):inset?new Color(.01f,.10f,.055f,1):new Color(.012f,.34f,.21f,1);
+            Layer(vh,r,Mathf.Max(1,radius-1.4f),bottom,top);
+            if(gold||fill)Layer(vh,new Rect(r.x+2,r.y+r.height*.55f,r.width-4,r.height*.4f),Mathf.Max(1,radius-3),new Color(1,1,1,.03f),new Color(1,1,.8f,.22f));
             if(preview)SplitPreview(vh,solidEnd);
         }
         // Split the same bar mesh at the current value: no second cap or border at the join.

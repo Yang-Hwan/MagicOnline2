@@ -16,7 +16,7 @@ namespace Assets.Scripts.Often
             return new Vector2(box.x,Mathf.Min(box.y,box.x*texture.height/texture.width));
         }
         public static bool Contains(string key)=>key!=null&&key.StartsWith(Prefix,StringComparison.Ordinal);
-        public static bool NeedsFraming(string key)=>Contains(key)||(key!=null&&key.StartsWith("Gameplay/ShopCues/",StringComparison.Ordinal));
+        public static bool NeedsFraming(string key)=>Contains(key)||(key!=null&&(key.StartsWith("Gameplay/ShopCues/",StringComparison.Ordinal)||key.StartsWith("Gameplay/CueShop/Display/",StringComparison.Ordinal)));
         public static bool TryGetCached(string key,out Texture2D image)
         {
             image=null;
@@ -36,7 +36,7 @@ namespace Assets.Scripts.Often
             int tipLeft=tipOnLeft?left:Math.Max(left,right-18),tipRight=tipOnLeft?Math.Min(right,left+18):right;
             int tip=0,count=0;for(int y=bottom;y<=top;y++)for(int x=tipLeft;x<=tipRight;x++)
                 if(pixels[y*source.width+x].a>120){tip+=y;count++;}
-            int center=count>0?tip/count:(top+bottom)/2;
+            int center=key.StartsWith("Gameplay/CueShop/Display/",StringComparison.Ordinal)?(top+bottom)/2:count>0?tip/count:(top+bottom)/2;
             int half=Math.Max(top-center,center-bottom)+5,w=right-left+9,h=half*2+1;
             var output=new Color32[w*h];
             for(int y=0;y<h;y++){int sy=center-half+y;if(sy<0||sy>=source.height)continue;

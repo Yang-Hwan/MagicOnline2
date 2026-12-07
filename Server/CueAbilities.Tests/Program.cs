@@ -6,13 +6,18 @@ using MagicOnline.MatchSettlement;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 int checks=0;void Check(bool ok,string text){if(!ok)throw new Exception(text);Console.WriteLine("PASS "+text);checks++;}
+var artEnvironment=Microsoft.AspNetCore.Builder.WebApplication.CreateBuilder().Environment;
+var shopArt=new ShopImages(new ConfigurationBuilder().Build(),artEnvironment);
+Check(shopArt.List().Count(x=>x.Key.StartsWith("Gameplay/CueShop/Display/"))==50,"all fifty display illustrations packaged for admin");
+Check(shopArt.Preview("Gameplay/DailyCues20261126/AbyssalSoul")=="/shop-images/builtin/Gameplay/CueShop/Display/AbyssalSoul","admin resolves separate illustration from original skin key");
 var ability=new CueAbilitySettings{Grade="B",Initial=[60,70,55,55],Maximum=[62,71,56,57],Reach=2};
-Check(ability.Valid(),"valid B cue settings");Check(ability.Percent(60)==54 && ability.Percent(55)==50,"grade and midpoint rounding");
+Check(ability.Valid(),"valid B cue settings");Check(ability.Percent(60)==60 && ability.Percent(55)==55,"absolute stats without a second grade multiplier");
 var levels=ability.Levels(5);Check(levels.SequenceEqual(new[]{62,71,56,57}),"four levels grow independently and cap at maxima");
 var profile=new MatchEquipmentProfile{Ability=ability,Power=60,FollowThrough=70,Tip=55,ShotSeconds=55,CueTimeMin=20,CueTimeMax=40};
-Check(Math.Abs(profile.PowerScale-.54f)<.00001 && Math.Abs(profile.EffectiveFollow(1)-.63f)<.00001,"power and follow maximum capability");
-Check(profile.TipScale==.5f && profile.TurnSeconds(30)==30,"tip radius and Cue/Sec interpolation");
-Check(new CueAbilitySettings{Grade="C"}.Percent(60)==48,"C grade is 80 percent");
+Check(Math.Abs(profile.PowerScale-.60f)<.00001 && Math.Abs(profile.EffectiveFollow(1)-.60f)<.00001,"follow maximum capability uses power, ignoring retired follow slot");
+Check(profile.TipScale==.55f && profile.TurnSeconds(30)==31,"tip radius and Cue/Sec interpolation");
+Check(new CueAbilitySettings{Grade="S"}.Valid() && new CueAbilitySettings{Grade="S"}.Percent(60)==60,"S grade accepts full capability");
+Check(new CueAbilitySettings{Grade="C"}.Percent(60)==60,"C stats are absolute percentages");
 Check(!new CueAbilitySettings{Grade="X"}.Valid() && !new CueAbilitySettings{Initial=[101,0,0,0]}.Valid() && !new CueAbilitySettings{Reach=0}.Valid(),"invalid grade/levels/reach rejected");
 var legacy=new MatchEquipmentProfile{Power=20,ShotSeconds=5};Check(Math.Abs(legacy.PowerScale-1.2f)<.00001 && legacy.TurnSeconds(30)==35,"legacy frozen equipment remains compatible");
 Check(profile.GuideScale==1 && legacy.GuideScale==1,"existing four-stat and frozen profiles keep full guide");
@@ -43,9 +48,14 @@ try {
  var cue=(long)(await Sql("INSERT INTO shop_products(kind,name,price_gem,visible,purchasable) VALUES('Cue','cue-test',0,true,true) RETURNING id"))!;
  await Sql("INSERT INTO shop_cues(product_id,visual,power_pct,follow_pct,tip_pct,shot_seconds,ability) VALUES($1,'cue-test',0,0,0,0,$2::jsonb)",cue,JsonSerializer.Serialize(ability,Database.Json));
  foreach(var user in new[]{a,b})await Sql("INSERT INTO shop_user_inventory(user_id,product_id) VALUES($1,$2);INSERT INTO shop_user_equipment(user_id,slot,product_id) VALUES($1,'Cue',$2)",user,cue);
+ var sCue=(long)(await Sql("SELECT c.product_id FROM shop_cues c WHERE c.ability->>'Grade'='S' LIMIT 1"))!;
+ var sPrice=(int)(await Sql("SELECT price_gem FROM shop_products WHERE id=$1",sCue))!;
+ var sRevision=(int)(await Sql("SELECT revision FROM shop_products WHERE id=$1",sCue))!;
+ bool membershipRequired=false;try{await new ShopPurchases(db).Buy(a,new ShopPurchaseRequest(Guid.NewGuid(),sCue,sPrice,sRevision));}catch(ApiFault error){membershipRequired=error.Message=="ShopCueRequiresMembership";}
+ Check(membershipRequired,"S cue cannot be purchased permanently through the gem API");
  var service=new MatchEquipment(db);var id=Guid.NewGuid().ToString("N");var snapshot=await service.Freeze(id,a,b);
- Check(snapshot.Players.All(p=>p.Power==60 && p.TurnSeconds(30)==30 && p.TipScale==.5f),"database cue config reaches immutable match snapshot");
- Check(snapshot.Players[0].Guide==50 && Math.Abs(snapshot.Players[0].GuideScale-.45f)<.00001,"guide level and B grade reach frozen match profile");
+ Check(snapshot.Players.All(p=>p.Power==60 && p.TurnSeconds(30)==31 && p.TipScale==.55f),"database cue config reaches immutable match snapshot");
+ Check(snapshot.Players[0].Guide==50 && Math.Abs(snapshot.Players[0].GuideScale-.50f)<.00001,"guide level and B grade reach frozen match profile");
  await Sql("INSERT INTO shop_cue_progress(user_id,product_id,bowls) VALUES($1,$2,$3::jsonb)",a,cue,JsonSerializer.Serialize(new CueBowlState{Maximum=[1,1,1,1,1],Auto=true},Database.Json));
  ability.BowlMaximum=[1,1,1,1,1];ability.BowlAuto=true;await Sql("UPDATE shop_cues SET ability=$2::jsonb WHERE product_id=$1",cue,JsonSerializer.Serialize(ability,Database.Json));
  var award=typeof(CueProgress).GetMethod("Award",BindingFlags.Static|BindingFlags.NonPublic)!;
@@ -69,5 +79,22 @@ try {
  Check((long)(await Sql("SELECT shots FROM shop_cue_progress WHERE user_id=$1 AND product_id=$2",a,cue))! ==13,"bank contributes two points; settlement retries do not duplicate bowl points");
  await Sql("UPDATE shop_cue_progress SET shots=100000,steps=100000,progress=0 WHERE user_id=$1 AND product_id=$2",a,cue);
  var capped=await service.Freeze(Guid.NewGuid().ToString("N"),a,b);Check(capped.Players[0].Power==62 && capped.Players[0].Tip==56,"maximum levels enforced after many shots");
+ var equipmentService=new ShopEquipment(db);var packIds=new List<long>();
+ for(int n=0;n<7;n++){
+  long pack=(long)(await Sql("INSERT INTO shop_products(kind,name,price_gem,visible,purchasable) VALUES('MessagePack',$1,0,true,true) RETURNING id","limit-test-"+n))!;
+  packIds.Add(pack);await Sql("INSERT INTO shop_message_packs VALUES($1,'test');INSERT INTO shop_messages VALUES($1,1,$2);INSERT INTO shop_user_inventory(user_id,product_id) VALUES($3,$1)",pack,"message-"+n,a);
+ }
+ foreach(long pack in packIds.Take(4))await equipmentService.Set(a,new("MessagePack",pack,true));
+ async Task<bool> TryEquip(long pack){try{await equipmentService.Set(a,new("MessagePack",pack,true));return true;}catch(ApiFault e) when(e.Message=="EquipmentMessagePackLimit"){return false;}}
+ var concurrent=await Task.WhenAll(packIds.Skip(4).Take(2).Select(TryEquip));
+ Check(concurrent.Count(ok=>ok)==1,"concurrent fifth and sixth equips admit exactly one under per-user lock");
+ long fifth=(long)(await Sql("SELECT product_id FROM shop_user_selected_message_packs WHERE user_id=$1 AND product_id IN ($2,$3)",a,packIds[4],packIds[5]))!;
+ await equipmentService.Set(a,new("MessagePack",fifth,true));
+ Check((long)(await Sql("SELECT count(*) FROM shop_user_selected_message_packs WHERE user_id=$1",a))! ==5,"five selections retained and retry remains idempotent at capacity");
+ Check(!await TryEquip(packIds[6]),"sixth selection rejected by API");
+ var selected=await service.Freeze(Guid.NewGuid().ToString("N"),a,b);
+ Check(selected.Players[0].MessagePacks.Length==5&&selected.Players[0].Messages.Length==5,"match contains five equipped packs only, excluding owned unequipped packs");
+ await equipmentService.Set(a,new("MessagePack",fifth,false));await equipmentService.Set(a,new("MessagePack",packIds[6],true));
+ Check((long)(await Sql("SELECT count(*) FROM shop_user_selected_message_packs WHERE user_id=$1",a))! ==5,"unequip frees a slot for replacement pack");
  Console.WriteLine($"{checks} cue ability checks passed; live accounts unchanged");
 }finally {await using var q=root.CreateCommand("DROP SCHEMA "+schema+" CASCADE");await q.ExecuteNonQueryAsync();}

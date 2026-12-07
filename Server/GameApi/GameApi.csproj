@@ -15,6 +15,8 @@
     <Content Include="../../Assets/Resources/Menu/Arenas/Alternates/*.png" Link="ArenaImages/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../Assets/Resources/Gameplay/ShopCurrencyPacks20261126/*.png" Link="ShopImages/Builtin/Gameplay/ShopCurrencyPacks20261126/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../Assets/Resources/Gameplay/DailyCues20261126/*.png" Link="ShopImages/Builtin/Gameplay/DailyCues20261126/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../Assets/Resources/Gameplay/CueShop/Display/*.png" Link="ShopImages/Builtin/Gameplay/CueShop/Display/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../Assets/Resources/Gameplay/ShopCues/*.png" Link="ShopImages/Builtin/Gameplay/ShopCues/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../Assets/Resources/Gameplay/PremiumCues/*.png" Link="ShopImages/Builtin/Gameplay/PremiumCues/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../Assets/Resources/Gameplay/level-up-*.png" Link="ShopImages/Builtin/Gameplay/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../Docs/BackendSeed/*.csv" Link="Seed/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

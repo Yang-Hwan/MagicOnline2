@@ -19,7 +19,7 @@ public class ShopModel(Database db, ShopImages images) : PageModel
     {
         ViewData["Title"]="상점 상품";
         Kind = kind != null && Kinds.ContainsKey(kind) ? kind : "GemPack";
-        await using var cmd=db.Source.CreateCommand("SELECT p.id,p.kind,p.name,p.price_gem,p.sort_order,p.visible,p.purchasable,COALESCE(p.thumbnail,q.visual) FROM shop_products p LEFT JOIN shop_cues q ON q.product_id=p.id WHERE ($1='' OR p.kind=$1) ORDER BY p.sort_order,p.id");
+        await using var cmd=db.Source.CreateCommand("SELECT p.id,p.kind,p.name,p.price_gem,p.sort_order,p.visible,p.purchasable,COALESCE(NULLIF(btrim(p.thumbnail),''),q.visual) FROM shop_products p LEFT JOIN shop_cues q ON q.product_id=p.id WHERE ($1='' OR p.kind=$1) ORDER BY p.sort_order,p.id");
         cmd.Parameters.AddWithValue(Kind);
         await using var rows=await cmd.ExecuteReaderAsync();
         while(await rows.ReadAsync())

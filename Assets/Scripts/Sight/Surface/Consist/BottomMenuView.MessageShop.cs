@@ -75,7 +75,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
                     Text("Price", card, "무료", 30, 220, cardWidth - 60, 32, 26, Color.white);
                 else
                 {
-                    var gem = Art("Gem", card, plates[0], 85, 220, 36, 30); gem.uvRect = UV(new Rect(941, 16, 88, 70));
+                    var gem = Art("Gem", card, Resources.Load<Texture2D>("Gameplay/level-up-Jem"), 85, 220, 36, 30); gem.raycastTarget=false;
                     Text("Price", card, $"보석 {p.PriceGem:N0}", 126, 218, 195, 36, 26, Color.white, TextAlignmentOptions.MidlineLeft, true);
                 }
                 // The purchase hit area is separate from the card selection and shares the parent ScrollRect drag handler.

@@ -102,66 +102,73 @@ namespace Assets.Scripts.Sight.Surface.Consist
             }
             PlayerButton("EquipCharacter",card,selected.Equipped?"장착 중":"장착하기",707,641,370,43,()=>SetPlayerEquipment(selected,true)).interactable=!selected.Equipped && !playerSaving;
         }
-        static readonly int[] CueRowOrder={0,1,2,4,3};
-        static readonly string[] CueRowNames={"파워","밀기","스핀","조준","시간"};
+        static readonly int[] CueRowOrder={0,4,2,3};
+        static readonly string[] CueRowNames={"파워","조준","스핀","시간"};
         static int[] CueLevels(ShopProductData cue)=>Assets.Scripts.Prack.BackSys.GameData.CueAbilitySettings.WithGuide(cue.CueAbility?.LevelsFromSteps(cue.CueSteps+cue.CuePending/Math.Max(1,cue.CueAbility.Reach)));
         static int CueDisplayLevel(ShopProductData cue,int index,int level)=>cue.CueAbility==null?level:index==4&&!cue.CueAbility.HasGuide()?100:cue.CueAbility.Percent(level);
         static float CueFraction(ShopProductData cue,int index,int level)
         {
             var a=cue.CueAbility;if(a==null)return 0;
-            var min=Assets.Scripts.Prack.BackSys.GameData.CueAbilitySettings.WithGuide(a.Initial);
-            var max=Assets.Scripts.Prack.BackSys.GameData.CueAbilitySettings.WithGuide(a.Maximum);
-            return max[index]==min[index]?1:Mathf.Clamp01((float)(level-min[index])/(max[index]-min[index]));
+            return Mathf.Clamp01(CueDisplayLevel(cue,index,level)/100f);
         }
+        static string CueCurrentMaximum(ShopProductData cue,int index,int level)=>cue.CueAbility==null?"— / —":CueDisplayLevel(cue,index,level)+" / "+CueDisplayLevel(cue,index,Assets.Scripts.Prack.BackSys.GameData.CueAbilitySettings.WithGuide(cue.CueAbility.Maximum)[index]);
         static bool CueMaxed(ShopProductData cue,int index)=>cue.CueAbility!=null&&CueLevels(cue)[index]>=Assets.Scripts.Prack.BackSys.GameData.CueAbilitySettings.WithGuide(cue.CueAbility.Maximum)[index];
-        const float CueProgressWidth=850, CueProgressHeight=32;
+        const float CueProgressWidth=650, CueProgressHeight=24, CueAbilityBarWidth=350, CueAbilityBarHeight=18;
         void OpenPlayerCue(ShopProductData cue)
         {
             ClosePlayerDialog();playerCueDialogId=cue.Id;
             playerDialog=Node("PlayerDialog",playerPage,0,0,Width,Height);
-            var shade=Box("Shade",playerDialog,0,0,Width,Height,new Color(0,0,0,.72f));
+            var shade=Box("Shade",playerDialog,0,0,Width,Height,new Color(0,0,0,.9f));
             var card=Node("CueDetailCard",playerDialog,(Width-1300)/2,(Height-840)/2,1300,840);
-            CueChrome("Face",card,0,0,1300,840,CueLockerGraphic.Finish.Background);
-            CueChrome("CueTitleBand",card,10,10,1280,104,CueLockerGraphic.Finish.Header);
-            Text("CueTitle",card,cue.Name,180,22,940,57,43,CueIvory,TextAlignmentOptions.Center,true);
+            PlayerCuePlate("Face",card,0,0,1300,840);
+            PlayerCueGrade(card,CueShopPresentation.Grade(cue),530,17,86,"GradeLetter");
+            Text("CueTitle",card,cue.Name,630,20,360,64,43,CueIvory,TextAlignmentOptions.MidlineLeft,true);
             var levels=CueLevels(cue);var ability=cue.CueAbility;
-            Text("CueGradeLevel",card,(ability?.Grade??"A")+"급",440,77,420,35,25,CueIvory);
             ModalBackdrop.Attach(shade,card,ClosePlayerDialog);
-            CueChrome("SkinWell",card,30,123,1240,78,CueLockerGraphic.Finish.Inset);
-            PlayerCueArt(card,cue,53,133,884,53);
-            CueButton("EquipCue",card,cue.Equipped?"장착해제":"장착하기",988,136,250,52,()=>SetPlayerEquipment(cue,!cue.Equipped),false,!playerSaving);
+            Box("ShowcaseDivider",card,24,118,1252,1,new Color(.76f,.66f,.36f,.45f));
+            PlayerCueArt(card,cue,90,108,1120,178);
+            CueButton("EquipCue",card,cue.Equipped?"장착해제":"장착하기",1010,30,240,58,()=>SetPlayerEquipment(cue,!cue.Equipped),true,!playerSaving);
             var growth=Node("GrowthPanel",card,0,0,1300,840);
-            CueChrome("GrowthFrame",growth,20,219,1260,605,CueLockerGraphic.Finish.Group);
-            CueChrome("GrowthTitleTab",growth,40,224,250,43,CueLockerGraphic.Finish.Header);
-            Text("GrowthTitle",growth,"큐대 성장",40,224,250,43,29,CueIvory);
+            Node("GrowthFrame",growth,20,290,1260,530);
+            CueChrome("GrowthTitleTab",growth,40,295,250,43,CueLockerGraphic.Finish.Cream);
+            var growthHeading=Text("GrowthTitle",growth,"큐대 성장",40,295,250,43,29,PlayerGreen,TextAlignmentOptions.Center,true);
+            growthHeading.textWrappingMode=TextWrappingModes.NoWrap;growthHeading.overflowMode=TextOverflowModes.Overflow;
             long reach=Math.Max(1,ability?.Reach??1),progress=Math.Max(0,cue.CuePending)%reach;
-            bool growthComplete=ability!=null&&Enumerable.Range(0,5).All(i=>CueMaxed(cue,i));
+            bool growthComplete=ability!=null&&CueRowOrder.All(i=>CueMaxed(cue,i));
             string progressText=ability==null?"진도 정보 없음":growthComplete?"진도 완료 · MAX":$"진도 {progress:N0} / {reach:N0}";
-            Text("CueRoundProgress",growth,progressText,52,275,340,51,37,CueIvory,TextAlignmentOptions.MidlineLeft);
-            CueChrome("CueRoundTrack",growth,386,281,856,38,CueLockerGraphic.Finish.Inset);
+            Text("CueRoundProgress",growth,progressText,316,295,265,43,29,CueIvory,TextAlignmentOptions.MidlineLeft,true);
+            CueChrome("CueRoundTrack",growth,590,304,656,30,CueLockerGraphic.Finish.Inset);
             float progressRatio=growthComplete?1:ability==null?0:(float)progress/reach;
-            CueChrome("CueRoundFill",growth,389,284,CueProgressWidth*progressRatio,CueProgressHeight,CueLockerGraphic.Finish.Gold);
-            Box("GrowthHeaderDivider",growth,40,336,1220,1,new Color(.25f,.68f,.92f,.35f));
+            CueChrome("CueRoundFill",growth,593,307,CueProgressWidth*progressRatio,CueProgressHeight,CueLockerGraphic.Finish.Gold);
+            CueChrome("GrowthTableHeader",growth,40,352,1220,44,CueLockerGraphic.Finish.Cream);
+            Text("AbilityHeading",growth,"능력치",55,352,180,44,25,PlayerGreen);
+            Text("MaximumHeading",growth,"현재 / 최대",640,352,180,44,25,PlayerGreen);
+            Text("PointsHeading",growth,"성장 포인트",860,352,200,44,25,PlayerGreen);
             var bowls=cue.CueBowls;
-            for(int row=0;row<5;row++){
-                int index=CueRowOrder[row];float y=347+row*67;bool maxed=CueMaxed(cue,index);
-                CueChrome("StatRow"+index,growth,40,y,1220,61,maxed?CueLockerGraphic.Finish.Muted:CueLockerGraphic.Finish.Inset);
-                Text("StatLevel"+index,growth,CueRowNames[row]+"  Lv."+CueDisplayLevel(cue,index,levels[index]),55,y+10,225,42,29,maxed?CueQuiet:CueIvory,TextAlignmentOptions.MidlineLeft);
+            for(int row=0;row<CueRowOrder.Length;row++){
+                int index=CueRowOrder[row];float y=402+row*68;bool maxed=CueMaxed(cue,index);
+                AttendancePaper("StatRow"+index,growth,40,y,1220,62,maxed?new Color(.04f,.07f,.045f,.5f):new Color(0,.055f,.025f,.48f),Color.clear,12,0);
+                Box("StatDivider"+index,growth,52,y+64,1196,1,new Color(.72f,.65f,.32f,.24f));
+                PlayerCueIcon("AbilityIcon"+index,growth,row+1,63,y+8,43);
+                Text("StatLevel"+index,growth,CueRowNames[row],120,y+10,125,42,29,maxed?CueQuiet:CueIvory,TextAlignmentOptions.MidlineLeft);
+                CueChrome("Track"+index,growth,267,y+17,356,26,CueLockerGraphic.Finish.Inset);
+                if(ability!=null)CueChrome("MaximumRange"+index,growth,270,y+21,CueAbilityBarWidth*CueFraction(cue,index,Assets.Scripts.Prack.BackSys.GameData.CueAbilitySettings.WithGuide(ability.Maximum)[index]),CueAbilityBarHeight,CueLockerGraphic.Finish.Muted);
                 float fraction=CueFraction(cue,index,levels[index]);
-                CueChrome("Track"+index,growth,292,y+15,546,31,CueLockerGraphic.Finish.Inset);
-                var fill= CueChrome("Fill"+index,growth,295,y+19,540*fraction,23,CueLockerGraphic.Finish.Fill);
+                var fill=CueChrome("Fill"+index,growth,270,y+21,CueAbilityBarWidth*fraction,CueAbilityBarHeight,CueLockerGraphic.Finish.Fill);
                 if(!maxed&&ability!=null&&bowls!=null&&bowls.Ready(index)){
                     var next=Assets.Scripts.Prack.BackSys.GameData.CueAbilitySettings.WithGuide(ability.LevelsFromSteps(cue.CueSteps+(cue.CuePending+1)/Math.Max(1,ability.Reach)));
                     float gain=CueFraction(cue,index,next[index])-fraction;
-                    if(gain>0)fill.GetComponent<CueLockerGraphic>().previewEndWidth=540*(fraction+gain);
+                    if(gain>0)fill.GetComponent<CueLockerGraphic>().previewEndWidth=CueAbilityBarWidth*(fraction+gain);
                 }
+                var number=Text("StatCurrent"+index,growth,CueCurrentMaximum(cue,index,levels[index]),640,y+10,180,42,28,CueIvory,TextAlignmentOptions.Center,true);
+                number.textWrappingMode=TextWrappingModes.NoWrap;
                 bool done=maxed||(bowls!=null&&bowls.Drunk[index]);bool ready=!maxed&&bowls!=null&&bowls.Ready(index)&&!bowls.Auto;
-                string value=maxed?"—":bowls==null?"—":ready?"+"+bowls.Filled[index]:$"{bowls.Filled[index]}/{bowls.Maximum[index]}";
-                Text("BowlValue"+index,growth,value,860,y+10,200,40,29,CueIvory);
+                string value=maxed?"—":bowls==null?"—":$"{bowls.Filled[index]} / {bowls.Maximum[index]}";
+                Text("BowlValue"+index,growth,value,860,y+10,200,40,28,CueIvory);
                 CueButton("DrinkBowl"+index,growth,done?"완료":"성장",1080,y+7,176,47,()=>ChangeCueBowl(cue,index),true,ready&&!playerSaving);
             }
             if(bowls!=null&&bowls.Auto)Text("AutoPolicy",growth,"자동 성장 적용 중",55,680,755,31,20,CueQuiet,TextAlignmentOptions.MidlineLeft);
-            CueButton("GrowAll",growth,playerSaving?"처리 중…":"모두성장",450,725,400,76,()=>ChangeCueBowl(cue,-1),true,!playerSaving&&CueCanGrow(cue));
+            CueButton("GrowAll",growth,playerSaving?"처리 중…":"모두성장",450,730,400,70,()=>ChangeCueBowl(cue,-1),true,!playerSaving&&CueCanGrow(cue));
         }
         [Serializable] sealed class BowlActionInput {public long CueId,Cycle;public string Operation;public int Index;}
         async void ChangeCueBowl(ShopProductData cue,int index)
@@ -182,7 +189,6 @@ namespace Assets.Scripts.Sight.Surface.Consist
                     await AnimateCueRoundProgress(before,cue,dialog);
                     if(dialog&&playerDialog==dialog&&CueLevelUpMotion.ShouldShow(before.CueSteps,cue.CueSteps,CueLevels(before),CueLevels(cue))){
                         var card=dialog.Find("CueDetailCard");
-                        var header=card.Find("CueGradeLevel")?.GetComponent<TMP_Text>();if(header)header.text=cue.CueAbility.Grade+"급";
                         var celebration=CueLevelUpMotion.Play(dialog);
                         while(celebration&&dialog&&playerDialog==dialog&&!celebration.Finished)await System.Threading.Tasks.Task.Yield();
                         if(celebration)Dispose(celebration.gameObject);
@@ -196,15 +202,15 @@ namespace Assets.Scripts.Sight.Surface.Consist
         {
             if(!dialog)return;var card=dialog.Find("CueDetailCard/GrowthPanel");if(!card)return;
             var levels=CueLevels(before);
-            var header=dialog.Find("CueDetailCard/CueGradeLevel")?.GetComponent<TMP_Text>();if(header&&before.CueAbility!=null)header.text=before.CueAbility.Grade+"급";
             var progress=card.Find("CueRoundProgress")?.GetComponent<TMP_Text>();var progressFill=(RectTransform)card.Find("CueRoundFill");
             if(before.CueAbility!=null){long reach=Math.Max(1,before.CueAbility.Reach);if(progress)progress.text=$"진도 {before.CuePending:N0} / {reach:N0}";if(progressFill)progressFill.sizeDelta=new Vector2(CueProgressWidth*(float)before.CuePending/reach,CueProgressHeight);}
             // All data is already committed. Keep later rows visually waiting their turn.
             foreach(int stat in indices){
                 var value=card.Find("BowlValue"+stat)?.GetComponent<TMP_Text>();if(value)value.text="+"+before.CueBowls.Filled[stat];
                 var status=card.Find("DrinkBowl"+stat+"Label")?.GetComponent<TMP_Text>();if(status)status.text="대기";
-                var fill=(RectTransform)card.Find("Fill"+stat);if(fill)fill.sizeDelta=new Vector2(540*CueFraction(before,stat,levels[stat]),23);
-                var label=card.Find("StatLevel"+stat)?.GetComponent<TMP_Text>();int row=Array.IndexOf(CueRowOrder,stat);if(label)label.text=CueRowNames[row]+"  Lv."+CueDisplayLevel(before,stat,levels[stat]);
+                var fill=(RectTransform)card.Find("Fill"+stat);if(fill)fill.sizeDelta=new Vector2(CueAbilityBarWidth*CueFraction(before,stat,levels[stat]),CueAbilityBarHeight);
+                var label=card.Find("StatLevel"+stat)?.GetComponent<TMP_Text>();int row=Array.IndexOf(CueRowOrder,stat);if(label)label.text=CueRowNames[row];
+                var number=card.Find("StatCurrent"+stat)?.GetComponent<TMP_Text>();if(number)number.text=CueCurrentMaximum(before,stat,levels[stat]);
             }
             foreach(int stat in indices){
                 if(!dialog||playerDialog!=dialog)break;
@@ -229,20 +235,21 @@ namespace Assets.Scripts.Sight.Surface.Consist
         async System.Threading.Tasks.Task AnimateCueGrowth(ShopProductData before,ShopProductData after,int stat,RectTransform dialog)
         {
             if(!dialog)return;var card=dialog.Find("CueDetailCard/GrowthPanel");if(!card)return;
-            int row=Array.IndexOf(CueRowOrder,stat);float y=347+row*67;
+            int row=Array.IndexOf(CueRowOrder,stat);float y=402+row*68;
             int amount=before.CueBowls.Filled[stat];if(amount<1)return;
-            var effects=Node("GrowthEffect"+stat,card,295,y+19,540,23);
+            var effects=Node("GrowthEffect"+stat,card,270,y+21,CueAbilityBarWidth,CueAbilityBarHeight);
             effects.gameObject.AddComponent<RectMask2D>();
             var group=effects.gameObject.AddComponent<CanvasGroup>();group.blocksRaycasts=false;
-            Box("Glow",effects,0,0,540,23,new Color(1,.83f,.25f,.24f));
-            var sweep=Box("Sweep",effects,540,0,36,23,new Color(1,1,.8f,.65f));
+            Box("Glow",effects,0,0,CueAbilityBarWidth,CueAbilityBarHeight,new Color(1,.83f,.25f,.24f));
+            var sweep=Box("Sweep",effects,CueAbilityBarWidth,0,36,CueAbilityBarHeight,new Color(1,1,.8f,.65f));
             var value=card.Find("BowlValue"+stat)?.GetComponent<TMP_Text>();
             var playback=effects.gameObject.AddComponent<CueGrowthPlayback>();playback.Configure(amount,(RectTransform)sweep.transform,group,value);
             var oldLevels=CueLevels(before);var newLevels=CueLevels(after);float start=Time.unscaledTime,duration=playback.Duration;
             while(dialog&&playerDialog==dialog&&Time.unscaledTime-start<duration){
                 playback.Sample(Time.unscaledTime-start);float t=playback.Progress;
-                var fill=(RectTransform)card.Find("Fill"+stat);if(fill)fill.sizeDelta=new Vector2(540*Mathf.Lerp(CueFraction(before,stat,oldLevels[stat]),CueFraction(after,stat,newLevels[stat]),t),23);
-                var label=card.Find("StatLevel"+stat)?.GetComponent<TMP_Text>();int level=Mathf.RoundToInt(Mathf.Lerp(oldLevels[stat],newLevels[stat],t));if(label)label.text=CueRowNames[row]+"  Lv."+CueDisplayLevel(after,stat,level);
+                var fill=(RectTransform)card.Find("Fill"+stat);if(fill)fill.sizeDelta=new Vector2(CueAbilityBarWidth*Mathf.Lerp(CueFraction(before,stat,oldLevels[stat]),CueFraction(after,stat,newLevels[stat]),t),CueAbilityBarHeight);
+                var label=card.Find("StatLevel"+stat)?.GetComponent<TMP_Text>();int level=Mathf.RoundToInt(Mathf.Lerp(oldLevels[stat],newLevels[stat],t));if(label)label.text=CueRowNames[row];
+                var number=card.Find("StatCurrent"+stat)?.GetComponent<TMP_Text>();if(number)number.text=CueCurrentMaximum(after,stat,level);
                 await System.Threading.Tasks.Task.Yield();
             }
             if(value&&dialog&&playerDialog==dialog)value.text="0";

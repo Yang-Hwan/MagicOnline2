@@ -1,0 +1,352 @@
+[
+  {
+    "key": "WalnutHeritage",
+    "name": "월넛 헤리티지",
+    "grade": "C",
+    "display": "Gameplay/CueShop/Display/WalnutHeritage",
+    "theme": "warm walnut wood, classic polished brown billiards cue, tasteful brass rings"
+  },
+  {
+    "key": "EbonySilver",
+    "name": "에보니 실버",
+    "grade": "C",
+    "display": "Gameplay/CueShop/Display/EbonySilver",
+    "theme": "black ebony wood, slim engraved silver rings and silver butt cap"
+  },
+  {
+    "key": "RosewoodRoyal",
+    "name": "로즈우드 로열",
+    "grade": "C",
+    "display": "Gameplay/CueShop/Display/RosewoodRoyal",
+    "theme": "rich red rosewood, refined royal gold inlay"
+  },
+  {
+    "key": "MapleVintage",
+    "name": "메이플 빈티지",
+    "grade": "C",
+    "display": "Gameplay/CueShop/Display/MapleVintage",
+    "theme": "pale maple timber, vintage leather grip and subtle brass fittings"
+  },
+  {
+    "key": "IvoryClassic",
+    "name": "아이보리 클래식",
+    "grade": "C",
+    "display": "Gameplay/CueShop/Display/IvoryClassic",
+    "theme": "ivory white and ebony traditional elegant cue"
+  },
+  {
+    "key": "Huntsman",
+    "name": "헌츠맨",
+    "grade": "C",
+    "display": "Gameplay/CueShop/Display/Huntsman",
+    "theme": "hunter's rugged wood grip with braided brown leather and small bronze fittings"
+  },
+  {
+    "key": "Seraphim",
+    "name": "세라핌",
+    "grade": "C",
+    "display": "Gameplay/CueShop/Display/Seraphim",
+    "theme": "white angel feathers adorning gold handle, pearl-white shaft, delicate halo glow"
+  },
+  {
+    "key": "AmberNoir",
+    "name": "앰버 느와르",
+    "grade": "B",
+    "display": "Gameplay/CueShop/Display/AmberNoir",
+    "theme": "faceted amber gem handle, black body and warm flowing golden amber light"
+  },
+  {
+    "key": "MidnightLapis",
+    "name": "미드나잇 라피스",
+    "grade": "B",
+    "display": "Gameplay/CueShop/Display/MidnightLapis",
+    "theme": "midnight blue lapis handle, dark navy shaft, tiny gold stars"
+  },
+  {
+    "key": "TropicalJade",
+    "name": "트로피컬 제이드",
+    "grade": "B",
+    "display": "Gameplay/CueShop/Display/TropicalJade",
+    "theme": "bright tropical jade green gemstones, green-gold elegant light"
+  },
+  {
+    "key": "PearlDawn",
+    "name": "펄 던",
+    "grade": "B",
+    "display": "Gameplay/CueShop/Display/PearlDawn",
+    "theme": "pearl-white iridescent handle, rosy dawn gold light"
+  },
+  {
+    "key": "CheerPurple",
+    "name": "치어 퍼플",
+    "grade": "B",
+    "display": "Gameplay/CueShop/Display/CheerPurple",
+    "theme": "playful purple ribbons and festive purple glow, elegant narrow cue"
+  },
+  {
+    "key": "CheerGreen",
+    "name": "치어 그린",
+    "grade": "B",
+    "display": "Gameplay/CueShop/Display/CheerGreen",
+    "theme": "playful green ribbons and festive green glow, elegant narrow cue"
+  },
+  {
+    "key": "CheerYellow",
+    "name": "치어 옐로",
+    "grade": "B",
+    "display": "Gameplay/CueShop/Display/CheerYellow",
+    "theme": "playful yellow ribbons and festive yellow glow, elegant narrow cue"
+  },
+  {
+    "key": "CheerBlue",
+    "name": "치어 블루",
+    "grade": "B",
+    "display": "Gameplay/CueShop/Display/CheerBlue",
+    "theme": "playful blue ribbons and festive blue glow, elegant narrow cue"
+  },
+  {
+    "key": "CheerRed",
+    "name": "치어 레드",
+    "grade": "B",
+    "display": "Gameplay/CueShop/Display/CheerRed",
+    "theme": "playful red ribbons and festive red glow, elegant narrow cue"
+  },
+  {
+    "key": "SignatureInk",
+    "name": "시그니처 만년필",
+    "grade": "B",
+    "display": "Gameplay/CueShop/Display/SignatureInk",
+    "theme": "black and gold luxury fountain pen inspired handle, delicate swirling ink flourishes"
+  },
+  {
+    "key": "GiftParade",
+    "name": "기프트 퍼레이드",
+    "grade": "B",
+    "display": "Gameplay/CueShop/Display/GiftParade",
+    "theme": "small colorful gift ribbons and red-gold festive handle"
+  },
+  {
+    "key": "RainbowAurora",
+    "name": "레인보우 오로라",
+    "grade": "B",
+    "display": "Gameplay/CueShop/Display/RainbowAurora",
+    "theme": "iridescent rainbow aurora glass and luminous rainbow trails"
+  },
+  {
+    "key": "BlossomGarden",
+    "name": "블라썸 가든",
+    "grade": "B",
+    "display": "Gameplay/CueShop/Display/BlossomGarden",
+    "theme": "garden flowers clustered at grip, gentle pink green floral trails"
+  },
+  {
+    "key": "RoyalJoust",
+    "name": "로열 마상창",
+    "grade": "B",
+    "display": "Gameplay/CueShop/Display/RoyalJoust",
+    "theme": "royal tournament gold and crimson ornate lance-inspired grip but unmistakable billiards cue with small leather tip"
+  },
+  {
+    "key": "BlossomEntwine",
+    "name": "꽃덩굴",
+    "grade": "A",
+    "display": "Gameplay/CueShop/Display/BlossomEntwine",
+    "theme": "graceful vines wrapped around a black cue, pink blossoms and drifting pink petals"
+  },
+  {
+    "key": "EmeraldWyrm",
+    "name": "에메랄드 웜",
+    "grade": "A",
+    "display": "Gameplay/CueShop/Display/EmeraldWyrm",
+    "theme": "small emerald dragon coiled around handle, green gemstone and vivid green energy"
+  },
+  {
+    "key": "ScarletHeart",
+    "name": "스칼렛 하트",
+    "grade": "A",
+    "display": "Gameplay/CueShop/Display/ScarletHeart",
+    "theme": "scarlet heart gemstone and two crimson leaves at handle, red glowing energy"
+  },
+  {
+    "key": "VioletStorm",
+    "name": "바이올렛 스톰",
+    "grade": "A",
+    "display": "Gameplay/CueShop/Display/VioletStorm",
+    "theme": "violet gemstone grip, metallic black silver shaft with purple lightning filaments"
+  },
+  {
+    "key": "FrostBloom",
+    "name": "프로스트 블룸",
+    "grade": "A",
+    "display": "Gameplay/CueShop/Display/FrostBloom",
+    "theme": "icy crystalline flowers, blue silver handle, hexagonal snowflakes and frosty sparkles"
+  },
+  {
+    "key": "CobraSovereign",
+    "name": "킹 코브라",
+    "grade": "A",
+    "display": "Gameplay/CueShop/Display/CobraSovereign",
+    "theme": "golden king cobra with raised hood at grip, body coils wrapping cue, green eyes"
+  },
+  {
+    "key": "PhotonEdge",
+    "name": "포톤 광선검",
+    "grade": "A",
+    "display": "Gameplay/CueShop/Display/PhotonEdge",
+    "theme": "sleek futuristic photon cyan light shaft, mechanical silver black grip, thin luminous cyan beam retaining billiards tip"
+  },
+  {
+    "key": "SteamLegend",
+    "name": "스팀 레전드",
+    "grade": "A",
+    "display": "Gameplay/CueShop/Display/SteamLegend",
+    "theme": "ornate brass steampunk mechanism handle with gears and pipes, warm copper shaft, no smoke"
+  },
+  {
+    "key": "HyperExpress",
+    "name": "하이퍼 익스프레스",
+    "grade": "A",
+    "display": "Gameplay/CueShop/Display/HyperExpress",
+    "theme": "streamlined blue silver high speed train mechanical grip, speed light trails"
+  },
+  {
+    "key": "SapphirePrism",
+    "name": "사파이어 프리즘",
+    "grade": "A",
+    "display": "Gameplay/CueShop/Display/SapphirePrism",
+    "theme": "large faceted blue sapphire grip and long crystalline blue shaft, floating small sapphire shards and sparkles"
+  },
+  {
+    "key": "IonStriker",
+    "name": "이온 스트라이커",
+    "grade": "A",
+    "display": "Gameplay/CueShop/Display/IonStriker",
+    "theme": "science fiction cyan plasma glass tube with orange LEDs and two metallic ion rings, blue energy"
+  },
+  {
+    "key": "AurumClassic",
+    "name": "아우룸 골드",
+    "grade": "A",
+    "display": "Gameplay/CueShop/Display/AurumClassic",
+    "theme": "luxurious engraved golden classic handle and gilded black shaft, elegant gold sparkles"
+  },
+  {
+    "key": "PhoenixRebirth",
+    "name": "불사조 리버스",
+    "grade": "A",
+    "display": "Gameplay/CueShop/Display/PhoenixRebirth",
+    "theme": "crimson gold phoenix wrapped at handle, flame feather ornaments"
+  },
+  {
+    "key": "LunarMystique",
+    "name": "루나 미스틱",
+    "grade": "A",
+    "display": "Gameplay/CueShop/Display/LunarMystique",
+    "theme": "silver crescent moon and luminous pale violet lunar gemstone, starlight"
+  },
+  {
+    "key": "CosmicSovereign",
+    "name": "코스믹 소버린",
+    "grade": "A",
+    "display": "Gameplay/CueShop/Display/CosmicSovereign",
+    "theme": "cosmic gold and deep violet planetary orb grip, galaxy sparkles"
+  },
+  {
+    "key": "VenusBloom",
+    "name": "비너스 블룸",
+    "grade": "A",
+    "display": "Gameplay/CueShop/Display/VenusBloom",
+    "theme": "elegant divine floral gold handle with pink rose and soft pink luminous trails"
+  },
+  {
+    "key": "GoldenTiger",
+    "name": "황금 호랑이",
+    "grade": "A",
+    "display": "Gameplay/CueShop/Display/GoldenTiger",
+    "theme": "majestic golden tiger head at handle, gold striped ornaments and warm gold aura"
+  },
+  {
+    "key": "AzureDragon",
+    "name": "청룡",
+    "grade": "A",
+    "display": "Gameplay/CueShop/Display/AzureDragon",
+    "theme": "azure blue eastern dragon coiled at handle, bright blue gold scales and blue energy"
+  },
+  {
+    "key": "CelestialGoddess",
+    "name": "셀레스티얼 여신",
+    "grade": "A",
+    "display": "Gameplay/CueShop/Display/CelestialGoddess",
+    "theme": "celestial white gold goddess wing ornament at handle, crystal blue gems"
+  },
+  {
+    "key": "AbyssalSoul",
+    "name": "어비스 소울",
+    "grade": "S",
+    "display": "Gameplay/CueShop/Display/AbyssalSoul",
+    "theme": "silver horned skull handle with green glowing eyes, bat-wing filigree, emerald soul gem, green ghostly flames"
+  },
+  {
+    "key": "OlympianThunder",
+    "name": "올림피안 썬더",
+    "grade": "S",
+    "display": "Gameplay/CueShop/Display/OlympianThunder",
+    "theme": "Olympian golden temple and laurel wreath grip, metallic gold shaft, dramatic thin golden lightning arcs"
+  },
+  {
+    "key": "OceanSovereign",
+    "name": "오션 소버린",
+    "grade": "S",
+    "display": "Gameplay/CueShop/Display/OceanSovereign",
+    "theme": "majestic ocean blue sea-dragon grip and trident ornament, translucent curling blue wave and droplets"
+  },
+  {
+    "key": "InfernalDemon",
+    "name": "인페르노 데몬",
+    "grade": "S",
+    "display": "Gameplay/CueShop/Display/InfernalDemon",
+    "theme": "black horned demonic handle and crimson lava cracks, vivid red orange infernal flames"
+  },
+  {
+    "key": "DarkKnight",
+    "name": "다크 나이트",
+    "grade": "S",
+    "display": "Gameplay/CueShop/Display/DarkKnight",
+    "theme": "black armored knight helmet at handle and silver bat-like filigree, dark violet energy"
+  },
+  {
+    "key": "SilverCyborg",
+    "name": "실버 사이보그",
+    "grade": "S",
+    "display": "Gameplay/CueShop/Display/SilverCyborg",
+    "theme": "silver futuristic cyborg armored handle, luminous cool blue circuits"
+  },
+  {
+    "key": "CrimsonFlame",
+    "name": "홍염",
+    "grade": "S",
+    "display": "Gameplay/CueShop/Display/CrimsonFlame",
+    "theme": "ornate crimson phoenix feathers and gold red gem handle, red flame wisps"
+  },
+  {
+    "key": "Nebula",
+    "name": "성운",
+    "grade": "S",
+    "display": "Gameplay/CueShop/Display/Nebula",
+    "theme": "purple nebula gem orb handle with silver orbital ornaments and cosmic violet stardust"
+  },
+  {
+    "key": "ThunderGod",
+    "name": "뇌신",
+    "grade": "S",
+    "display": "Gameplay/CueShop/Display/ThunderGod",
+    "theme": "black gold thunder deity ornament and sapphire gem handle, thin blue electric arcs"
+  },
+  {
+    "key": "Pulsar",
+    "name": "펄서",
+    "grade": "S",
+    "display": "Gameplay/CueShop/Display/Pulsar",
+    "theme": "mechanical black gold glass chamber handle with separate red and blue lightning within, pulsing red blue energy"
+  }
+]

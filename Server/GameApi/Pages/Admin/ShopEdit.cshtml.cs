@@ -15,7 +15,7 @@ public class ShopEditModel(Database db, ShopImages images) : PageModel
     [BindProperty] public IFormFile? ImageFile { get; set; }
     [BindProperty] public string? SelectedImage { get; set; }
     public IReadOnlyList<ShopImages.ImageOption> ImageOptions => images.List();
-    public string? ImagePreview => images.Preview(Input.Thumbnail);
+    public string? ImagePreview => images.Preview(string.IsNullOrWhiteSpace(Input.Thumbnail) ? (Input.Kind=="Cue" ? Input.Visual : null) : Input.Thumbnail);
     public string? PreviewFor(string? key) => images.Preview(key);
     public class Product
     {
@@ -40,7 +40,7 @@ public class ShopEditModel(Database db, ShopImages images) : PageModel
         public int Tip { get; set; }
         public int Seconds { get; set; }
         public string Grade {get;set;}="A";
-        public int[] Initial {get;set;}=[100,100,100,50,100];
+        public int[] Initial {get;set;}=[85,85,85,85,85];
         public int[] Maximum {get;set;}=[100,100,100,100,100];
         public int Reach {get;set;}=100;
         public int[] BowlMaximum {get;set;}=[20,10,30,20,40];
@@ -92,12 +92,17 @@ public class ShopEditModel(Database db, ShopImages images) : PageModel
     {
         if(!CanEdit) return Forbid(AdminSecurity.Scheme);
         var p=Input;
+        if(p.Kind=="Cue" && new[]{"S","A","B","C"}.Contains(p.Grade)) {
+            int min=Assets.Scripts.Prack.BackSys.GameData.CueAbilitySettings.GradeMinimum(p.Grade);
+            int max=Assets.Scripts.Prack.BackSys.GameData.CueAbilitySettings.GradeMaximum(p.Grade);
+            p.Initial=Enumerable.Repeat(min,5).ToArray();p.Maximum=Enumerable.Repeat(max,5).ToArray();
+        }
         p.Thumbnail = string.IsNullOrWhiteSpace(p.Thumbnail) ? null : p.Thumbnail.Trim();
         if(!ShopModel.Kinds.ContainsKey(p.Kind)) return BadRequest();
         string? error=p.Kind switch {
             "GemPack" when p.Amount<=0 || p.Bonus<0 => "기본 보석은 1 이상, 추가 보석은 0 이상으로 입력해 주세요.",
             "CoinPack" when p.CoinAmount<=0 || p.CoinAmount>9_000_000_000_000_000L || p.CoinBonus<0 || p.CoinBonus>9_000_000_000_000_000L-p.CoinAmount => "기본 코인과 추가 코인의 합계는 1~9,000,000,000,000,000 범위로 입력해 주세요.",
-            "Cue" when string.IsNullOrWhiteSpace(p.Visual) || !p.Ability().Valid() => "큐대 스킨, 등급(A/B/C), 초기·최고 레벨(0~100), 도달 진도(1 이상), 바가지 최대값 5개(각 1~10,000)를 확인해 주세요.",
+            "Cue" when string.IsNullOrWhiteSpace(p.Visual) || !p.Ability().Valid() => "큐대 스킨, 등급(S/A/B/C), 초기·최고 레벨(0~100), 도달 진도(1 이상), 바가지 최대값 5개(각 1~10,000)를 확인해 주세요.",
             "Character" when Emotions.Any(e=>!p.Faces.TryGetValue(e,out var key)||string.IsNullOrWhiteSpace(key)) => "감정 9종의 이미지 경로를 모두 입력해 주세요.",
             "MessagePack" when string.IsNullOrWhiteSpace(p.Personality) || p.Lines.Length==0 => "성격과 메시지를 한 줄 이상 입력해 주세요.",
             _ => null

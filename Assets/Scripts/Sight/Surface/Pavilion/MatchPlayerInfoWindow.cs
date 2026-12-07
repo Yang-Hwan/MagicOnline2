@@ -126,7 +126,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             cue.color=Color.white;
             Text("CueImageFallback",card,"큐대 이미지 미등록",48,671,804,30,18,Muted).gameObject.AddComponent<CueImageFallback>().Image=cue;
             Stat("Power","파워",info.Equipment.Ability?.Percent(info.Equipment.Power)??info.Equipment.Power,"%",36,740);
-            Stat("Follow","팔로스루",info.Equipment.Ability?.Percent(info.Equipment.FollowThrough)??info.Equipment.FollowThrough,"%",468,740);
+            Stat("Guide","조준",(int)(info.Equipment.GuideScale*100),"%",468,740);
             Stat("Tip","당점 범위",info.Equipment.Ability?.Percent(info.Equipment.Tip)??info.Equipment.Tip,"%",36,791);
             Stat("ShotSeconds","제한시간",(int)info.Equipment.TurnSeconds(30),"초",468,791);
         }

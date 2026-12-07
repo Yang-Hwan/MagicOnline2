@@ -158,7 +158,7 @@ try
     var unchanged = await frozen.Freeze(match, a, b);
     Check(unchanged.Players[0].CueId == 1 && unchanged.Players[0].Power == 20 && unchanged.Players[0].Messages[0] == "안녕하세요.", "equipment and admin changes never mutate active match snapshot");
     var nextMatch = await frozen.Freeze(Guid.NewGuid().ToString("N"), a, b);
-    Check(nextMatch.Players[0].CueId == 9 && nextMatch.Players[1].Power == -40 && nextMatch.Players[0].Messages.SequenceEqual(new[] { "changed", "감사합니다." }), "next match includes owned unequipped pack and current catalog");
+    Check(nextMatch.Players[0].CueId == 9 && nextMatch.Players[1].Power == -40 && nextMatch.Players[0].Messages.SequenceEqual(new[] { "감사합니다." }), "next match excludes unequipped message packs and uses current catalog");
     try { await frozen.Read(match, poor); throw new Exception("Expected nonparticipant denial"); }
     catch (ApiFault error) { Check(error.Status == 404, "only match participants read equipment snapshot"); }
     try { await frozen.Freeze(match, b, a); throw new Exception("Expected participant conflict"); }

@@ -15,58 +15,79 @@ namespace Assets.Scripts.Sight.Surface.Consist
         {
             if(!playerLocker)return;Clear(playerLocker);
             PlayerHeading(playerLocker,"사물함",0,0,190,43);
-            PlayerButton("LockerCue",playerLocker,"큐대",225,0,180,43,()=>{playerTab=0;playerCuePage=0;DrawPlayerLocker();},playerTab==0);
-            PlayerButton("LockerMessages",playerLocker,"메시지",420,0,180,43,()=>{playerTab=1;playerCuePage=0;DrawPlayerLocker();},playerTab==1);
+            PlayerLockerTab("LockerCue",playerLocker,"큐대",225,0,180,43,()=>{playerTab=0;playerCuePage=0;DrawPlayerLocker();},playerTab==0);
+            PlayerLockerTab("LockerMessages",playerLocker,"메시지",420,0,180,43,()=>{playerTab=1;playerCuePage=0;DrawPlayerLocker();},playerTab==1);
             if(playerTab==0)DrawPlayerCues();else DrawPlayerMessages();
         }
         ShopProductData[] PlayerOwned(string kind)=>playerItems.Where(p=>p.Owned && p.Kind==kind).OrderByDescending(p=>p.Equipped).ThenBy(p=>p.Name).ThenBy(p=>p.Id).ToArray();
-        static readonly Color CueIvory=new Color(.96f,.99f,1),CueQuiet=new Color(.66f,.78f,.88f);
+        static readonly Color CueIvory=new Color(.99f,.97f,.87f),CueQuiet=new Color(.72f,.75f,.63f);
         RectTransform CueChrome(string name,Transform parent,float x,float y,float w,float h,CueLockerGraphic.Finish finish)
         {
             var node=Node(name,parent,x,y,w,h);var graphic=node.gameObject.AddComponent<CueLockerGraphic>();graphic.finish=finish;graphic.raycastTarget=false;return node;
         }
         UnityEngine.UI.Button CueButton(string id,Transform parent,string label,float x,float y,float w,float h,UnityEngine.Events.UnityAction action,bool gold,bool enabled=true)
         {
-            CueChrome(id+"Face",parent,x,y,w,h,enabled?(gold?CueLockerGraphic.Finish.Gold:CueLockerGraphic.Finish.Blue):CueLockerGraphic.Finish.Muted);
-            Text(id+"Label",parent,label,x+8,y,w-16,h,h>60?33:26,enabled?(gold?new Color(.13f,.08f,.015f):CueIvory):CueQuiet);
+            var face=Box(id+"Face",parent,x,y,w,h,Color.white);
+            face.sprite=PlayerCueActionSprite(enabled&&gold);
+            Text(id+"Label",parent,label,x+10,y,w-20,h,h>60?33:26,enabled?(gold?new Color(.10f,.16f,.08f):CueIvory):CueQuiet);
             var button=Hit(id,parent,x,y,w,h,action);button.interactable=enabled;return button;
         }
+        static Sprite playerLockerSelectedTab,playerLockerIdleTab;
+        UnityEngine.UI.Button PlayerLockerTab(string id,Transform parent,string label,float x,float y,float w,float h,UnityEngine.Events.UnityAction action,bool selected)
+        {
+            if(!playerLockerSelectedTab||!playerLockerIdleTab){
+                var atlas=Resources.Load<Texture2D>("Menu/PlayerInfo/LockerTabs");
+                if(atlas){
+                    float sx=atlas.width/1619f,sy=atlas.height/972f;
+                    playerLockerSelectedTab=Sprite.Create(atlas,new Rect(25*sx,590*sy,1570*sx,260*sy),new Vector2(.5f,.5f));
+                    playerLockerIdleTab=Sprite.Create(atlas,new Rect(25*sx,104*sy,1570*sx,260*sy),new Vector2(.5f,.5f));
+                }
+            }
+            var face=Box(id+"Face",parent,x,y,w,h,Color.white);face.sprite=selected?playerLockerSelectedTab:playerLockerIdleTab;
+            Text(id+"Label",parent,label,x+16,y,w-32,h,24,selected?PlayerCream:PlayerGreen);
+            return Hit(id,parent,x,y,w,h,action);
+        }
         float playerCueScroll;
-        static bool CueCanGrow(ShopProductData cue)=>cue.CueBowls!=null&&!cue.CueBowls.Auto&&Enumerable.Range(0,5).Any(i=>!CueMaxed(cue,i)&&cue.CueBowls.Ready(i));
+        static bool CueCanGrow(ShopProductData cue)=>cue.CueBowls!=null&&!cue.CueBowls.Auto&&CueRowOrder.Any(i=>!CueMaxed(cue,i)&&cue.CueBowls.Ready(i));
         void DrawPlayerCues()
         {
             var items=PlayerOwned("Cue");
             if(items.Length==0){Text("EmptyCues",playerLocker,"보유한 큐대가 없습니다. 기본 큐대를 사용 중입니다.",50,105,1330,90,30,AttendanceInk);return;}
-            const float cardWidth=920,spacing=30;
-            CueChrome("CueListBackdrop",playerLocker,-6,53,1442,254,CueLockerGraphic.Finish.Background);
-            var viewport=Node("CueViewport",playerLocker,0,58,1430,250);
+            Text("OwnedCueCount",playerLocker,"보유 큐대 "+items.Length,1110,0,320,43,25,PlayerGreen,TextAlignmentOptions.MidlineRight);
+            const float cardWidth=442,spacing=18;
+            CueChrome("CueListBackdrop",playerLocker,-8,51,1446,266,CueLockerGraphic.Finish.Background);
+            var viewport=Node("CueViewport",playerLocker,0,61,1430,238);
             var surface=viewport.gameObject.AddComponent<UnityEngine.UI.Image>();surface.color=Color.clear;
             viewport.gameObject.AddComponent<UnityEngine.UI.RectMask2D>();
-            var content=Node("CueCards",viewport,0,0,Mathf.Max(1430,items.Length*(cardWidth+spacing)-spacing),250);
+            var content=Node("CueCards",viewport,0,0,Mathf.Max(1430,items.Length*(cardWidth+spacing)-spacing),238);
             var scroll=viewport.gameObject.AddComponent<UnityEngine.UI.ScrollRect>();scroll.viewport=viewport;scroll.content=content;
             scroll.horizontal=true;scroll.vertical=false;scroll.scrollSensitivity=45;scroll.movementType=UnityEngine.UI.ScrollRect.MovementType.Clamped;
             for(int i=0;i<items.Length;i++){
-                var cue=items[i];var card=Node("PlayerCue"+cue.Id,content,i*(cardWidth+spacing),0,cardWidth,240);
-                AttendancePaper("CardShadow",card,3,6,cardWidth-6,232,new Color(0,0,0,.12f),Color.clear,22);
-                CueChrome("CardFace",card,0,0,cardWidth,230,CueLockerGraphic.Finish.Panel);
-                CueChrome("CardTitleBand",card,2,2,916,67,CueLockerGraphic.Finish.Header);
-                CueChrome("GradeBadge",card,25,15,88,43,CueLockerGraphic.Finish.Blue);
-                Text("CueGrade",card,(cue.CueAbility?.Grade??"A")+"급",25,15,88,43,26,Color.white);
-                Text("CueName",card,cue.Name,137,11,510,49,34,CueIvory,TextAlignmentOptions.Center,true);
-                Text("EquipState",card,cue.Equipped?"장착중":"장착하기",674,15,215,42,25,CueIvory);
-                CueChrome("SkinWell",card,26,84,868,86,CueLockerGraphic.Finish.Inset);
-                PlayerCueArt(card,cue,49,96,820,61);
-                Text("DetailHint",card,"큐대 상세 보기  ›",29,183,500,29,20,CueQuiet,TextAlignmentOptions.MidlineLeft);
-                if(CueCanGrow(cue)){
-                    CueChrome("GrowthNotice",card,710,181,180,35,CueLockerGraphic.Finish.Gold);
-                    Text("GrowthNoticeLabel",card,"성장!",710,181,180,35,25,new Color(.13f,.08f,.015f));
+                var cue=items[i];var card=Node("PlayerCue"+cue.Id,content,i*(cardWidth+spacing),0,cardWidth,230);
+                PlayerCuePlate("CardFace",card,0,0,cardWidth,230);
+                if(cue.Equipped)CueChrome("EquippedOutline",card,2,2,cardWidth-4,226,CueLockerGraphic.Finish.Outline);
+                PlayerCueGrade(card,CueShopPresentation.Grade(cue),12,6,48);
+                Text("CueName",card,cue.Name,66,9,cue.Equipped?260:355,40,26,CueIvory,TextAlignmentOptions.MidlineLeft,true);
+                PlayerCueArt(card,cue,18,54,406,151);
+                if(cue.Equipped){
+                    AttendancePaper("EquippedBadge",card,335,13,95,31,new Color(.055f,.19f,.10f),Yellow,15,1);
+                    Text("EquipState",card,"장착중",335,13,95,31,20,CueIvory);
                 }
-                // One card target: the growth badge is an indicator, never a drink action.
+                if(CueCanGrow(cue)){
+                    AttendancePaper("GrowthNotice",card,330,181,96,32,Yellow,Yellow,16,1);
+                    Text("GrowthNoticeLabel",card,"성장!",330,181,96,32,22,PlayerGreen);
+                }
                 Hit("CueDetails",card,0,0,cardWidth,230,()=>{if(!playerSaving)OpenPlayerCue(cue);});
             }
-            scroll.horizontalNormalizedPosition=playerCueScroll;
-            scroll.onValueChanged.AddListener(v=>playerCueScroll=v.x);
-            Text("CueScrollHint",playerLocker,"좌우로 밀어 큐대를 확인하세요",0,309,1430,22,17,AttendanceInk);
+            AttendancePaper("CueScrollTrack",playerLocker,460,306,510,6,new Color(.03f,.15f,.09f,.35f),Color.clear,3);
+            float thumbWidth=510*Mathf.Min(1,1430/content.rect.width);
+            var thumb=AttendancePaper("CueScrollThumb",playerLocker,460,306,thumbWidth,6,Yellow,Color.clear,3);
+            void UpdateScroll(Vector2 value){
+                if(!scroll||!scroll.isActiveAndEnabled||!thumb||!thumb.gameObject.activeInHierarchy)return;
+                playerCueScroll=Mathf.Clamp01(value.x);thumb.anchoredPosition=new Vector2(460+(510-thumbWidth)*playerCueScroll,-306);
+            }
+            Canvas.ForceUpdateCanvases();scroll.horizontalNormalizedPosition=Mathf.Clamp01(playerCueScroll);
+            UpdateScroll(new Vector2(scroll.horizontalNormalizedPosition,0));scroll.onValueChanged.AddListener(UpdateScroll);
         }
         string PlayerCueSummary(ShopProductData cue)
         {
@@ -85,8 +106,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
         {
             var image=Art("CueSkin",parent,null,x,y,w,h);image.color=Color.clear;
             var loader=image.gameObject.AddComponent<PlayerPageArt>();
-            loader.Load(string.IsNullOrWhiteSpace(cue.Visual)?cue.Thumbnail:cue.Visual);
-            PremiumCuePreview.Attach(image,cue.Visual);
+            loader.Load(CueShopPresentation.DisplayKey(string.IsNullOrWhiteSpace(cue.Visual)?cue.Thumbnail:cue.Visual));
         }
         void PlayerPager(Transform parent,int pages,int current,float y,UnityEngine.Events.UnityAction previous,UnityEngine.Events.UnityAction next)
         {
@@ -129,6 +149,9 @@ namespace Assets.Scripts.Sight.Surface.Consist
         }
         async void SetPlayerEquipment(ShopProductData product,bool equipped)
         {
+            if(product.Kind=="MessagePack"&&equipped&&!product.Equipped&&playerItems.Count(p=>p.Kind=="MessagePack"&&p.Equipped)>=Assets.Scripts.Prack.BackSys.GameData.MatchMessagePack.MaximumEquipped){
+                playerStatus.text="메시지 묶음은 최대 5개까지 장착할 수 있습니다. 다른 묶음을 해제한 후 장착해 주세요.";return;
+            }
             if(playerSaving || !Application.isPlaying || !playerPage || string.IsNullOrEmpty(playerOwner))return;
             string owner=playerOwner;int request=playerRequest;
             if(product.Id==0){product=playerItems.FirstOrDefault(p=>p.Kind=="Character" && p.Equipped);equipped=false;if(product==null)return;}
@@ -145,6 +168,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 headerRequest++;headerOwner=owner;ShowHeaderCharacter(playerItems.FirstOrDefault(p=>p.Kind=="Character" && p.Equipped));
                 GameAudio.Play(SoundCue.Equip, .7f);
                 playerStatus.text=equipped?"장착했습니다. 다음 경기·연습 입장부터 반영됩니다.":"장착을 해제했습니다.";
+            } catch(GameApiException e) when(e.Message=="EquipmentMessagePackLimit"){
+                if(PlayerCurrent(request))playerStatus.text="메시지 묶음은 최대 5개까지 장착할 수 있습니다. 다른 묶음을 해제한 후 장착해 주세요.";
             } catch(Exception){if(PlayerCurrent(request))playerStatus.text="장착 결과를 확인하지 못했습니다. 새로고침 후 다시 확인해 주세요.";}
             finally{playerSaving=false;if(this && playerPage && playerOwner==owner && request!=playerRequest)ReloadPlayerPage();}
         }

@@ -19,7 +19,6 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         RectTransform popup, ownAvatar, opponentAvatar;
         TMP_Text selfMessage, otherMessage, status;
         float selfUntil, otherUntil;
-        int page;
         Coroutine selection;
         Button avatarButton, opponentButton, ownTimeButton, otherTimeButton;
         MatchPlayerInfoWindow playerInfo;
@@ -49,7 +48,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         {
             playerInfo.Close();
             if (popup) Close();
-            else { page = 0; Open(); }
+            else Open();
         }
         void ShowSelfInformation() { Close(); playerInfo.Open(network.LegacyLocalSeat); }
         void ShowOtherInformation() { Close(); playerInfo.Open(1-network.LegacyLocalSeat); }
@@ -95,30 +94,27 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             Close();
             if (!network || !network.HasLegacyMatch || network.MatchEquipment == null) return;
             var profile = network.MatchEquipment.Players[network.LegacyLocalSeat];
+            DrawPacks(profile);
+        }
+
+        void DrawPacks(MatchEquipmentProfile profile)
+        {
             var packs = profile.MessagePacks;
             if ((packs == null || packs.Length == 0) && profile.Messages.Length > 0)
                 packs = new[] { new MatchMessagePack { Name = "보유 메시지", Indices = Enumerable.Range(0, profile.Messages.Length).ToArray() } };
-            int total = packs?.Length ?? 0;
-            int columns = Mathf.Clamp(Mathf.FloorToInt((Panel.rect.width - 36) / 218), 1, 3);
-            int start = page * columns;
-            int count = Mathf.Min(columns, total - start);
-            int rows = 1;
-            for (int i = 0; i < count; i++) rows = Mathf.Max(rows, Mathf.Min(4, packs[start+i].Indices.Length));
+            int count = Mathf.Min(MatchMessagePack.MaximumEquipped,packs?.Length ?? 0);
+            int columns = Mathf.Max(1,count);
+            const int rows = 6;
             float width = Mathf.Min(244, (Panel.rect.width - 36) / columns - 8);
             float height = 52 + rows * 45;
             float outerWidth = count == 0 ? 330 : 24 + count * (width + 8);
-            popup = Rect("EquippedChatMenu", transform, 0, 0, outerWidth, height + 28 + (total > columns ? 42 : 0));
+            popup = Rect("EquippedChatMenu", transform, 0, 0, outerWidth, height + 28);
             Fill(popup, Ink);
             Assets.Scripts.Often.ModalBackdrop.Create(popup,Close).gameObject.name="EquippedChatMenu Backdrop";
             Place(popup, ownAvatar, true);
             for (int i = 0; i < count; i++)
-                Card(packs[start+i], profile.Messages, i, width, height);
-            if (count == 0) Label(Rect("Empty", popup, 10, 10, outerWidth - 20, height), "보유한 메시지가 없습니다.", 23, Color.white);
-            if (total > columns)
-            {
-                PageButton("이전", 16, -1, start > 0);
-                PageButton("다음", outerWidth - 90, 1, start + count < total);
-            }
+                Card(packs[i], profile.Messages, i, width, height);
+            if (count == 0) Label(Rect("Empty", popup, 10, 10, outerWidth - 20, height), "장착한 메시지가 없습니다.", 23, Color.white);
         }
 
         void Card(MatchMessagePack pack, string[] messages, int column, float width, float height)
@@ -165,16 +161,6 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                     status = Label(Rect("Text", strip, 0, 0, strip.rect.width, 34), "잠시 후 다시 보내 주세요.", 18, Color.white);
                 }
             }
-        }
-
-        void PageButton(string caption, float x, int direction, bool enabled)
-        {
-            var rect = Rect(caption, popup, x, popup.rect.height - 44, 74, 36);
-            var image = Fill(rect, enabled ? Color.white : Color.gray);
-            var button = rect.gameObject.AddComponent<Button>();
-            button.targetGraphic = image; button.interactable = enabled;
-            button.onClick.AddListener(() => { page += direction; Open(); });
-            Label(Rect("Text", rect, 0, 0, 74, 36), caption, 19, Ink);
         }
 
         void Receive(int seat, string message)

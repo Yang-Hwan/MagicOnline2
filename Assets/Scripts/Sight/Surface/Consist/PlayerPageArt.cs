@@ -26,9 +26,9 @@ namespace Assets.Scripts.Sight.Surface.Consist
         {
             if(!texture)return;var image=GetComponent<RawImage>();var rect=image.rectTransform;var box=rect.sizeDelta;
             float scale=Mathf.Min(box.x/texture.width,box.y/texture.height);var size=new Vector2(texture.width,texture.height)*scale;
-            if(image.name=="CueSkin")size=Assets.Scripts.Often.DailyCueArt.DisplaySize(texture,box);
+            if(image.name=="CueSkin" && !texture.name.StartsWith("Gameplay/CueShop/Display/",StringComparison.Ordinal))size=Assets.Scripts.Often.DailyCueArt.DisplaySize(texture,box);
             rect.anchoredPosition+=Vector2.Scale((box-size)*.5f,new Vector2(1,-1));rect.sizeDelta=size;image.texture=texture;image.color=Color.white;
-            if(image.name=="CueSkin")Assets.Scripts.Often.SteamCueLayout.Apply(image);
+            if(image.name=="CueSkin" && !texture.name.StartsWith("Gameplay/CueShop/Display/",StringComparison.Ordinal))Assets.Scripts.Often.SteamCueLayout.Apply(image);
         }
         void OnDestroy(){if(owned){if(Application.isPlaying)Destroy(owned);else DestroyImmediate(owned);}}
     }

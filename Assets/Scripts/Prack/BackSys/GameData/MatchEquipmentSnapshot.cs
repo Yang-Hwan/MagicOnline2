@@ -37,7 +37,7 @@ namespace Assets.Scripts.Prack.BackSys.GameData
         public CueAbilitySettings Ability;
         public long CueProgress, CueSteps, CuePending;
         public int CueTimeMin = 20, CueTimeMax = 40;
-        public float FollowScale => Ability != null ? Ability.Percent(FollowThrough)/100f : 1+Clamp(FollowThrough,-40,20)/100f;
+        public float FollowScale => PowerScale;
         public float PowerScale => Ability != null ? Ability.Percent(Power)/100f : 1 + Clamp(Power, -40, 20) / 100f;
         public float TipScale => Ability != null ? Ability.Percent(Tip)/100f : 1 + Clamp(Tip, -10, 10) / 100f;
         public float EffectiveFollow(float value) => Math.Max(0, Math.Min(1, value * FollowScale));
@@ -49,17 +49,19 @@ namespace Assets.Scripts.Prack.BackSys.GameData
     [Serializable] public sealed class CueAbilitySettings
     {
         public string Grade = "A";
-        public int[] Initial = {100,100,100,50,100};
+        public int[] Initial = {85,85,85,85,85};
         public int[] Maximum = {100,100,100,100,100};
         public int Reach = 100;
         public int[] BowlMaximum = {20,10,30,20,40};
         public bool BowlAuto;
         public bool Valid()
         {
-            if((Grade!="A" && Grade!="B" && Grade!="C") || Reach<1 || Reach>1000000 || Initial==null || Maximum==null || (Initial.Length!=4 && Initial.Length!=5) || Maximum.Length!=Initial.Length)return false;
+            if((Grade!="S" && Grade!="A" && Grade!="B" && Grade!="C") || Reach<1 || Reach>1000000 || Initial==null || Maximum==null || (Initial.Length!=4 && Initial.Length!=5) || Maximum.Length!=Initial.Length)return false;
             for(int i=0;i<Initial.Length;i++)if(Initial[i]<0 || Initial[i]>Maximum[i] || Maximum[i]>100)return false;
             return BowlMaximum!=null && BowlMaximum.Length==5 && Array.TrueForAll(BowlMaximum,n=>n>=1&&n<=10000);
         }
+        public static int GradeMinimum(string grade) => grade=="S"?95:grade=="A"?85:grade=="B"?75:65;
+        public static int GradeMaximum(string grade) => grade=="C"?80:grade=="B"?90:100;
         public bool HasGuide() => Initial != null && Initial.Length == 5;
         public static int[] WithGuide(int[] values)
         {
@@ -68,7 +70,7 @@ namespace Assets.Scripts.Prack.BackSys.GameData
             return result;
         }
         public int GuidePercent(long steps) => HasGuide() ? Percent(LevelsFromSteps(steps)[4]) : 100;
-        public int Percent(int level) => (int)Math.Round(Math.Max(0,Math.Min(100,level))*(Grade=="B"?.9:Grade=="C"?.8:1),MidpointRounding.AwayFromZero);
+        public int Percent(int level) => Math.Max(0,Math.Min(100,level));
         public int[] Levels(long shots)
         {
             return LevelsFromSteps(Math.Max(0,shots)/Math.Max(1,Reach));
@@ -103,12 +105,13 @@ namespace Assets.Scripts.Prack.BackSys.GameData
         public void SetCompleted(CueAbilitySettings ability,long steps)
         {
             var levels=CueAbilitySettings.WithGuide(ability.LevelsFromSteps(steps));var maximum=CueAbilitySettings.WithGuide(ability.Maximum);
-            for(int i=0;i<5;i++){Completed[i]=levels[i]>=maximum[i];if(Completed[i]){Filled[i]=0;Drunk[i]=false;}else if(Drunk[i])Filled[i]=0;}
+            for(int i=0;i<5;i++){Completed[i]=i==1 || levels[i]>=maximum[i];if(Completed[i]){Filled[i]=0;Drunk[i]=false;}else if(Drunk[i])Filled[i]=0;}
         }
         public void Reset(int[] maximum){Maximum=(int[])maximum.Clone();Filled=new int[5];Drunk=new bool[5];Cycle++;}
     }
     [Serializable] public sealed class MatchMessagePack
     {
+        public const int MaximumEquipped = 5;
         public string Name = "";
         public int[] Indices = Array.Empty<int>();
     }

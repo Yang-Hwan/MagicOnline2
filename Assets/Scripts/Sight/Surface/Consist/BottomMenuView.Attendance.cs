@@ -100,7 +100,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
 
         static readonly Color AttendanceInk = new Color(.12f, .29f, .24f);
 
-        static void AttendancePaper(string name, Transform parent, float x, float y, float w, float h,
+        static RectTransform AttendancePaper(string name, Transform parent, float x, float y, float w, float h,
             Color fill, Color border, float radius, float stroke = 1)
         {
             var graphic = Node(name, parent, x, y, w, h).gameObject.AddComponent<AttendancePaperGraphic>();
@@ -109,6 +109,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             graphic.Radius = radius;
             graphic.Stroke = stroke;
             graphic.raycastTarget = false;
+            return graphic.rectTransform;
         }
     }
 

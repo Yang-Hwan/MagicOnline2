@@ -62,8 +62,17 @@
     const grade = form.elements.namedItem('Input.Grade');
     if (grade) {
         const updateStats = () => form.querySelectorAll('.cue-effective').forEach((cell, index) => {
-            const level = +form.elements.namedItem(`Input.Initial[${index}]`).value;
-            cell.textContent = Math.round(level * (grade.value === 'B' ? .9 : grade.value === 'C' ? .8 : 1)) + '%';
+            const level = +cell.closest('tr').querySelector('input[name^="Input.Initial"]').value;
+            cell.textContent = Math.round(level) + '%';
+        });
+        grade.addEventListener('change', () => {
+            const min = {C:65,B:75,A:85,S:95}[grade.value];
+            const max = {C:80,B:90,A:100,S:100}[grade.value];
+            for (let i=0;i<5;i++) {
+                form.elements.namedItem(`Input.Initial[${i}]`).value=min;
+                form.elements.namedItem(`Input.Maximum[${i}]`).value=max;
+            }
+            updateStats();
         });
         form.addEventListener('input', updateStats);
         updateStats();

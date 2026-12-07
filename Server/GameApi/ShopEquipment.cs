@@ -31,6 +31,15 @@ public sealed class ShopEquipment(Database db)
             if (kind == null) throw new ApiFault(403, "EquipmentNotOwned");
             if (kind != input.Slot) throw new ApiFault(400, "EquipmentKindMismatch");
         }
+        if(input.Slot=="MessagePack"&&input.Equipped)
+        {
+            await using var limit=Database.Command(c,"""
+                SELECT count(*)>=5 AND NOT EXISTS(
+                    SELECT FROM shop_user_selected_message_packs WHERE user_id=$1 AND product_id=$2)
+                FROM shop_user_selected_message_packs WHERE user_id=$1
+                """,user,input.ProductId);
+            if((bool)(await limit.ExecuteScalarAsync())!)throw new ApiFault(409,"EquipmentMessagePackLimit");
+        }
         string sql = input.Slot == "MessagePack"
             ? input.Equipped
                 ? "INSERT INTO shop_user_selected_message_packs(user_id,product_id) VALUES($1,$2) ON CONFLICT DO NOTHING"

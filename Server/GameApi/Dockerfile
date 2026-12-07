@@ -6,6 +6,8 @@ COPY Assets/Scripts/Prack/BackSys/GameData/ Assets/Scripts/Prack/BackSys/GameDat
 COPY Assets/Scripts/Prack/BackSys/ChartData/SkillMatchData.cs Assets/Scripts/Prack/BackSys/ChartData/SkillMatchData.cs
 COPY Assets/Resources/Gameplay/ShopCurrencyPacks20261126/ Assets/Resources/Gameplay/ShopCurrencyPacks20261126/
 COPY Assets/Resources/Gameplay/DailyCues20261126/ Assets/Resources/Gameplay/DailyCues20261126/
+COPY Assets/Resources/Gameplay/CueShop/Display/ Assets/Resources/Gameplay/CueShop/Display/
+COPY Assets/Resources/Gameplay/ShopCues/ Assets/Resources/Gameplay/ShopCues/
 COPY Assets/Resources/Gameplay/PremiumCues/ Assets/Resources/Gameplay/PremiumCues/
 COPY Assets/Resources/Gameplay/level-up-*.png Assets/Resources/Gameplay/
 COPY Docs/BackendSeed/ Docs/BackendSeed/

@@ -44,12 +44,12 @@ namespace Assets.Scripts.Sight.Surface.Consist
             {
                 var image=Art("PurchaseCue",panel,null,65,195,810,96);image.color=Color.clear;
                 var placeholder=Text("PurchaseArtPlaceholder",panel,"이미지 준비 중",65,205,810,60,24,Color.gray);
-                string asset=string.IsNullOrWhiteSpace(p.Thumbnail)?p.Visual:p.Thumbnail;
+                string asset=CueShopPresentation.DisplayKey(string.IsNullOrWhiteSpace(p.Thumbnail)?p.Visual:p.Thumbnail);
                 if(Application.isPlaying)StartCoroutine(LoadShopImage(asset,image,placeholder));
                 else {var local=DailyCueArt.Load(asset??"");if(local)SetShopImage(local,image,placeholder);}
-                PremiumCuePreview.Attach(image,p.Visual);
+                // Shop-only display art remains independent from the equipped skin.
                 MessagePanel("GradeBadge",panel,795,123,78,32,Yellow,new Color(.06f,.06f,.03f),10,1);
-                Text("PurchaseContents",panel,p.CueAbility==null?"큐대":p.CueAbility.Grade+"급",797,123,74,32,23,Yellow);
+                Text("PurchaseContents",panel,CueShopPresentation.Grade(p)+"급",797,123,74,32,23,Yellow);
                 // Leave room for the grade badge even with long localized product names.
                 var name=panel.Find("PurchaseName").GetComponent<TMP_Text>();Place(name.rectTransform,90,108,680,48);
             }

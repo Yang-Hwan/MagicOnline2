@@ -40,3 +40,5 @@
 @media(max-width:650px){.shop-image-current{grid-template-columns:minmax(0,1fr)}.shop-image-preview{max-width:300px}.shop-image-editor{padding:14px}.shop-image-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .arena-image-gallery{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.arena-image-option{margin:0}.arena-image-preview{width:180px;aspect-ratio:3/2;object-fit:cover;border-radius:12px}.arena-image-option figcaption{margin-top:4px}
+
+.shop-product-thumb.cue-diagonal{width:180px;max-width:180px;height:85px;object-fit:contain;margin:10px 8px}.shop-image-preview img.cue-diagonal{max-width:94%;object-fit:contain}

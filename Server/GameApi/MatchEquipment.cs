@@ -70,7 +70,7 @@ public sealed class MatchEquipment(Database db)
         foreach (var p in doc.RootElement.GetProperty("Products").EnumerateArray())
         {
             var kind = p.GetProperty("Kind").GetString();
-            if (kind != "MessagePack" && !p.GetProperty("Equipped").GetBoolean()) continue;
+            if (!p.GetProperty("Equipped").GetBoolean()) continue;
             switch (kind)
             {
                 case "Cue":
@@ -84,6 +84,7 @@ public sealed class MatchEquipment(Database db)
                     profile.CharacterId = p.GetProperty("Id").GetInt64();
                     profile.Emotions = JsonSerializer.Deserialize<MatchEquipmentEmotion[]>(p.GetProperty("Emotions").GetRawText(), Database.Json)!; break;
                 case "MessagePack":
+                    if(packs.Count>=MatchMessagePack.MaximumEquipped)break;
                     var indices = new List<int>();
                     foreach (var item in p.GetProperty("Messages").EnumerateArray())
                     {

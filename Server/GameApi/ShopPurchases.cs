@@ -55,6 +55,10 @@ public sealed class ShopPurchases(Database db)
             price = r.GetInt32(1);
             if (price != input.ExpectedPriceGem || r.GetInt32(2) != input.ExpectedRevision) throw new ApiFault(409, "ShopProductChanged");
         }
+        if(kind=="Cue") {
+            await using var period=Database.Command(c,"SELECT ability->>'Grade'='S' FROM shop_cues WHERE product_id=$1",input.ProductId);
+            if(await period.ExecuteScalarAsync() is true) throw new ApiFault(409,"ShopCueRequiresMembership");
+        }
         if(kind=="CoinPack"){
             await using var pack=Database.Command(c,"SELECT amount+bonus FROM shop_coin_packs WHERE product_id=$1",input.ProductId);
             grantedCoin=(long?)await pack.ExecuteScalarAsync()??throw new ApiFault(409,"ShopProductChanged");

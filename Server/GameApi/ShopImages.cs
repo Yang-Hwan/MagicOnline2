@@ -53,7 +53,14 @@ public sealed class ShopImages(IConfiguration configuration, IWebHostEnvironment
     public string? Preview(string? key)
     {
         if (string.IsNullOrWhiteSpace(key)) return null;
-        return List().FirstOrDefault(image => image.Key == key)?.PreviewUrl;
+        var options=List();
+        if(key.StartsWith("Gameplay/DailyCues20261126/",StringComparison.Ordinal) || key.StartsWith("Gameplay/PremiumCues/",StringComparison.Ordinal) || key.StartsWith("Gameplay/ShopCues/",StringComparison.Ordinal))
+        {
+            var display="Gameplay/CueShop/Display/"+key[(key.LastIndexOf('/')+1)..];
+            var artwork=options.FirstOrDefault(image=>image.Key==display);
+            if(artwork!=null)return artwork.PreviewUrl;
+        }
+        return options.FirstOrDefault(image => image.Key == key)?.PreviewUrl;
     }
 
     public static (int Width, int Height) ValidatePng(byte[] bytes)
