@@ -186,6 +186,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
 
         public void ExitPracticeReplay()
         {
+            CloseReplayDeleteDialog();
             CommitReplayTitle();
             if (replayFolderDialog) replayFolderDialog.SetActive(false);
             StopReplayView();
@@ -447,6 +448,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             replayLoad.gameObject.SetActive(PracticeToolsVisible && !matchArchiveSaveMode); replayLoad.interactable = ReplaySlotReady;
             replaySave.gameObject.SetActive(!replayLoadMode);
             replaySave.interactable = (matchArchiveSaveMode ? OnlineAdapter != null && OnlineAdapter.CanSaveMatchReplay : CanReplayShot) && selectedReplaySlot >= 0;
+            UpdateReplayDeleteControl();
             for (int i = 0; i < MaximumReplaySlots; i++)
             {
                 replaySlotButtons[i].gameObject.SetActive(i < ActiveReplaySlotCount);

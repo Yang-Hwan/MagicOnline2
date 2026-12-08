@@ -63,6 +63,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         {
             if (!ReplaySlotReady || !GetReplayFolders().Exists(folder => folder.Id == id)) return false;
             if (selectedReplayFolder == id) return true;
+            CloseReplayDeleteDialog();
             // Finish the old title before changing the directory it belongs to.
             CommitReplayTitle();
             StopReplayView();

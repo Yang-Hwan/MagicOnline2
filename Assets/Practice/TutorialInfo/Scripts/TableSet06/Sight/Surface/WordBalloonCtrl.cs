@@ -13,7 +13,8 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
         [SerializeField] TextMeshProUGUI msgBox;
         [SerializeField] RectTransform rect;
         [SerializeField] PhysicsMng physicsManager;
-        int _id = -1;
+        BallC subscribedBall;
+        int messageVersion;
         private void Awake()
         {
             rect = GetComponent<RectTransform>();
@@ -26,25 +27,33 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
 
         public void MsgOpen(int id, string msg)
         {
-            _id = id;
-            physicsManager.ballcs[_id].OnCueBallMoveScreen += BallC_OnCueBallMoveScreen;
-            MsgReceipt(msg);
-            WaitMsg().Forget();
+            MsgClose();
+            if (!physicsManager || physicsManager.ballcs == null || id < 0 || id >= physicsManager.ballcs.Length || !physicsManager.ballcs[id]) return;
+            subscribedBall = physicsManager.ballcs[id];
+            subscribedBall.OnCueBallMoveScreen += BallC_OnCueBallMoveScreen;
+            MsgReceipt(msg ?? "");
+            WaitMsg(messageVersion).Forget();
         }
 
-        async UniTaskVoid WaitMsg()
+        async UniTaskVoid WaitMsg(int version)
         {
 
-            await UniTask.Delay(3000);
-            MsgClose();
+            bool canceled = await UniTask.Delay(3000, cancellationToken: this.GetCancellationTokenOnDestroy()).SuppressCancellationThrow();
+            if (!canceled && this && version == messageVersion) MsgClose();
         }
 
         public void MsgClose()
         {
-            msgBox.text = "";
-            physicsManager.ballcs[_id].OnCueBallMoveScreen -= BallC_OnCueBallMoveScreen;
-            rect.anchoredPosition = new Vector2(-500f, 0f);
+            messageVersion++;
+            if (msgBox) msgBox.text = "";
+            // Detach from the actual subscribed ball, even after the table rebuilds its ball array.
+            if (subscribedBall) subscribedBall.OnCueBallMoveScreen -= BallC_OnCueBallMoveScreen;
+            subscribedBall = null;
+            if (rect) rect.anchoredPosition = new Vector2(-500f, 0f);
         }
+
+        void OnDisable() => MsgClose();
+        void OnDestroy() => MsgClose();
 
         void BallC_OnCueBallMoveScreen(Vector3 pos)
         {
