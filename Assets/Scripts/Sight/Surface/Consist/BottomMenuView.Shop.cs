@@ -476,10 +476,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             rect.sizeDelta = size;
             target.texture = texture;
             target.color = Color.white;
-            // Legacy ShopCues artwork has its striking tip on the left. Mirror only
-            // catalog previews so every shop cue has its grip on the left.
-            if (cueImage) target.uvRect = texture.name.StartsWith("Gameplay/ShopCues/", StringComparison.Ordinal)
-                ? new Rect(1, 0, -1, 1) : new Rect(0, 0, 1, 1);
+            if (cueImage) target.uvRect = DailyCueArt.PreviewUV(texture);
             if (cueImage) SteamCueLayout.Apply(target);
             if (placeholder) placeholder.gameObject.SetActive(false);
         }

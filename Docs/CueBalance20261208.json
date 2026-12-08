@@ -1,0 +1,1644 @@
+{
+  "sourceSha256": "6099436fdaa495cbe2350d38b6200a40bf431fe0f32fbe4fb8eaf9c7b82a7e28",
+  "columns": [
+    "Power",
+    "Spin",
+    "Guide",
+    "Time"
+  ],
+  "notes": "ALL four CSV stats are effective percentages. Initial and maximum levels are inverse grade-adjusted, rounded half up, and checked to reproduce every CSV effective percentage. Catalog only; hidden follow slot, owned snapshots and growth retained.",
+  "cues": [
+    {
+      "visual": "Gameplay/ClassicCues20261206/WalnutHeritage",
+      "sourceName": "월넛 헤리티지",
+      "name": "월넛 헤리티지",
+      "order": 1,
+      "grade": "C",
+      "initial": [
+        81,
+        81,
+        25,
+        63
+      ],
+      "maximum": [
+        100,
+        99,
+        55,
+        71
+      ],
+      "effectiveInitial": [
+        65,
+        65,
+        20,
+        50
+      ],
+      "effectiveMaximum": [
+        80,
+        79,
+        44,
+        57
+      ],
+      "price": 0
+    },
+    {
+      "visual": "Gameplay/ClassicCues20261206/EbonySilver",
+      "sourceName": "에보니 실버",
+      "name": "에보니 실버",
+      "order": 2,
+      "grade": "C",
+      "initial": [
+        81,
+        81,
+        38,
+        50
+      ],
+      "maximum": [
+        94,
+        94,
+        50,
+        88
+      ],
+      "effectiveInitial": [
+        65,
+        65,
+        30,
+        40
+      ],
+      "effectiveMaximum": [
+        75,
+        75,
+        40,
+        70
+      ],
+      "price": 0
+    },
+    {
+      "visual": "Gameplay/ClassicCues20261206/RosewoodRoyal",
+      "sourceName": "로즈우드 로열",
+      "name": "로즈우드 로열",
+      "order": 3,
+      "grade": "C",
+      "initial": [
+        81,
+        81,
+        31,
+        56
+      ],
+      "maximum": [
+        98,
+        90,
+        48,
+        90
+      ],
+      "effectiveInitial": [
+        65,
+        65,
+        25,
+        45
+      ],
+      "effectiveMaximum": [
+        78,
+        72,
+        38,
+        72
+      ],
+      "price": 0
+    },
+    {
+      "visual": "Gameplay/ClassicCues20261206/MapleVintage",
+      "sourceName": "메이플 빈티지",
+      "name": "메이플 빈티지",
+      "order": 4,
+      "grade": "C",
+      "initial": [
+        75,
+        81,
+        44,
+        50
+      ],
+      "maximum": [
+        95,
+        94,
+        45,
+        91
+      ],
+      "effectiveInitial": [
+        60,
+        65,
+        35,
+        40
+      ],
+      "effectiveMaximum": [
+        76,
+        75,
+        36,
+        73
+      ],
+      "price": 0
+    },
+    {
+      "visual": "Gameplay/ClassicCues20261206/IvoryClassic",
+      "sourceName": "아이보리 클래식",
+      "name": "아이보리 클래식",
+      "order": 5,
+      "grade": "C",
+      "initial": [
+        75,
+        75,
+        31,
+        69
+      ],
+      "maximum": [
+        100,
+        98,
+        55,
+        73
+      ],
+      "effectiveInitial": [
+        60,
+        60,
+        25,
+        55
+      ],
+      "effectiveMaximum": [
+        80,
+        78,
+        44,
+        58
+      ],
+      "price": 0
+    },
+    {
+      "visual": "Gameplay/ShopCues/Huntsman",
+      "sourceName": "헌츠맨",
+      "name": "헌츠맨",
+      "order": 6,
+      "grade": "C",
+      "initial": [
+        88,
+        81,
+        25,
+        56
+      ],
+      "maximum": [
+        100,
+        91,
+        50,
+        84
+      ],
+      "effectiveInitial": [
+        70,
+        65,
+        20,
+        45
+      ],
+      "effectiveMaximum": [
+        80,
+        73,
+        40,
+        67
+      ],
+      "price": 30
+    },
+    {
+      "visual": "Gameplay/ShopCues/Seraphim",
+      "sourceName": "세라핌",
+      "name": "세라핌",
+      "order": 7,
+      "grade": "C",
+      "initial": [
+        88,
+        94,
+        25,
+        44
+      ],
+      "maximum": [
+        94,
+        100,
+        49,
+        83
+      ],
+      "effectiveInitial": [
+        70,
+        75,
+        20,
+        35
+      ],
+      "effectiveMaximum": [
+        75,
+        80,
+        39,
+        66
+      ],
+      "price": 50
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/AmberNoir",
+      "sourceName": "앰버 느와르",
+      "name": "앰버 느와르",
+      "order": 8,
+      "grade": "B",
+      "initial": [
+        83,
+        83,
+        44,
+        67
+      ],
+      "maximum": [
+        94,
+        94,
+        81,
+        74
+      ],
+      "effectiveInitial": [
+        75,
+        75,
+        40,
+        60
+      ],
+      "effectiveMaximum": [
+        85,
+        85,
+        73,
+        67
+      ],
+      "price": 200
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/MidnightLapis",
+      "sourceName": "미드나잇 라피스",
+      "name": "미드나잇 라피스",
+      "order": 9,
+      "grade": "B",
+      "initial": [
+        89,
+        89,
+        44,
+        56
+      ],
+      "maximum": [
+        98,
+        93,
+        72,
+        81
+      ],
+      "effectiveInitial": [
+        80,
+        80,
+        40,
+        50
+      ],
+      "effectiveMaximum": [
+        88,
+        84,
+        65,
+        73
+      ],
+      "price": 230
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/TropicalJade",
+      "sourceName": "트로피컬 제이드",
+      "name": "트로피컬 제이드",
+      "order": 10,
+      "grade": "B",
+      "initial": [
+        89,
+        78,
+        56,
+        56
+      ],
+      "maximum": [
+        99,
+        94,
+        78,
+        73
+      ],
+      "effectiveInitial": [
+        80,
+        70,
+        50,
+        50
+      ],
+      "effectiveMaximum": [
+        89,
+        85,
+        70,
+        66
+      ],
+      "price": 230
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/PearlDawn",
+      "sourceName": "펄 던",
+      "name": "펄 던",
+      "order": 11,
+      "grade": "B",
+      "initial": [
+        78,
+        94,
+        50,
+        56
+      ],
+      "maximum": [
+        98,
+        96,
+        80,
+        71
+      ],
+      "effectiveInitial": [
+        70,
+        85,
+        45,
+        50
+      ],
+      "effectiveMaximum": [
+        88,
+        86,
+        72,
+        64
+      ],
+      "price": 180
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/CheerPurple",
+      "sourceName": "치어 퍼플",
+      "name": "치어 퍼플",
+      "order": 12,
+      "grade": "B",
+      "initial": [
+        83,
+        89,
+        39,
+        67
+      ],
+      "maximum": [
+        91,
+        92,
+        74,
+        87
+      ],
+      "effectiveInitial": [
+        75,
+        80,
+        35,
+        60
+      ],
+      "effectiveMaximum": [
+        82,
+        83,
+        67,
+        78
+      ],
+      "price": 200
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/CheerGreen",
+      "sourceName": "치어 그린",
+      "name": "치어 그린",
+      "order": 13,
+      "grade": "B",
+      "initial": [
+        78,
+        83,
+        50,
+        67
+      ],
+      "maximum": [
+        93,
+        91,
+        72,
+        88
+      ],
+      "effectiveInitial": [
+        70,
+        75,
+        45,
+        60
+      ],
+      "effectiveMaximum": [
+        84,
+        82,
+        65,
+        79
+      ],
+      "price": 280
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/CheerYellow",
+      "sourceName": "치어 엘로",
+      "name": "치어 옐로",
+      "order": 14,
+      "grade": "B",
+      "initial": [
+        83,
+        83,
+        56,
+        56
+      ],
+      "maximum": [
+        94,
+        97,
+        80,
+        73
+      ],
+      "effectiveInitial": [
+        75,
+        75,
+        50,
+        50
+      ],
+      "effectiveMaximum": [
+        85,
+        87,
+        72,
+        66
+      ],
+      "price": 200
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/CheerBlue",
+      "sourceName": "치어 블루",
+      "name": "치어 블루",
+      "order": 15,
+      "grade": "B",
+      "initial": [
+        89,
+        78,
+        56,
+        56
+      ],
+      "maximum": [
+        91,
+        93,
+        78,
+        82
+      ],
+      "effectiveInitial": [
+        80,
+        70,
+        50,
+        50
+      ],
+      "effectiveMaximum": [
+        82,
+        84,
+        70,
+        74
+      ],
+      "price": 230
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/CheerRed",
+      "sourceName": "치어 레드",
+      "name": "치어 레드",
+      "order": 16,
+      "grade": "B",
+      "initial": [
+        72,
+        94,
+        44,
+        67
+      ],
+      "maximum": [
+        97,
+        94,
+        80,
+        73
+      ],
+      "effectiveInitial": [
+        65,
+        85,
+        40,
+        60
+      ],
+      "effectiveMaximum": [
+        87,
+        85,
+        72,
+        66
+      ],
+      "price": 150
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/SignatureInk",
+      "sourceName": "시그니처 만년필",
+      "name": "시그니처 만년필",
+      "order": 17,
+      "grade": "B",
+      "initial": [
+        83,
+        83,
+        44,
+        67
+      ],
+      "maximum": [
+        99,
+        94,
+        81,
+        70
+      ],
+      "effectiveInitial": [
+        75,
+        75,
+        40,
+        60
+      ],
+      "effectiveMaximum": [
+        89,
+        85,
+        73,
+        63
+      ],
+      "price": 250
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/GiftParade",
+      "sourceName": "기프트 퍼레이드",
+      "name": "기프트 퍼레이드",
+      "order": 18,
+      "grade": "B",
+      "initial": [
+        83,
+        78,
+        61,
+        56
+      ],
+      "maximum": [
+        94,
+        99,
+        74,
+        77
+      ],
+      "effectiveInitial": [
+        75,
+        70,
+        55,
+        50
+      ],
+      "effectiveMaximum": [
+        85,
+        89,
+        67,
+        69
+      ],
+      "price": 250
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/RainbowAurora",
+      "sourceName": "레인보우 오로라",
+      "name": "레인보우 오로라",
+      "order": 19,
+      "grade": "B",
+      "initial": [
+        78,
+        83,
+        44,
+        72
+      ],
+      "maximum": [
+        94,
+        92,
+        72,
+        86
+      ],
+      "effectiveInitial": [
+        70,
+        75,
+        40,
+        65
+      ],
+      "effectiveMaximum": [
+        85,
+        83,
+        65,
+        77
+      ],
+      "price": 200
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/BlossomGarden",
+      "sourceName": "블라썸 가든",
+      "name": "블라썸 가든",
+      "order": 20,
+      "grade": "B",
+      "initial": [
+        83,
+        83,
+        44,
+        67
+      ],
+      "maximum": [
+        93,
+        92,
+        69,
+        90
+      ],
+      "effectiveInitial": [
+        75,
+        75,
+        40,
+        60
+      ],
+      "effectiveMaximum": [
+        84,
+        83,
+        62,
+        81
+      ],
+      "price": 230
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/RoyalJoust",
+      "sourceName": "로열 마상창",
+      "name": "로열 마상창",
+      "order": 21,
+      "grade": "B",
+      "initial": [
+        94,
+        78,
+        44,
+        61
+      ],
+      "maximum": [
+        97,
+        91,
+        74,
+        82
+      ],
+      "effectiveInitial": [
+        85,
+        70,
+        40,
+        55
+      ],
+      "effectiveMaximum": [
+        87,
+        82,
+        67,
+        74
+      ],
+      "price": 280
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/BlossomEntwine",
+      "sourceName": "꽃덩쿨",
+      "name": "꽃덩굴",
+      "order": 22,
+      "grade": "A",
+      "initial": [
+        85,
+        85,
+        60,
+        70
+      ],
+      "maximum": [
+        95,
+        93,
+        92,
+        80
+      ],
+      "effectiveInitial": [
+        85,
+        85,
+        60,
+        70
+      ],
+      "effectiveMaximum": [
+        95,
+        93,
+        92,
+        80
+      ],
+      "price": 300
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/EmeraldWyrm",
+      "sourceName": "에메랄드 웜",
+      "name": "에메랄드 웜",
+      "order": 23,
+      "grade": "A",
+      "initial": [
+        80,
+        82,
+        55,
+        83
+      ],
+      "maximum": [
+        93,
+        90,
+        90,
+        87
+      ],
+      "effectiveInitial": [
+        80,
+        82,
+        55,
+        83
+      ],
+      "effectiveMaximum": [
+        93,
+        90,
+        90,
+        87
+      ],
+      "price": 280
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/ScarletHeart",
+      "sourceName": "스칼렛 하트",
+      "name": "스칼렛 하트",
+      "order": 24,
+      "grade": "A",
+      "initial": [
+        85,
+        85,
+        67,
+        63
+      ],
+      "maximum": [
+        92,
+        93,
+        88,
+        87
+      ],
+      "effectiveInitial": [
+        85,
+        85,
+        67,
+        63
+      ],
+      "effectiveMaximum": [
+        92,
+        93,
+        88,
+        87
+      ],
+      "price": 300
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/VioletStorm",
+      "sourceName": "바이올렛 스톰",
+      "name": "바이올렛 스톰",
+      "order": 25,
+      "grade": "A",
+      "initial": [
+        75,
+        86,
+        64,
+        75
+      ],
+      "maximum": [
+        95,
+        94,
+        86,
+        85
+      ],
+      "effectiveInitial": [
+        75,
+        86,
+        64,
+        75
+      ],
+      "effectiveMaximum": [
+        95,
+        94,
+        86,
+        85
+      ],
+      "price": 250
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/FrostBloom",
+      "sourceName": "프로스트 블룸",
+      "name": "프로스트 블룸",
+      "order": 26,
+      "grade": "A",
+      "initial": [
+        85,
+        90,
+        62,
+        63
+      ],
+      "maximum": [
+        97,
+        97,
+        85,
+        81
+      ],
+      "effectiveInitial": [
+        85,
+        90,
+        62,
+        63
+      ],
+      "effectiveMaximum": [
+        97,
+        97,
+        85,
+        81
+      ],
+      "price": 300
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/CobraSovereign",
+      "sourceName": "킹 코브라",
+      "name": "킹 코브라",
+      "order": 27,
+      "grade": "A",
+      "initial": [
+        80,
+        88,
+        69,
+        63
+      ],
+      "maximum": [
+        92,
+        98,
+        92,
+        78
+      ],
+      "effectiveInitial": [
+        80,
+        88,
+        69,
+        63
+      ],
+      "effectiveMaximum": [
+        92,
+        98,
+        92,
+        78
+      ],
+      "price": 280
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/PhotonEdge",
+      "sourceName": "포톤 광선검",
+      "name": "포톤 광선검",
+      "order": 28,
+      "grade": "A",
+      "initial": [
+        85,
+        81,
+        62,
+        72
+      ],
+      "maximum": [
+        94,
+        99,
+        92,
+        75
+      ],
+      "effectiveInitial": [
+        85,
+        81,
+        62,
+        72
+      ],
+      "effectiveMaximum": [
+        94,
+        99,
+        92,
+        75
+      ],
+      "price": 300
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/SteamLegend",
+      "sourceName": "스팀 레전드",
+      "name": "스팀 레전드",
+      "order": 29,
+      "grade": "A",
+      "initial": [
+        85,
+        88,
+        55,
+        72
+      ],
+      "maximum": [
+        95,
+        93,
+        94,
+        78
+      ],
+      "effectiveInitial": [
+        85,
+        88,
+        55,
+        72
+      ],
+      "effectiveMaximum": [
+        95,
+        93,
+        94,
+        78
+      ],
+      "price": 300
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/HyperExpress",
+      "sourceName": "하이퍼 익스프레스",
+      "name": "하이퍼 익스프레스",
+      "order": 30,
+      "grade": "A",
+      "initial": [
+        80,
+        84,
+        58,
+        78
+      ],
+      "maximum": [
+        92,
+        92,
+        95,
+        81
+      ],
+      "effectiveInitial": [
+        80,
+        84,
+        58,
+        78
+      ],
+      "effectiveMaximum": [
+        92,
+        92,
+        95,
+        81
+      ],
+      "price": 280
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/SapphirePrism",
+      "sourceName": "사파이어 프리즘",
+      "name": "사파이어 프리즘",
+      "order": 31,
+      "grade": "A",
+      "initial": [
+        85,
+        82,
+        55,
+        78
+      ],
+      "maximum": [
+        96,
+        91,
+        87,
+        86
+      ],
+      "effectiveInitial": [
+        85,
+        82,
+        55,
+        78
+      ],
+      "effectiveMaximum": [
+        96,
+        91,
+        87,
+        86
+      ],
+      "price": 300
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/IonStriker",
+      "sourceName": "이온 스트라이커",
+      "name": "이온 스트라이커",
+      "order": 32,
+      "grade": "A",
+      "initial": [
+        82,
+        85,
+        64,
+        69
+      ],
+      "maximum": [
+        96,
+        90,
+        89,
+        85
+      ],
+      "effectiveInitial": [
+        82,
+        85,
+        64,
+        69
+      ],
+      "effectiveMaximum": [
+        96,
+        90,
+        89,
+        85
+      ],
+      "price": 310
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/AurumClassic",
+      "sourceName": "아우룸 골드",
+      "name": "아우룸 골드",
+      "order": 33,
+      "grade": "A",
+      "initial": [
+        87,
+        89,
+        57,
+        67
+      ],
+      "maximum": [
+        95,
+        94,
+        83,
+        88
+      ],
+      "effectiveInitial": [
+        87,
+        89,
+        57,
+        67
+      ],
+      "effectiveMaximum": [
+        95,
+        94,
+        83,
+        88
+      ],
+      "price": 350
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/PhoenixRebirth",
+      "sourceName": "불사조 리버스",
+      "name": "불사조 리버스",
+      "order": 34,
+      "grade": "A",
+      "initial": [
+        90,
+        81,
+        62,
+        67
+      ],
+      "maximum": [
+        95,
+        95,
+        82,
+        88
+      ],
+      "effectiveInitial": [
+        90,
+        81,
+        62,
+        67
+      ],
+      "effectiveMaximum": [
+        95,
+        95,
+        82,
+        88
+      ],
+      "price": 380
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/LunarMystique",
+      "sourceName": "루나 미스틱",
+      "name": "루나 미스틱",
+      "order": 35,
+      "grade": "A",
+      "initial": [
+        90,
+        80,
+        60,
+        70
+      ],
+      "maximum": [
+        94,
+        95,
+        93,
+        78
+      ],
+      "effectiveInitial": [
+        90,
+        80,
+        60,
+        70
+      ],
+      "effectiveMaximum": [
+        94,
+        95,
+        93,
+        78
+      ],
+      "price": 380
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/CosmicSovereign",
+      "sourceName": "코스믹 소버린",
+      "name": "코스믹 소버린",
+      "order": 36,
+      "grade": "A",
+      "initial": [
+        88,
+        81,
+        69,
+        62
+      ],
+      "maximum": [
+        91,
+        96,
+        90,
+        83
+      ],
+      "effectiveInitial": [
+        88,
+        81,
+        69,
+        62
+      ],
+      "effectiveMaximum": [
+        91,
+        96,
+        90,
+        83
+      ],
+      "price": 370
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/VenusBloom",
+      "sourceName": "비너스 브룸",
+      "name": "비너스 블룸",
+      "order": 37,
+      "grade": "A",
+      "initial": [
+        82,
+        87,
+        61,
+        70
+      ],
+      "maximum": [
+        90,
+        94,
+        88,
+        88
+      ],
+      "effectiveInitial": [
+        82,
+        87,
+        61,
+        70
+      ],
+      "effectiveMaximum": [
+        90,
+        94,
+        88,
+        88
+      ],
+      "price": 290
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/GoldenTiger",
+      "sourceName": "황금 호랑이",
+      "name": "황금 호랑이",
+      "order": 38,
+      "grade": "A",
+      "initial": [
+        80,
+        80,
+        58,
+        82
+      ],
+      "maximum": [
+        93,
+        96,
+        87,
+        84
+      ],
+      "effectiveInitial": [
+        80,
+        80,
+        58,
+        82
+      ],
+      "effectiveMaximum": [
+        93,
+        96,
+        87,
+        84
+      ],
+      "price": 280
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/AzureDragon",
+      "sourceName": "청룡",
+      "name": "청룡",
+      "order": 39,
+      "grade": "A",
+      "initial": [
+        84,
+        80,
+        56,
+        80
+      ],
+      "maximum": [
+        96,
+        95,
+        86,
+        83
+      ],
+      "effectiveInitial": [
+        84,
+        80,
+        56,
+        80
+      ],
+      "effectiveMaximum": [
+        96,
+        95,
+        86,
+        83
+      ],
+      "price": 300
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/CelestialGoddess",
+      "sourceName": "셀레스티얼 여신",
+      "name": "셀레스티얼 여신",
+      "order": 40,
+      "grade": "A",
+      "initial": [
+        88,
+        89,
+        65,
+        58
+      ],
+      "maximum": [
+        92,
+        91,
+        90,
+        87
+      ],
+      "effectiveInitial": [
+        88,
+        89,
+        65,
+        58
+      ],
+      "effectiveMaximum": [
+        92,
+        91,
+        90,
+        87
+      ],
+      "price": 310
+    },
+    {
+      "visual": "Gameplay/ShopCues/Inferno",
+      "sourceName": "인페르노",
+      "name": "인페르노",
+      "order": 41,
+      "grade": "A",
+      "initial": [
+        81,
+        90,
+        57,
+        72
+      ],
+      "maximum": [
+        90,
+        95,
+        91,
+        84
+      ],
+      "effectiveInitial": [
+        81,
+        90,
+        57,
+        72
+      ],
+      "effectiveMaximum": [
+        90,
+        95,
+        91,
+        84
+      ],
+      "price": 280
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/AbyssalSoul",
+      "sourceName": "어비스 소울",
+      "name": "어비스 소울",
+      "order": 42,
+      "grade": "S",
+      "initial": [
+        95,
+        95,
+        80,
+        80
+      ],
+      "maximum": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "effectiveInitial": [
+        95,
+        95,
+        80,
+        80
+      ],
+      "effectiveMaximum": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "price": 500
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/OlympianThunder",
+      "sourceName": "올림피안 썬더",
+      "name": "올림피안 썬더",
+      "order": 43,
+      "grade": "S",
+      "initial": [
+        92,
+        95,
+        78,
+        85
+      ],
+      "maximum": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "effectiveInitial": [
+        92,
+        95,
+        78,
+        85
+      ],
+      "effectiveMaximum": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "price": 500
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/OceanSovereign",
+      "sourceName": "오션 소버린",
+      "name": "오션 소버린",
+      "order": 44,
+      "grade": "S",
+      "initial": [
+        94,
+        95,
+        77,
+        84
+      ],
+      "maximum": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "effectiveInitial": [
+        94,
+        95,
+        77,
+        84
+      ],
+      "effectiveMaximum": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "price": 500
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/InfernalDemon",
+      "sourceName": "인페르노 데몬",
+      "name": "인페르노 데몬",
+      "order": 45,
+      "grade": "S",
+      "initial": [
+        97,
+        97,
+        82,
+        74
+      ],
+      "maximum": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "effectiveInitial": [
+        97,
+        97,
+        82,
+        74
+      ],
+      "effectiveMaximum": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "price": 500
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/DarkKnight",
+      "sourceName": "다크 나이트",
+      "name": "다크 나이트",
+      "order": 46,
+      "grade": "S",
+      "initial": [
+        99,
+        92,
+        74,
+        85
+      ],
+      "maximum": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "effectiveInitial": [
+        99,
+        92,
+        74,
+        85
+      ],
+      "effectiveMaximum": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "price": 500
+    },
+    {
+      "visual": "Gameplay/DailyCues20261126/SilverCyborg",
+      "sourceName": "실버 사이보그",
+      "name": "실버 사이보그",
+      "order": 47,
+      "grade": "S",
+      "initial": [
+        94,
+        94,
+        85,
+        77
+      ],
+      "maximum": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "effectiveInitial": [
+        94,
+        94,
+        85,
+        77
+      ],
+      "effectiveMaximum": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "price": 500
+    },
+    {
+      "visual": "Gameplay/PremiumCues/CrimsonFlame",
+      "sourceName": "홍염",
+      "name": "홍염",
+      "order": 48,
+      "grade": "S",
+      "initial": [
+        92,
+        95,
+        82,
+        81
+      ],
+      "maximum": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "effectiveInitial": [
+        92,
+        95,
+        82,
+        81
+      ],
+      "effectiveMaximum": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "price": 500
+    },
+    {
+      "visual": "Gameplay/PremiumCues/Nebula",
+      "sourceName": "성운",
+      "name": "성운",
+      "order": 49,
+      "grade": "S",
+      "initial": [
+        94,
+        93,
+        77,
+        86
+      ],
+      "maximum": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "effectiveInitial": [
+        94,
+        93,
+        77,
+        86
+      ],
+      "effectiveMaximum": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "price": 500
+    },
+    {
+      "visual": "Gameplay/PremiumCues/ThunderGod",
+      "sourceName": "뇌신",
+      "name": "뇌신",
+      "order": 50,
+      "grade": "S",
+      "initial": [
+        93,
+        96,
+        73,
+        88
+      ],
+      "maximum": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "effectiveInitial": [
+        93,
+        96,
+        73,
+        88
+      ],
+      "effectiveMaximum": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "price": 500
+    },
+    {
+      "visual": "Gameplay/ShopCues/Pulsar",
+      "sourceName": "펄서",
+      "name": "펄서",
+      "order": 51,
+      "grade": "S",
+      "initial": [
+        94,
+        93,
+        80,
+        83
+      ],
+      "maximum": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "effectiveInitial": [
+        94,
+        93,
+        80,
+        83
+      ],
+      "effectiveMaximum": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "price": 500
+    }
+  ]
+}

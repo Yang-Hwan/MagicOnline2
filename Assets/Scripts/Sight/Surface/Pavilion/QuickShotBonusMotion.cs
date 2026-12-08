@@ -5,15 +5,15 @@ using UnityEngine.UI;
 
 namespace Assets.Scripts.Sight.Surface.Pavilion
 {
-    // Confirmed coin delta only. No scoring, wallet mutation, input or colliders.
+    // Bonus label only; the regular score coin animation already includes this bonus.
+    // No separate coin flight, scoring, wallet mutation, input or colliders.
     public sealed class QuickShotBonusMotion : MonoBehaviour
     {
         RectTransform titleRect;
         CanvasGroup titleAlpha;
-        QuickShotCoinGraphic coins;
         TMP_Text amount;
         MatchHudView owner;
-        Vector2 origin, destination;
+        Vector2 origin;
         float elapsed=3;
         public long Bonus {get;private set;}
         public bool IsShowing=>elapsed<2;
@@ -29,9 +29,6 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             var image=art.gameObject.AddComponent<RawImage>();image.texture=Resources.Load<Texture2D>("Gameplay/MatchHud/QuickShot");image.raycastTarget=false;
             v.amount=Text("Extra Coins",v.titleRect,new Vector2(145,14),new Vector2(240,80),56);
             var sub=Text("Bonus Rate",v.titleRect,new Vector2(100,-42),new Vector2(250,30),21);sub.text="+20% 보너스";
-            var graphic=new GameObject("Gold Coin Flight",typeof(RectTransform),typeof(CanvasRenderer),typeof(QuickShotCoinGraphic));graphic.layer=hud.gameObject.layer;graphic.transform.SetParent(go.transform,false);
-            var gr=(RectTransform)graphic.transform;gr.anchorMin=Vector2.zero;gr.anchorMax=Vector2.one;gr.offsetMin=gr.offsetMax=Vector2.zero;
-            v.coins=graphic.GetComponent<QuickShotCoinGraphic>();v.coins.raycastTarget=false;
             return v;
         }
         static RectTransform Child(string name,Transform parent,Vector2 size)
@@ -54,10 +51,10 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         {
             if(bonus<=0)return;
             Bonus=bonus;amount.text="+"+bonus.ToString("N0",CultureInfo.InvariantCulture);
-            origin=new Vector2(side==0?440:1120,250);destination=new Vector2(side==0?610:950,125);
+            origin=new Vector2(side==0?440:1120,250);
             elapsed=0;titleAlpha.alpha=0;titleRect.localScale=Vector3.one*1.55f;
             titleRect.anchoredPosition=new Vector2(origin.x,-origin.y);
-            transform.SetAsLastSibling();coins.Set(0,origin,destination);
+            transform.SetAsLastSibling();
         }
         void Update()
         {
@@ -72,49 +69,9 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             titleRect.localScale=Vector3.one*Mathf.Lerp(1.55f,1,enter);
             titleRect.anchoredPosition=new Vector2(origin.x,-origin.y+Mathf.SmoothStep(0,18,Mathf.Clamp01((elapsed-.85f)/.8f)));
             titleAlpha.alpha=Mathf.Clamp01(elapsed/.09f)*(1-Mathf.SmoothStep(0,1,Mathf.Clamp01((elapsed-1.3f)/.5f)));
-            coins.Set(elapsed,origin,destination);
         }
-        public void Hide(){elapsed=3;if(titleAlpha)titleAlpha.alpha=0;if(coins)coins.Set(3,origin,destination);}
+        public void Hide(){elapsed=3;if(titleAlpha)titleAlpha.alpha=0;}
         void OnDisable(){Hide();}
     }
 
-    public sealed class QuickShotCoinGraphic : MaskableGraphic
-    {
-        float time=3;Vector2 origin,destination;
-        public void Set(float elapsed,Vector2 start,Vector2 end){time=elapsed;origin=start;destination=end;SetVerticesDirty();}
-        Vector3 Local(Vector2 p)=>new Vector3(rectTransform.rect.xMin+p.x,rectTransform.rect.yMax-p.y);
-        void Disc(VertexHelper vh,Vector2 p,float rx,float ry,Color center,Color edge)
-        {
-            int n=vh.currentVertCount;vh.AddVert(Local(p),center,Vector2.zero);
-            const int count=18;
-            for(int i=0;i<=count;i++){float a=i*Mathf.PI*2/count;vh.AddVert(Local(p+new Vector2(Mathf.Cos(a)*rx,Mathf.Sin(a)*ry)),edge,Vector2.zero);}
-            for(int i=0;i<count;i++)vh.AddTriangle(n,n+i+1,n+i+2);
-        }
-        static Vector2 Flight(Vector2 a,Vector2 b,float t,int index)
-        {
-            float ease=1-Mathf.Pow(1-t,2);
-            return Vector2.Lerp(a,b,ease)+new Vector2(Mathf.Sin(t*Mathf.PI)*(index%2==0?22:-22),-Mathf.Sin(t*Mathf.PI)*(70+index*3));
-        }
-        protected override void OnPopulateMesh(VertexHelper vh)
-        {
-            vh.Clear();if(time<.28f || time>1.65f)return;
-            for(int i=0;i<9;i++)
-            {
-                float t=(time-.28f-i*.055f)/.65f;if(t<0||t>1)continue;
-                Vector2 start=origin+new Vector2(110+i*3,18);Vector2 p=Flight(start,destination,t,i);
-                float alpha=Mathf.Clamp01(t/.08f)*Mathf.Clamp01((1-t)/.12f);
-                for(int tail=3;tail>0;tail--)
-                {
-                    Vector2 q=Flight(start,destination,Mathf.Max(0,t-tail*.025f),i);
-                    Disc(vh,q,5-tail,3-tail*.4f,new Color(1,.68f,.1f,alpha*.13f),new Color(1,.64f,.03f,0));
-                }
-                float rx=5+Mathf.Abs(Mathf.Cos(t*9+i))*2;
-                Disc(vh,p,rx+1,8,new Color(1,.62f,.04f,alpha),new Color(.65f,.24f,.015f,alpha));
-                Disc(vh,p+new Vector2(-.4f,-.8f),rx*.72f,5.5f,new Color(1,.94f,.55f,alpha),new Color(1,.68f,.09f,alpha));
-                Disc(vh,p+new Vector2(-2,-4),1.8f,1.2f,new Color(1,1,.88f,alpha),new Color(1,1,.8f,0));
-            }
-            float pulse=1-Mathf.Abs((time-1.02f)/.28f);
-            if(pulse>0)Disc(vh,destination,22,12,new Color(1,.85f,.36f,pulse*.5f),new Color(1,.7f,.1f,0));
-        }
-    }
 }

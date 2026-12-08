@@ -417,12 +417,12 @@ namespace Assets.Scripts.Exert.Match
         // 공뿌리기후 시합시작
         public void SetMatchTimePlay(bool isMatchPlay)
         {
-            //Debug.Log($"PoolCoach.SetMatchTimePlay isMatchPlay : {isMatchPlay}   ------------");
-            isMatchTimePlay = isMatchPlay;
-            if (isMatchPlay)
-            {
-                OnMatchTimeStart?.Invoke(timeMatchSec);
-            }
+            if (!isMatchPlay) { isMatchTimePlay = false; return; }
+            if (isMatchTimePlay) return;
+            void Complete() { isMatchTimePlay = true; OnMatchTimeStart?.Invoke(timeMatchSec); }
+            if (NetworkManager.TryGetExistingNetwork(out var net) && net is PunNetwork pun && pun.HasLegacyMatch)
+                pun.BeginMatchIntro(Complete);
+            else MatchPhaseMotion.StartOpening(Complete);
         }
 
         public void SetCalculateTimeEnable(bool c)

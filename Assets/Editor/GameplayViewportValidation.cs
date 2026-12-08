@@ -20,8 +20,27 @@ public static class GameplayViewportValidation
                     var camera=scene.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<Camera>(true)).First(c=>c.CompareTag("MainCamera"));camera.scene=scene;camera.enabled=false;
                     var go=new GameObject("Viewport validation");UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go,scene);
                     var viewport=go.AddComponent<GameplayViewport>();viewport.Initialize(camera);
+                    var replayHud=new GameObject("Replay HUD fixture",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));
+                    UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(replayHud,scene);
+                    var replayScaler=replayHud.GetComponent<CanvasScaler>();replayScaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;replayScaler.referenceResolution=new Vector2(1920,1080);replayScaler.screenMatchMode=CanvasScaler.ScreenMatchMode.Expand;
                     foreach(var size in new[]{new Vector2Int(2304,1440),new Vector2Int(1920,1080),new Vector2Int(2560,1080),new Vector2Int(2048,1536)}){
                         var target=new RenderTexture(size.x,size.y,24);camera.targetTexture=target;viewport.ApplySize(size.x,size.y);Canvas.ForceUpdateCanvases();
+                        // A mobile recording includes its original letterbox rectangle. The
+                        // replay camera, HUD and current device's margins must agree after seek.
+                        foreach(var recorded in new[]{new Vector2Int(1920,1080),new Vector2Int(2304,1440),new Vector2Int(2560,1080)}){
+                            viewport.SetReplayView(recorded.x,recorded.y,GameplayViewport.Fit(recorded.x,recorded.y));
+                            viewport.ApplySize(size.x,size.y);Canvas.ForceUpdateCanvases();
+                            var replayPixels=camera.pixelRect;
+                            Check(Mathf.Abs(replayPixels.width/replayPixels.height-16f/9f)<.001f,"Replay aspect across source/device sizes");
+                            foreach(var c in scene.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<Canvas>(true)).Where(c=>c.isRootCanvas&&c.isActiveAndEnabled&&c.name!="Gameplay black margins"&&c.renderMode!=RenderMode.WorldSpace)){
+                                Check(c.worldCamera==camera,"Replay HUD uses replay camera");
+                                var corners=new Vector3[4];((RectTransform)c.transform).GetWorldCorners(corners);
+                                var bottom=camera.WorldToScreenPoint(corners[0]);var top=camera.WorldToScreenPoint(corners[2]);
+                                Check(Mathf.Abs(bottom.y-replayPixels.yMin)<2&&Mathf.Abs(top.y-replayPixels.yMax)<2,"Replay HUD stays inside visible margins");
+                            }
+                        }
+                        viewport.ClearReplayView();viewport.ApplySize(size.x,size.y);Canvas.ForceUpdateCanvases();
+                        Check(MatchReplayStateCapture.IsRemovedOverlay("Gameplay black margins"),"Old recording margins are replaced by device margins");
                         var expected=GameplayViewport.Fit(size.x,size.y);var pixels=camera.pixelRect;
                         Check(Mathf.Abs(pixels.width/pixels.height-16f/9f)<.001f,"Camera ratio "+size);
                         Check(Mathf.Abs(pixels.center.x-size.x*.5f)<1&&Mathf.Abs(pixels.center.y-size.y*.5f)<1,"Centered viewport "+size);

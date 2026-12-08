@@ -233,8 +233,11 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             else shotController.HideReplayAimOverlap();
             return true;
         }
-        void ApplyReplayFrame(ReplayFrame frame)
+        float replayRenderBlend;
+        void ApplyReplayFrame(ReplayFrame frame, float blend = 0)
         {
+            replayRenderBlend = Mathf.Clamp01(blend);
+            var next = frame != replayReturn && ReplayFrameIndex + 1 < replayFrames.Count ? replayFrames[ReplayFrameIndex + 1] : frame;
             for (int i = 0; i < ballcs.Length; i++)
             {
                 var ball = ballcs[i];
@@ -242,8 +245,12 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 ball.gameObject.SetActive(i < frame.positions.Length);
                 ball.ballShadow.gameObject.SetActive(i < frame.positions.Length);
                 if (i >= frame.positions.Length) continue;
-                ball.body.position = frame.positions[i]; ball.body.rotation = frame.rotations[i];
-                ball.transform.SetPositionAndRotation(frame.positions[i], frame.rotations[i]);
+                // Do not draw a path across placement/teleport discontinuities.
+                float t = i < next.positions.Length && (next.positions[i]-frame.positions[i]).sqrMagnitude < .16f ? replayRenderBlend : 0;
+                var position = t > 0 ? Vector3.Lerp(frame.positions[i], next.positions[i], t) : frame.positions[i];
+                var rotation = t > 0 ? Quaternion.Slerp(frame.rotations[i], next.rotations[i], t) : frame.rotations[i];
+                ball.body.position = position; ball.body.rotation = rotation;
+                ball.transform.SetPositionAndRotation(position, rotation);
                 ball.SetBallShadowAndBlickBlick();
             }
             Physics.SyncTransforms();
@@ -465,7 +472,8 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                     float interval=Mathf.Max(.000001f,replayFrames[ReplayFrameIndex+1].time-replayFrames[ReplayFrameIndex].time);
                     if(replayClock<interval)break;replayClock-=interval;ReplayFrameIndex++;
                 }
-                ApplyReplayFrame(replayFrames[ReplayFrameIndex]);
+                float span = ReplayFrameIndex + 1 < replayFrames.Count ? replayFrames[ReplayFrameIndex+1].time-replayFrames[ReplayFrameIndex].time : 0;
+                ApplyReplayFrame(replayFrames[ReplayFrameIndex], span > 0 ? replayClock / span : 0);
                 if (ReplayFrameIndex == replayFrames.Count - 1) replayPlaying = false;
             }
             replayPlay.interactable = replayNext.interactable = replayReset.interactable = CanReplayShot;

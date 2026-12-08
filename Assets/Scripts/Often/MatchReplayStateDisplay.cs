@@ -17,6 +17,7 @@ namespace Assets.Scripts.Often
         readonly MatchReplayPresentation data;readonly MatchReplayAssets assets;readonly GameObject root;
         readonly Dictionary<int,Item> items=new Dictionary<int,Item>();readonly Dictionary<int,Material> materials=new Dictionary<int,Material>();
         readonly List<Change> changes=new List<Change>();readonly Dictionary<Behaviour,bool> hidden=new Dictionary<Behaviour,bool>();readonly Dictionary<Renderer,bool> hiddenRenderers=new Dictionary<Renderer,bool>();
+        readonly Dictionary<int,List<ReplayVisualState>> motionTracks = new Dictionary<int,List<ReplayVisualState>>();
         public Transform AdditionalControls {get;set;}
         readonly Transform controls;int cursor,lastFrame=-1;
         float shaderTime,timelineTime;
@@ -47,6 +48,19 @@ namespace Assets.Scripts.Often
             }
             // Stable ordering preserves multiple state changes within one frame.
             var sorted=changes.OrderBy(c=>c.frame).ToArray();changes.Clear();changes.AddRange(sorted);
+            foreach (var item in items.Values)
+            {
+                var ancestor = item; var visited = new HashSet<int>(); bool motion = false;
+                while (ancestor != null && visited.Add(ancestor.node.id))
+                {
+                    string name = ancestor.node.name ?? "";
+                    if (name == "ball_0" || name == "ball_1" || name == "ball_2" || name == "ball_3" || name.StartsWith("BallShadow", StringComparison.Ordinal)) { motion = true; break; }
+                    ancestor = items.TryGetValue(ancestor.node.parent, out var parentNode) ? parentNode : null;
+                }
+                if (motion) motionTracks[item.node.id] = new List<ReplayVisualState>();
+            }
+            foreach (var change in changes)
+                if (!change.clock && change.material == null && change.parent == null && motionTracks.TryGetValue(change.id, out var track)) track.Add(change.state);
             // Hide the private chooser in existing recordings as well as new ones.
             var menuParents=new HashSet<int>(items.Values.Where(v=>v.node.name=="EquippedChatMenu").Select(v=>v.node.parent));
             var pointParents=new HashSet<int>(items.Values.Where(v=>v.node.name=="PointBig").Select(v=>v.node.parent));
@@ -169,13 +183,19 @@ namespace Assets.Scripts.Often
                 if(!item.initialized||old.particleTime!=s.particleTime||old.active!=s.active||old.enabled!=s.enabled||old.seed!=s.seed||old.emitting!=s.emitting){item.particleAnchor=time;item.particleRestart=seeking||!item.initialized||old.seed!=s.seed||!old.active||old.emitting!=s.emitting||s.particleTime<old.particleTime;}
             }
             else if(item.particle&&item.node.particleBuffer){var ps=item.particle;if(s.active&&s.enabled){if(!item.initialized||old.seed!=s.seed){ps.Stop(false,ParticleSystemStopBehavior.StopEmittingAndClear);ps.useAutoRandomSeed=false;ps.randomSeed=s.seed;}var emission=ps.emission;emission.enabled=false;var sub=ps.subEmitters;sub.enabled=false;ps.Play(false);ps.Pause(false);ps.time=s.particleTime;if(!string.IsNullOrEmpty(s.particles))ReplayParticleBuffer.Apply(ps,Part(s.particles));else ps.Clear(false);}else ps.Clear(false);}
-            else if(item.particle&&s.active&&s.enabled){var ps=item.particle;bool restart=!item.initialized||!old.active||!old.enabled||old.seed!=s.seed||s.particleTime<old.particleTime;ps.useAutoRandomSeed=false;if(restart)ps.randomSeed=s.seed;var emission=ps.emission;emission.enabled=s.emitting;
+            else if(item.particle&&s.active&&s.enabled){var ps=item.particle;bool restart=!item.initialized||!old.active||!old.enabled||old.seed!=s.seed||s.particleTime<old.particleTime;
+                if(restart){ps.Stop(false,ParticleSystemStopBehavior.StopEmittingAndClear);ps.useAutoRandomSeed=false;ps.randomSeed=s.seed;}
+                var emission=ps.emission;emission.enabled=s.emitting;
                 ps.Simulate(restart?s.particleTime:Mathf.Max(0,s.particleTime-old.particleTime),false,restart,true);ps.Pause(false);
             }
             item.state=s;item.initialized=true;
         }
         public void Apply(int frame)
         {
+            // Render frames between recorded samples only need InterpolateMotion.
+            // Rebuilding materials/particles and rescanning the scene here causes
+            // avoidable work at 60/120Hz while the archive itself is ~30Hz.
+            if (frame == lastFrame) return;
             bool seeking=frame<lastFrame||frame>lastFrame+1;
             float previousTimeline=timelineTime;
             if(frame<lastFrame)alarmBellCursor=0;
@@ -201,7 +221,10 @@ namespace Assets.Scripts.Often
                 if(main.loop&&target>window)target=window+target%Mathf.Max(.01f,main.duration);
                 else if(!main.loop)target=Mathf.Min(target,window);
                 bool restart=seeking||item.particleRestart||item.particlePlayed<0||target<item.particlePlayed;
-                ps.useAutoRandomSeed=false;if(restart)ps.randomSeed=s.seed;var emission=ps.emission;emission.enabled=s.emitting;
+                // Paused systems can still contain live particles. Seed setters require
+                // a full stop/clear; ordinary forward frames must retain their simulation.
+                if(restart){ps.Stop(false,ParticleSystemStopBehavior.StopEmittingAndClear);ps.useAutoRandomSeed=false;ps.randomSeed=s.seed;}
+                var emission=ps.emission;emission.enabled=s.emitting;
                 if(restart){
                     float emittingUntil=Mathf.Min(target,item.particleEmissionEnd);emission.enabled=true;ps.Simulate(emittingUntil,false,true,true);
                     emission.enabled=s.emitting;if(target>emittingUntil)ps.Simulate(target-emittingUntil,false,false,true);
@@ -219,8 +242,28 @@ namespace Assets.Scripts.Often
         public void Suppress()
         {
             foreach(var go in root.scene.GetRootGameObjects()){
-                foreach(var g in go.GetComponentsInChildren<Graphic>(true)){if(g.transform.IsChildOf(root.transform)||controls&&g.transform.IsChildOf(controls)||AdditionalControls&&g.transform.IsChildOf(AdditionalControls))continue;if(!hidden.ContainsKey(g))hidden.Add(g,g.enabled);g.enabled=false;}
+                foreach(var g in go.GetComponentsInChildren<Graphic>(true)){if(g.GetComponentInParent<GameplayViewport>()||g.transform.IsChildOf(root.transform)||controls&&g.transform.IsChildOf(controls)||AdditionalControls&&g.transform.IsChildOf(AdditionalControls))continue;if(!hidden.ContainsKey(g))hidden.Add(g,g.enabled);g.enabled=false;}
                 foreach(var r in go.GetComponentsInChildren<Renderer>(true)){if(r.transform.IsChildOf(root.transform)||!MatchReplayVisualCapture.IsWorldEffect(r))continue;if(!hiddenRenderers.ContainsKey(r))hiddenRenderers.Add(r,r.enabled);r.enabled=false;}
+            }
+        }
+        // Full archives contain separately recorded shadows and sometimes ball
+        // child renderers. Keep them in phase with the live replay ball poses.
+        public void InterpolateMotion(int frame, float blend)
+        {
+            blend = Mathf.Clamp01(blend);
+            foreach (var pair in motionTracks)
+            {
+                var item = items[pair.Key]; if (!item.initialized || !item.go || !item.state.active) continue;
+                var a = item.state; var t = item.go.transform;
+                t.localPosition = a.position; t.localRotation = a.rotation;
+                if (blend <= 0) continue;
+                var track = pair.Value; int low = 0, high = track.Count;
+                while (low < high) { int mid = (low+high)/2; if (track[mid].frame <= frame) low = mid+1; else high = mid; }
+                if (low >= track.Count || track[low].frame != frame+1) continue;
+                var b = track[low];
+                if (!b.active || b.enabled != a.enabled || (b.position-a.position).sqrMagnitude > .16f) continue;
+                t.localPosition = Vector3.Lerp(a.position,b.position,blend);
+                t.localRotation = Quaternion.Slerp(a.rotation,b.rotation,blend);
             }
         }
         public void Dispose(){foreach(var pair in hidden)if(pair.Key)pair.Key.enabled=pair.Value;foreach(var pair in hiddenRenderers)if(pair.Key)pair.Key.enabled=pair.Value;MatchReplayDisplay.Release(root);foreach(var m in materials.Values)MatchReplayDisplay.Release(m);foreach(var s in runtimeSprites.Values)MatchReplayDisplay.Release(s);foreach(var t in runtimeTextures.Values)MatchReplayDisplay.Release(t);}

@@ -77,7 +77,7 @@ namespace Assets.Scripts.Often
             var shader=Resources.Load<Shader>("Gameplay/PremiumCues/PremiumCue");
             body=new Mesh{name="Premium cue body"};effects=new Mesh{name="Premium cue animated effects"};effects.MarkDynamic();body.MarkDynamic();
             var bodyShader=steam?Resources.Load<Shader>("Gameplay/PremiumCues/SteamCueWorld"):shader;
-            if(CueEnergyPalette.Supports(style)||style==PremiumCueStyle.Flame||style==PremiumCueStyle.Pulsar||style==PremiumCueStyle.Ion)bodyShader=Resources.Load<Shader>("Gameplay/PremiumCues/VioletEnergyWorld");
+            if(CueEnergyPalette.Supports(style)||CueEnergyPalette.UsesGemSweep(style)||style==PremiumCueStyle.Pulsar||style==PremiumCueStyle.Ion)bodyShader=Resources.Load<Shader>("Gameplay/PremiumCues/VioletEnergyWorld");
             if(style==PremiumCueStyle.CobraRig)bodyShader=Resources.Load<Shader>("Gameplay/PremiumCues/CobraRigWorld");
             if(CreatureCueProfile.Supports(style))bodyShader=Resources.Load<Shader>("Gameplay/PremiumCues/TigerCueWorld");
             if(style==PremiumCueStyle.Frost)bodyShader=Resources.Load<Shader>("Gameplay/PremiumCues/FrostCueWorld");
@@ -88,8 +88,8 @@ namespace Assets.Scripts.Often
             effectMaterial.SetFloat("_ZTest",(float)CompareFunction.Always);effectMaterial.renderQueue=2991;
             if(style==PremiumCueStyle.CobraRig)CobraRigAssets.Configure(bodyMaterial);
             if(CreatureCueProfile.Supports(style))CreatureCueProfile.Configure(bodyMaterial,style);
-            if(CueEnergyPalette.Supports(style)||style==PremiumCueStyle.Flame||style==PremiumCueStyle.Pulsar||style==PremiumCueStyle.Ion)CueEnergyPalette.Configure(bodyMaterial,style);
-            if(style==PremiumCueStyle.Pulsar)bodyMaterial.SetFloat("_PulsarReverse",1);
+            if(CueEnergyPalette.Supports(style)||CueEnergyPalette.UsesGemSweep(style)||style==PremiumCueStyle.Pulsar||style==PremiumCueStyle.Ion)CueEnergyPalette.Configure(bodyMaterial,style);
+            if(style==PremiumCueStyle.Pulsar||style==PremiumCueStyle.Inferno)bodyMaterial.SetFloat("_PulsarReverse",1);
             if(style==PremiumCueStyle.Blossom||style==PremiumCueStyle.Sapphire)effectMaterial.SetFloat("_DstBlend",10);
             Renderer("IllustratedBody",body,bodyMaterial);Renderer("MovingEffects",effects,effectMaterial);
         }
@@ -136,7 +136,7 @@ namespace Assets.Scripts.Often
             if(style==PremiumCueStyle.Photon){bodyMaterial.SetFloat("_PhotonTime",time);bodyMaterial.SetFloat("_Charge",charge);}
             if(CreatureCueProfile.Supports(style))bodyMaterial.SetFloat("_TigerTime",time);
             if(style==PremiumCueStyle.CobraRig)bodyMaterial.SetFloat("_CobraTime",time);
-            if(CueEnergyPalette.Supports(style)||style==PremiumCueStyle.Flame||style==PremiumCueStyle.Pulsar||style==PremiumCueStyle.Ion)bodyMaterial.SetFloat("_VioletTime",time);
+            if(CueEnergyPalette.Supports(style)||CueEnergyPalette.UsesGemSweep(style)||style==PremiumCueStyle.Pulsar||style==PremiumCueStyle.Ion)bodyMaterial.SetFloat("_VioletTime",time);
             if(style==PremiumCueStyle.Blossom){bodyMaterial.SetFloat("_BlossomTime",time);bodyMaterial.SetFloat("_Charge",charge);}
             if(!cameraView)cameraView=Camera.main;
             else if(!cameraView.isActiveAndEnabled){var main=Camera.main;if(main)cameraView=main;}
@@ -150,6 +150,9 @@ namespace Assets.Scripts.Often
             float left=style==PremiumCueStyle.CobraRig?-.02f:0;
             body.vertices=new[]{Map(new Vector3(left,-half)),Map(new Vector3(1,-half)),Map(new Vector3(1,half)),Map(new Vector3(left,half))};
             float uvMin=(1-padding)*.5f,uvMax=1-uvMin;body.uv=new[]{new Vector2(left,uvMin),new Vector2(1,uvMin),new Vector2(1,uvMax),new Vector2(left,uvMax)};body.colors=new[]{Color.white,Color.white,Color.white,Color.white};body.triangles=new[]{0,1,2,0,2,3};body.RecalculateBounds();
+            // Legacy shop artwork has its tip on the left; geometry runs from grip to tip.
+            if(style==PremiumCueStyle.Illustrated && DailyCueArt.PreviewUV(artwork).width<0)
+                body.uv=new[]{new Vector2(1,uvMin),new Vector2(0,uvMin),new Vector2(0,uvMax),new Vector2(1,uvMax)};
             float strength=Mathf.Clamp01(.25f+charge*.45f+Mathf.Max(0,1-(time-flash)*4)*.4f);
             geometry.Build(style,time,strength,charge);positions.Clear();effectColors.Clear();effectIndices.Clear();
             void Append(CueEffectGeometry source,System.Func<Vector3,Vector3> map)

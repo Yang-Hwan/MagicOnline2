@@ -6,7 +6,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
     {
         // Change to false and rebuild both clients to restore the previous stroke model.
         public static readonly bool UseIndependentSpin = true;
-        public static string ProtocolSuffix => UseIndependentSpin ? "-tipspin7-rail2" : "";
+        public static string ProtocolSuffix => (UseIndependentSpin ? "-tipspin7-rail2" : "") + "-masse1-drawrail2";
         public const float IndependentSpinGain = 1.5f;
         public const float SideSpinDecayScale = .45f;
 
@@ -15,6 +15,85 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         // Zero power must produce neither translation nor rotation.
         public static float SpinLeverScale(float power) => power <= 0 ? 0 :
             UseIndependentSpin ? .46f * .4f * IndependentSpinGain / power : .46f;
+
+        // Preserve ordinary strokes exactly. Smoothly enter the high-elevation model;
+        // a fixed, bounded lever makes masse torque proportional to the stroke impulse.
+        // Cloth friction alone turns this horizontal-axis spin into a curved path.
+        public static float MasseWeight(float elevation) =>
+            Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(45f, 75f, elevation));
+
+        public static float SpinLeverScale(float power, float elevation)
+        {
+            float ordinary = SpinLeverScale(power);
+            if (power <= 0 || elevation <= 45f) return ordinary;
+            return Mathf.Lerp(ordinary, .8f, MasseWeight(elevation));
+        }
+
+        public static float Persistence(float power, float tipOffset, float follow, float elevation)
+        {
+            float ordinary = Persistence(power, tipOffset, follow);
+            if (elevation <= 45f) return ordinary;
+            // Remove only the extra gameplay damping at full masse elevation.
+            // Physical cloth friction, rolling resistance and spin settling still apply.
+            return Mathf.Lerp(ordinary, 1f, MasseWeight(elevation));
+        }
+
+        // Deep low-angle draw is the exception to power-independent tip spin.
+        // Change only the lower-tip lever: side spin and linear impulse stay unchanged.
+        public static void AdjustPowerDraw(ref Vector3 offset, ref float persistence,
+            Vector3 forward, float radius, float power)
+        {
+            if (!UseIndependentSpin || radius <= 0 || power <= .4f) return;
+            float elevation = Assets.Scripts.Often.ElevatedCuePhysics.Angle(forward);
+            if (elevation >= 45f) return;
+            Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+            Vector3 cueUp = Vector3.Cross(forward, right).normalized;
+            float lower = Vector3.Dot(offset, cueUp);
+            // UI permits roughly 80% of ball radius: its deep 65-85% band is .52-.68 here.
+            float weight = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.52f, .68f, -lower / radius)) *
+                (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(30, 45, elevation)));
+            if (weight <= 0) return;
+            float gain = Mathf.Lerp(1, Mathf.Clamp(power / .4f, 1, 2.5f), weight);
+            offset += cueUp * (lower * (gain - 1));
+            persistence = Mathf.Lerp(persistence, 1, weight * Mathf.InverseLerp(.4f, .7f, power));
+        }
+
+        // Planar-table cushion correction for excess spin driving INTO the rail.
+        // Retain that component instead of allowing the constrained 3D contact to
+        // consume it all. No linear kick, new spin, or energy beyond the incoming
+        // ball is introduced. Ordinary rolling (surface speed == approach) is unchanged.
+        public static void PreserveRailOverspin(ref Vector3 outgoingSpin, Vector3 outgoing,
+            Vector3 incoming, Vector3 incomingSpin, Vector3 normal, float radius)
+        {
+            if (radius <= 0) return;
+            normal = Vector3.ProjectOnPlane(normal, Vector3.up).normalized;
+            float approach = -Vector3.Dot(incoming, normal);
+            if (approach <= .05f || Vector3.Dot(outgoing, normal) <= 0) return;
+            Vector3 axis = Vector3.Cross(Vector3.up, normal);
+            float before = Vector3.Dot(incomingSpin, axis);
+            float drive = -before * radius;
+            float weight = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.1f, 1.8f, drive / approach));
+            float after = Vector3.Dot(outgoingSpin, axis);
+            if (weight <= 0 || before >= after) return;
+            Vector3 other = outgoingSpin - axis * after;
+            float inertia = .4f * radius * radius;
+            float budget = incoming.sqrMagnitude + inertia * incomingSpin.sqrMagnitude;
+            float available = (budget - outgoing.sqrMagnitude) / inertia - other.sqrMagnitude;
+            if (available <= 0) return;
+            float retained = Mathf.Max(Mathf.Lerp(after, before, weight), -Mathf.Sqrt(available));
+            if (retained < after) outgoingSpin = other + axis * retained;
+        }
+
+        public static void PreserveRailOverspin(Rigidbody body, Collision collision,
+            Vector3 incoming, Vector3 incomingSpin, float radius)
+        {
+            // Corner manifolds need the native multi-contact solver.
+            if (collision.contactCount != 1) return;
+            Vector3 spin = body.angularVelocity;
+            PreserveRailOverspin(ref spin, body.linearVelocity, incoming, incomingSpin,
+                collision.GetContact(0).normal, radius);
+            body.angularVelocity = spin;
+        }
 
         // On the second rail only, convert a small part of the remaining side spin
         // into an extra tangential deflection while preserving planar rebound speed.

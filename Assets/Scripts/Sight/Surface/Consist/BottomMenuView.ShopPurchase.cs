@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using Assets.Scripts.Exert.BackSys;
 using Assets.Scripts.Often;
@@ -86,7 +86,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
         {
             var panel=PurchaseDialog(PurchaseKind(p)+" 구매");PurchaseArtwork(p,panel);
             Text("PurchaseQuestion",panel,"이 상품을 구매하시겠습니까?",60,337,820,44,29,Color.white);
-            PurchaseMoney(panel,"PurchasePrice","구매 금액",$"{p.PriceGem:N0}",397,true);
+            PurchaseMoney(panel,"PurchasePrice","구매 금액",p.PriceGem==0?"무료":$"{p.PriceGem:N0}",397,true);
             long balance=BackendGame.Instance.UserMainData.Jem;
             PurchaseMoney(panel,"PurchaseBalance","보유 보석",balance>=p.PriceGem?$"{balance:N0} → {balance-p.PriceGem:N0}":$"{balance:N0} · 보석 부족",459,false);
             MessageShopButton("CancelEquipmentPurchase",panel,"취소",80,541,365,58,CloseModal,false);

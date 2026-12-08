@@ -57,6 +57,7 @@ public static class QuickShotValidation
                 hud.SetTime(.15f,30);hud.StopTimer();Render("released-"+side);
                 hud.ShowQuickShotBonus(side,200);var motion=hud.GetComponentInChildren<QuickShotBonusMotion>();
                 Check(motion && motion.Bonus==200,"bonus title not connected");
+                Check(!motion.transform.Find("Gold Coin Flight"),"duplicate bonus coin flight exists");
                 motion.Sample(.75f);
                 Check(motion.IsShowing && motion.GetComponentsInChildren<TMP_Text>().Any(t=>t.text=="+200"),"actual bonus amount absent");
                 Check(motion.GetComponentsInChildren<Graphic>().All(g=>!g.raycastTarget),"bonus intercepts table input");

@@ -11,6 +11,17 @@ namespace Assets.Scripts.Often
     {
         public const float Aspect=16f/9f;
         Camera view;Rect originalRect;
+        bool replayView;
+        Vector2 replaySize;
+        Rect replayRect;
+        public static GameplayViewport For(Camera camera)=>camera ? camera.gameObject.scene.GetRootGameObjects().SelectMany(root=>root.GetComponentsInChildren<GameplayViewport>(true)).FirstOrDefault(v=>v.view==camera) : null;
+        public void SetReplayView(int width,int height,Rect recordedRect){replayView=true;replaySize=new Vector2(width,height);replayRect=recordedRect;Apply();}
+        public void ClearReplayView(){replayView=false;Apply();}
+        public static Rect FitReplay(int width,int height,Vector2 recordedSize,Rect recordedRect){
+            float fit=Mathf.Min(width/recordedSize.x,height/recordedSize.y);
+            float w=fit*recordedSize.x/width,h=fit*recordedSize.y/height;
+            return new Rect((1-w)*.5f+recordedRect.x*w,(1-h)*.5f+recordedRect.y*h,recordedRect.width*w,recordedRect.height*h);
+        }
         Canvas bars;readonly Image[] margins=new Image[4];
         readonly Dictionary<Canvas,CanvasState> canvases=new Dictionary<Canvas,CanvasState>();
         sealed class CanvasState {public RenderMode mode;public Camera camera;public float distance,scale;public CanvasScaler scaler;public bool scalerEnabled;}
@@ -43,7 +54,10 @@ namespace Assets.Scripts.Often
         }
         public void ApplySize(int width,int height){
             if(!view)return;
-            var rect=Fit(width,height);view.rect=rect;view.aspect=Aspect;
+            // Replay and live layout must share the camera rectangle, UI scale and margins.
+            // Otherwise replay's later camera update invalidates the UI scale calculated here.
+            var rect=replayView?FitReplay(width,height,replaySize,replayRect):Fit(width,height);
+            view.rect=rect;view.aspect=replayView?replaySize.x*replayRect.width/(replaySize.y*replayRect.height):Aspect;
             foreach(var canvas in gameObject.scene.GetRootGameObjects().SelectMany(root=>root.GetComponentsInChildren<Canvas>(true))){
                 if(!canvas||canvas==bars||!canvas.isRootCanvas||canvas.gameObject.scene!=gameObject.scene||canvas.renderMode==RenderMode.WorldSpace)continue;
                 if(!canvases.TryGetValue(canvas,out var saved)){

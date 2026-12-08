@@ -36,15 +36,18 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
             float follow = equipment.EffectiveFollow(pull);
             power = Mathf.Clamp01(power)*equipment.PowerScale;
             Vector3 forward = Assets.Scripts.Often.ElevatedCuePhysics.Direction(cueSlider.forward);
+            float elevation = Assets.Scripts.Often.ElevatedCuePhysics.Angle(forward);
             Vector3 impulse = power * (maxVelocity * cueBall.body.mass) * forward;
             Vector3 centre = cueBall.body.worldCenterOfMass;
             Vector3 offset = cueDisplacement.position - centre;
             float radius = cueBall.GetComponent<SphereCollider>().radius * Mathf.Abs(cueBall.transform.lossyScale.x);
             float contact = Mathf.Clamp01(Vector3.ProjectOnPlane(offset, forward).magnitude / Mathf.Max(radius, .001f));
+            float persistence = FollowThroughProfile.Persistence(power, contact, follow, elevation);
+            FollowThroughProfile.AdjustPowerDraw(ref offset, ref persistence, forward, radius, power);
             float blend = follow <= DefaultFollowThrough ? follow / DefaultFollowThrough : (follow - DefaultFollowThrough) / (1 - DefaultFollowThrough);
             float speed = follow <= DefaultFollowThrough ? Mathf.Lerp(1.04f, 1f, blend) : Mathf.Lerp(1f, .92f, blend);
-            return new PreviewImpulse(centre + offset * (FollowThroughProfile.SpinLeverScale(power) / speed), impulse * speed, Vector3.zero,
-                follow, FollowThroughProfile.Persistence(power, contact, follow));
+            return new PreviewImpulse(centre + offset * (FollowThroughProfile.SpinLeverScale(power, elevation) / speed), impulse * speed, Vector3.zero,
+                follow, persistence);
         }
 
         void OnDestroy()

@@ -517,9 +517,10 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Excert.Match
             //SetMatchTimeStart();            // 공뿌리기 체크
             if (!isMatchTimePlay)
             {
-                isMatchTimePlay = true;
-                // 실제 매치 시작
-                TurnChanged();
+                Assets.Scripts.Often.MatchPhaseMotion.StartOpening(() => {
+                    isMatchTimePlay = true;
+                    TurnChanged();
+                });
                 return;
             }
 

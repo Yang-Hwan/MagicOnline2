@@ -1,3 +1,4 @@
+#include "CueGemGlow.cginc"
 fixed4 TigerCueSample(float2 uv)
 {
     float2 source=uv;
@@ -24,5 +25,5 @@ fixed4 TigerCueSample(float2 uv)
     headUV.y-=breath*.005;
     source=lerp(source,headUV,head);
     if(any(source<0)||any(source>1))return 0;
-    return tex2D(_MainTex,source);
+    return CueGemGlow(source,tex2D(_MainTex,source),_TigerTime,_GlowGem,_GlowGemTint.rgb);
 }

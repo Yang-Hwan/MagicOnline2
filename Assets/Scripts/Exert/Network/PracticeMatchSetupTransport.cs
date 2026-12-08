@@ -274,8 +274,9 @@ namespace Assets.Scripts.Exert.Network
         void TryStart()
         {
             if (Session == null || !PhotonNetwork.IsMasterClient || Session.Phase != MatchStartPhase.Ready || history == null || !history.Registered) return;
-            if (!Send(StartCode, Session.MatchId)) { Session.Abort("시작 승인을 전송하지 못했습니다."); return; }
-            Session.CommitStart(PhotonNetwork.LocalPlayer.ActorNumber, Session.MatchId);
+            double presentationAt = PhotonNetwork.Time + .5;
+            if (!Send(StartCode, new object[] { Session.MatchId, presentationAt })) { Session.Abort("시작 승인을 전송하지 못했습니다."); return; }
+            Session.CommitStart(PhotonNetwork.LocalPlayer.ActorNumber, Session.MatchId, presentationAt);
         }
 
         public void OnEvent(EventData data)
@@ -338,7 +339,9 @@ namespace Assets.Scripts.Exert.Network
             {
                 if (Session.MarkSceneReady(data.Sender, ready[0], ready[1])) TryStart();
             }
-            else if (data.Code == StartCode && data.CustomData is string id) Session.CommitStart(data.Sender, id);
+            else if (data.Code == StartCode && data.CustomData is object[] start && start.Length == 2 &&
+                start[0] is string id && start[1] is double at && at <= PhotonNetwork.Time + 10 && at >= PhotonNetwork.Time - 30)
+                Session.CommitStart(data.Sender, id, at);
             else if (data.Code == AbortCode && data.CustomData as string == Session.MatchId &&
                 PhotonNetwork.CurrentRoom.Players.ContainsKey(data.Sender)) {
                     if (Results.Finished) Rematch.Close();

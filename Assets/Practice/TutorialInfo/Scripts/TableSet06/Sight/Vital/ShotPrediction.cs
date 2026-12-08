@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -142,8 +142,11 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 }
                 MarkFirstContact();
                 if(manager.FollowThroughProfileActive && strokeSpinPersistence>=0)
+                {
+                    FollowThroughProfile.PreserveRailOverspin(balls[index], collision, impactIncomingVelocity, impactIncomingSpin, radii[index]);
                     FollowThroughProfile.ApplySecondRailEnglish(ref strokeRailHits, balls[index], collision,
                         impactIncomingVelocity, impactIncomingSpin.y, radii[index]);
+                }
                 resolvedContact=true;contactReleaseSteps=Mathf.Clamp(manager.PredictionCloth.substeps,1,8);
                 return;
             }

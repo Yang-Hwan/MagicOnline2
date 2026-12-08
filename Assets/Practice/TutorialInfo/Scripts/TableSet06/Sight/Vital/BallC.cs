@@ -1,4 +1,4 @@
-using GameAudio = Assets.Scripts.Often.GameAudio;
+﻿using GameAudio = Assets.Scripts.Often.GameAudio;
 using Assets.TutorialInfo.Scripts.TableSet06.Excert.Match;
 using Assets.TutorialInfo.Scripts.TableSet06.Often;
 using System;
@@ -214,8 +214,12 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             }
             if (isCueball && strokeSpinPersistence >= 0 && physicsManager.FollowThroughProfileActive &&
                 !physicsManager.IsPracticeReplay && layer == boardLayer)
+            {
+                FollowThroughProfile.PreserveRailOverspin(body, collision, impactIncomingVelocity, impactIncomingSpin,
+                    GetComponent<SphereCollider>().radius * Mathf.Abs(transform.lossyScale.x));
                 FollowThroughProfile.ApplySecondRailEnglish(ref strokeRailHits, body, collision,
                     impactIncomingVelocity, impactIncomingSpin.y, GetComponent<SphereCollider>().radius * Mathf.Abs(transform.lossyScale.x));
+            }
             // Online adjudication records contact entry: a ball may settle without an exit event.
             if (online && isCueball)
             {

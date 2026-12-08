@@ -29,6 +29,12 @@ public static class CueAccessShopValidation
         var scene=EditorSceneManager.OpenPreviewScene("Assets/Scenes/Consist.unity");RenderTexture target=null;
         try
         {
+            foreach(var key in new[]{"WalnutHeritage","EbonySilver","RosewoodRoyal","MapleVintage","IvoryClassic"}){
+                string gameplay=DailyCueArt.ClassicPrefix+key;
+                Check(DailyCueArt.Contains(gameplay),"Classic gameplay artwork retained: "+key);
+                Check(CueShopPresentation.DisplayKey(gameplay)=="Gameplay/CueShop/Display/"+key,"Classic uses redesigned shop artwork: "+key);
+                Check(Resources.Load<Texture2D>(gameplay)&&Resources.Load<Texture2D>(CueShopPresentation.DisplayKey(gameplay)),"Both classic artwork variants exist: "+key);
+            }
             var roots=scene.GetRootGameObjects();
             var view=BottomMenuView.Install(roots.SelectMany(r=>r.GetComponentsInChildren<MainSwipe>(true)).Single());
             for(var p=view.transform;p;p=p.parent)p.gameObject.SetActive(true);

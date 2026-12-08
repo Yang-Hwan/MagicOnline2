@@ -1,0 +1,350 @@
+{
+  "mode": "built-in imagegen edit",
+  "prompt": "Edit the supplied cue image by ADDING spectacular premium fantasy shop-display visual effects. The physical cue must remain EXACTLY unchanged: same distinctive subject, geometry, ornaments, colors, materials, angle, proportions, full shaft and left-butt/right-tip orientation. Do not redesign or conceal any part of the product. Effects should be richly luminous, vivid and elaborate, occupying open space above/below and curling around the cue with several graceful interwoven trails. Make the presentation notably more glamorous and exciting. Use saturated luminous cores, small crisp bright sparkles, and localized soft colored bloom narrowly hugging the light lines. Maintain large genuinely transparent gaps between effects so the physical cue remains sharply readable on black AND dark green. Absolutely NO broad white/gray fog, smoky milky veil, flat background or washed-out matte. Keep all effects inside the frame. True transparent PNG, wide 3:1 composition. No text, border or watermark. Theme-specific effects: ",
+  "notes": "Theme-specific effects added to the identity-matched display artwork. Gameplay sprites and Unity metadata unchanged. SapphirePrism received a second imagegen pass to remove broad pale haze.",
+  "images": [
+    {
+      "key": "SteamLegend",
+      "theme": "Amber-gold rails of light sweeping from the locomotive wheels along the wooden shaft, flying ember sparks, tiny glowing brass gear silhouettes and a compact golden steam curl over the chimney. Energetic vintage railway magic.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/SteamLegend.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/SteamLegend.png",
+      "sha256": "b12c2c81bb175e63261d2a92600275934f447d8faa5cc731cd3703b44d5c5e54",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "HyperExpress",
+      "theme": "Electric cyan and white aerodynamic speed trails looping around the train nose then streaming along the shaft, crisp blue streaks and star glints, futuristic high-speed motion.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/HyperExpress.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/HyperExpress.png",
+      "sha256": "8ae1432af447b9bd742c70bfeb17bf91eccaf262b33e02e53eed04792dead369",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "DarkKnight",
+      "theme": "Sharp amber-yellow energy arcs around the black bat-shaped handle, angular golden streaks and a few dark metallic bat silhouettes edged in amber, dramatic heroic contrast.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/DarkKnight.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/DarkKnight.png",
+      "sha256": "79b1327431b49a71ca9e1a1cf6d6b5633eeb4c725574d4c24c19d25689431dea",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "LunarMystique",
+      "theme": "Opalescent lilac and icy blue moonlight ribbons spiraling around the unicorn and shaft, a delicate luminous crescent behind the handle, crystalline stars and tiny silver motes.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/LunarMystique.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/LunarMystique.png",
+      "sha256": "493f6b60b6a20b1b8d6a6ce5ef357488499848807141eee9d1c727b58248dc4d",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "VenusBloom",
+      "theme": "Rose-gold and aqua flowing silk-like light ribbons, small pearly bubbles, a few pink rose petals and jewel glints around the goddess and shell, elegant luminous romance.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/VenusBloom.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/VenusBloom.png",
+      "sha256": "f8a079493581b328b7160d55e1ec2459a6ed9bafb00b381bc5527f7b63c94939",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "CheerBlue",
+      "theme": "Bright cobalt and cyan celebratory curling light trails, small yellow stars and blue confetti, energetic cheering spark bursts around the megaphone.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/CheerBlue.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/CheerBlue.png",
+      "sha256": "2f402d4f6d9e197245b56d3d0e38176e17a76dfa30adc5bf0629a93b2cf1a993",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "CheerGreen",
+      "theme": "Emerald and lime celebratory light trails, gold victory sparks and small green confetti, bright triumphant energy around the V emblem.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/CheerGreen.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/CheerGreen.png",
+      "sha256": "c3bfa36ad1a7831c1d19ab3f9543346f6b3e6152c9b96c781f506461aff4a2e0",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "CheerPurple",
+      "theme": "Violet and magenta celebratory light ribbons, bright gold star sparks and purple confetti, joyful star-themed energy.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/CheerPurple.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/CheerPurple.png",
+      "sha256": "fdeae0bd818e4e07146e36c0814aacbb8bd48c5a0e713ac24e25385105b608ac",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "CheerRed",
+      "theme": "Scarlet and orange celebratory light trails, fiery gold stars and red confetti, enthusiastic cheering energy.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/CheerRed.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/CheerRed.png",
+      "sha256": "5f1e7137f654c9de3a224836f651d2a3152fc844f4314bbf8350bbefe04ae11b",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "CheerYellow",
+      "theme": "Golden yellow and orange celebratory light trails, sunburst sparkles, blue and gold confetti, cheerful sunshine energy.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/CheerYellow.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/CheerYellow.png",
+      "sha256": "3f2cd1d98d89e87130a58748d8a3bb783cb648a47eb553533d1cf92a0cec9f1c",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "GiftParade",
+      "theme": "Colorful festive light ribbons of red gold cyan green and pink, small floating gift-box silhouettes and confetti stars, vivid celebratory sparkle.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/GiftParade.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/GiftParade.png",
+      "sha256": "6a83b93d55fac5a713a082826a650789c011aeb6c6fca20a686c362603233a28",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "SignatureInk",
+      "theme": "Elegant flowing emerald and gold calligraphic light strokes unfurling from the fountain-pen nib along the shaft, tiny gold ink droplets and star glints. No readable writing.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/SignatureInk.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/SignatureInk.png",
+      "sha256": "50c771633473958511b4b59467759ded039514789a8b1629c6e6829de6fbabe6",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "Pulsar",
+      "theme": "Intertwined electric RED and BLUE lightning branches from the silver energy-cell handle streaming toward the tip, violet intersections, crisp sparks and fine orbital trails.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/Pulsar.png",
+      "gameplayReference": "Assets/Resources/Gameplay/ShopCues/Pulsar.png",
+      "sha256": "61c62949b7b05d6f32f2614663f867552b337b3580a2b0406dcb154d5352a7e0",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "IonStriker",
+      "theme": "Cyan ion plasma rings around the mechanical joints, electric teal arcs from the energy chamber to tip, bright tiny particles and futuristic geometric energy lines.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/IonStriker.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/IonStriker.png",
+      "sha256": "dc606936e41236147159b207f99c9a26d6402f9611cd4d75a606dfb10a60341e",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "SilverCyborg",
+      "theme": "Electric ice-blue circuitry trails with a vivid red scanning streak near the red eye, metallic glints and blue sparks, powerful cybernetic energy.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/SilverCyborg.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/SilverCyborg.png",
+      "sha256": "72e0013ed5f0f16f9d1a502e38ed28c60dc5d829f519b73914936ec73bd4fd38",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "OceanSovereign",
+      "theme": "Translucent SATURATED turquoise wave ribbons sweeping behind the trident and along shaft, crisp water curls, droplets and pearly blue glints, majestic ocean energy.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/OceanSovereign.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/OceanSovereign.png",
+      "sha256": "ccd68e2974e6e2a0e92bb465d78a43ebfd1a89954003aa0659b21c0c5a8528bb",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "RoyalJoust",
+      "theme": "Regal gold and crimson sweeping light ribbons, tiny golden heraldic sparkles and floating red pennant shapes, noble tournament energy.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/RoyalJoust.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/RoyalJoust.png",
+      "sha256": "208d93e570bc5c34e8e3a0353f9738708bd00a81e5e7e3c05db54a2d595a6354",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "BlossomGarden",
+      "theme": "Elegant pink and warm gold luminous vines curling around the bouquet and shaft, a few airborne rose petals, tiny pearl glints and sparkling pollen.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/BlossomGarden.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/BlossomGarden.png",
+      "sha256": "c33bf13c7e7793d0e9963aeeb2a34fe4da8e07fe5a6134840cdd9a40a8ee2140",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "AbyssalSoul",
+      "theme": "Vivid emerald ghost-fire tongues around skull and bone-held gem, sharp green spectral trails along shaft, tiny green embers and dark purple sparks, ominous enchanted aura.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/AbyssalSoul.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/AbyssalSoul.png",
+      "sha256": "5052110d63b4750a016cb47929bead7b33940d4638c663e47d7541b494e0cadf",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "GoldenTiger",
+      "theme": "Golden claw-slash energy streaks, flowing amber light ribbons and fiery gold sparks around the tiger, a subtle small luminous tiger-stripe echo behind it.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/GoldenTiger.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/GoldenTiger.png",
+      "sha256": "ff8e82663be5b7fb4b2d25b08ad2879a8aff2b2c8d045f772e2530736b080606",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "AzureDragon",
+      "theme": "Cobalt and cyan dragon-energy ribbons spiraling behind the sculpted dragon, crisp blue lightning, floating aqua droplets and gold glints around its pearl.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/AzureDragon.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/AzureDragon.png",
+      "sha256": "ffe1fc146fd7cc5621512b8445b6e8a7bce4a421e3bebb2aa561a90869e5572b",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "AmberNoir",
+      "theme": "Rich amber and warm gold slender flowing light ribbons, jewel-like orange glints and small golden motes, luxurious warm dark contrast.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/AmberNoir.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/AmberNoir.png",
+      "sha256": "504c0b35f8da711afa9895e87562860bf7ea66818dc8c344bfe5013c334657ae",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "TropicalJade",
+      "theme": "Emerald and turquoise flowing light trails, tiny tropical leaf silhouettes and warm gold sparks, fresh luminous jade atmosphere.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/TropicalJade.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/TropicalJade.png",
+      "sha256": "0d563397d5cc36439ff40d1e7bf755b94e0f4d31c3b69f836f038f9f91ad6f75",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "AurumClassic",
+      "theme": "Luxurious looping gold light filaments, bright golden starbursts and fine gold dust sparks, polished metallic bloom localized only to light lines.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/AurumClassic.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/AurumClassic.png",
+      "sha256": "9f83372610b5690f017828d0bada39735693d6a482010fdd7b06ce54b174d0a5",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "PearlDawn",
+      "theme": "Iridescent pink lilac and pearl-white thin light ribbons, small pearl bubbles and rose-gold star glints, luminous dawn elegance.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/PearlDawn.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/PearlDawn.png",
+      "sha256": "89efe472bc85907831ed542273e73fe1570424c5bb228bfb9dfe05f5817daf47",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "MidnightLapis",
+      "theme": "Deep sapphire and silver constellation trails, crisp blue stars and fine golden celestial motes, luminous midnight atmosphere.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/MidnightLapis.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/MidnightLapis.png",
+      "sha256": "fb8128450237f7366a7efe0cda4a9a0f38ad9c57a2aa2e581faa18d369a52507",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "SapphirePrism",
+      "theme": "Electric sapphire-blue prism light rays and looping blue trails, small floating faceted crystal shards and sharp white-blue jewel glints.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/SapphirePrism.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/SapphirePrism.png",
+      "sha256": "4c4b6ad0005e790e63531cc4aa7c0e012a70e2e8cdd2eec7e0162b52c3b27768",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "VioletStorm",
+      "theme": "Strong violet and magenta branching lightning wrapping around orb and shaft, sharp purple crystal sparks and fine silver arc trails, vivid storm energy.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/VioletStorm.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/VioletStorm.png",
+      "sha256": "d5fc7f8eaa68242555b98d14c6c0453d804f3b0ec12b967766f135a9a5df8e63",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "PhotonEdge",
+      "theme": "Brilliant cyan photon ribbons orbiting the lightsaber shaft, sharp white-cyan electric sparks, tiny blue lens glints and energetic light sweeps.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/PhotonEdge.png",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/PhotonEdge.png",
+      "sha256": "678594c27083dba6cbfe3e83545f1f31ae47660c9daaac4efe41c518837d1b27",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "Inferno",
+      "theme": "Intense red-orange molten lava trails erupting from the handle fissures, curved tongues of fire streaming toward the tip, golden embers and sharp fiery sparks. Ruby glows brightly, volcanic black armor remains crisply visible. Elaborate energetic inferno magic, no broad smoky cloud.",
+      "prompt": "Use case: precise-object-edit. Edit target: supplied billiards cue display. Preserve exactly the entire physical cue, its silhouette, ornaments, materials, colors, angle and left-handle/right-tip orientation. Add spectacular premium fantasy shop-display effects around it, flowing above and below the cue. Sharp bright saturated light cores, elegant interwoven arcs, sparkling details, localized colored bloom. Large truly transparent gaps between effects. No white or gray haze, no smoke veil, no opaque black matte, no background, text, borders or watermark. Entire cue and effects inside wide 3:1 transparent PNG canvas. Theme: Intense red-orange molten lava trails erupting from the handle fissures, curved tongues of fire streaming toward the tip, golden embers and sharp fiery sparks. Ruby glows brightly, volcanic black armor remains crisply visible. Elaborate energetic inferno magic, no broad smoky cloud.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/Inferno.png",
+      "gameplayReference": "Assets/Resources/Gameplay/ShopCues/Inferno.png",
+      "sha256": "e1087131c4394d8f686cb6595260e0ea474c10834d0e3413aed9259254ed8cf0",
+      "size": [
+        2172,
+        724
+      ]
+    },
+    {
+      "key": "Huntsman",
+      "theme": "Elegant amber-gold and forest-emerald hunter spirit trails flowing from the stag medallion along the wooden shaft, several small glowing oak leaves and floating feather accents, fine golden sparks and a subtle luminous antler outline behind the handle. Rich enchanted woodland atmosphere. Keep braided brown leather, bronze stag medallion, buckle and wooden shaft perfectly recognizable.",
+      "prompt": "Use case: precise-object-edit. Edit target: supplied billiards cue display. Preserve exactly the entire physical cue, its silhouette, ornaments, materials, colors, angle and left-handle/right-tip orientation. Add spectacular premium fantasy shop-display effects around it, flowing above and below the cue. Sharp bright saturated light cores, elegant interwoven arcs, sparkling details, localized colored bloom. Large truly transparent gaps between effects. No white or gray haze, no smoke veil, no opaque black matte, no background, text, borders or watermark. Entire cue and effects inside wide 3:1 transparent PNG canvas. Theme: Elegant amber-gold and forest-emerald hunter spirit trails flowing from the stag medallion along the wooden shaft, several small glowing oak leaves and floating feather accents, fine golden sparks and a subtle luminous antler outline behind the handle. Rich enchanted woodland atmosphere. Keep braided brown leather, bronze stag medallion, buckle and wooden shaft perfectly recognizable.",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/Huntsman.png",
+      "gameplayReference": "Assets/Resources/Gameplay/ShopCues/Huntsman.png",
+      "sha256": "4b7be4092e17372ef8b86bc71747447056839fd9edd752aa00d568da251b7213",
+      "size": [
+        2172,
+        724
+      ]
+    }
+  ]
+}

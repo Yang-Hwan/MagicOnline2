@@ -92,11 +92,6 @@ public class ShopEditModel(Database db, ShopImages images) : PageModel
     {
         if(!CanEdit) return Forbid(AdminSecurity.Scheme);
         var p=Input;
-        if(p.Kind=="Cue" && new[]{"S","A","B","C"}.Contains(p.Grade)) {
-            int min=Assets.Scripts.Prack.BackSys.GameData.CueAbilitySettings.GradeMinimum(p.Grade);
-            int max=Assets.Scripts.Prack.BackSys.GameData.CueAbilitySettings.GradeMaximum(p.Grade);
-            p.Initial=Enumerable.Repeat(min,5).ToArray();p.Maximum=Enumerable.Repeat(max,5).ToArray();
-        }
         p.Thumbnail = string.IsNullOrWhiteSpace(p.Thumbnail) ? null : p.Thumbnail.Trim();
         if(!ShopModel.Kinds.ContainsKey(p.Kind)) return BadRequest();
         string? error=p.Kind switch {

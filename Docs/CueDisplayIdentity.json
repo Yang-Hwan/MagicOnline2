@@ -1,0 +1,182 @@
+{
+  "mode": "built-in imagegen edit",
+  "prompt": "Create a shop display rendering of the EXACT billiards cue in the supplied gameplay sprite. This reference is the authoritative product design, not loose inspiration. Preserve every defining silhouette, recognizable sculpted subject, structural parts, original colors, handle ornaments, shaft pattern and materials. Do NOT replace the handle with a generic gem cylinder. Do NOT add flowers, ribbons, gold filigree or extra jewels unless present. The only changes are presentation: place the complete cue diagonally rising 12 degrees from large butt at lower left to narrow tip at upper right; mild three-quarter product perspective; tasteful specular highlights and very sparse small colored sparkles. The physical object must immediately match the gameplay sprite. Keep the whole cue visible, long slim proportions, centered on a wide 3:1 transparent canvas. Crisp clean cutout on real alpha transparency, no floor/background, no fog, no smoke or broad glow, no text. Preserve the distinctive handle object particularly accurately.",
+  "notes": "Gameplay reference is authoritative. Preserve recognizable silhouette, palette and structural ornaments; change presentation only. SteamLegend retains a small chimney steam puff; Pulsar reverses reference orientation to put butt left. PearlDawn uses solid-object-only cutout without effects.",
+  "images": [
+    {
+      "key": "SteamLegend",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/SteamLegend.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/SteamLegend.png",
+      "sha256": "e66a9da2649e626b1e5f07280e5eaa3e9aafc6e6e35c8a690bf5adb58e4202ce"
+    },
+    {
+      "key": "HyperExpress",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/HyperExpress.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/HyperExpress.png",
+      "sha256": "6ccf3492d5a278eb78e6c4a80341c79d77543ad25be19ded7410b34bda62f2d4"
+    },
+    {
+      "key": "DarkKnight",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/DarkKnight.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/DarkKnight.png",
+      "sha256": "9837d2e275819e5f20080090a35e5891e40d57f578ca706bf52daa1e9332aa9a"
+    },
+    {
+      "key": "LunarMystique",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/LunarMystique.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/LunarMystique.png",
+      "sha256": "9466aba9e35801632120ba38c283df3d4280bc4b53b8eebd00dc003369904f39"
+    },
+    {
+      "key": "VenusBloom",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/VenusBloom.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/VenusBloom.png",
+      "sha256": "a74893f938d40b8995a5fd081ea849008bba89fb6856b406cee1cd9c7197ec1b"
+    },
+    {
+      "key": "CheerBlue",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/CheerBlue.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/CheerBlue.png",
+      "sha256": "3843d91e903e3e2e56367c84146b8695db96d690f1a28f61f096e35862523f7e"
+    },
+    {
+      "key": "CheerGreen",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/CheerGreen.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/CheerGreen.png",
+      "sha256": "ae546305d8ad0c1d52d65daf0af966f4978a3f4e12097c9c60fcebed211f074e"
+    },
+    {
+      "key": "CheerPurple",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/CheerPurple.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/CheerPurple.png",
+      "sha256": "ff22c816b86d18a304880987044d7511d0cdc28e65c7f40fa403f8b96eba309a"
+    },
+    {
+      "key": "CheerRed",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/CheerRed.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/CheerRed.png",
+      "sha256": "31ecbfe86566a6507854b38fe05a07302e1f67c79fd6c100ccec253d1807d468"
+    },
+    {
+      "key": "CheerYellow",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/CheerYellow.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/CheerYellow.png",
+      "sha256": "1c87e215f9612a1a29a48100738ceec6d5f333a9852122d40b0b6d1bbd819db4"
+    },
+    {
+      "key": "GiftParade",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/GiftParade.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/GiftParade.png",
+      "sha256": "62d1bce1e6eb807a570869012bee25658d302907a06e2446f5eeda64f20e457d"
+    },
+    {
+      "key": "SignatureInk",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/SignatureInk.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/SignatureInk.png",
+      "sha256": "e4a282c7144dc61d8facd7518a631b713b4830e4df1c23dfc34762bba9d5495c"
+    },
+    {
+      "key": "Pulsar",
+      "gameplayReference": "Assets/Resources/Gameplay/ShopCues/Pulsar.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/Pulsar.png",
+      "sha256": "07bc33aaa83e1aa4d6d909b6252bb274d91d21f5393d67ce1734df66a516cc8b"
+    },
+    {
+      "key": "IonStriker",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/IonStriker.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/IonStriker.png",
+      "sha256": "d7925a2837d13efab507eb47ac177ef601da234afc898a5eefe76efacad8f807"
+    },
+    {
+      "key": "SilverCyborg",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/SilverCyborg.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/SilverCyborg.png",
+      "sha256": "d7d5699d18f79acd5ad5dc6620cb23fdfae799a185e94ad4ea5fd271099e66a6"
+    },
+    {
+      "key": "OceanSovereign",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/OceanSovereign.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/OceanSovereign.png",
+      "sha256": "ee708c9eb717e96598b7df41ea0eeaa43a749b1410c7bb3569a838069c519890"
+    },
+    {
+      "key": "RoyalJoust",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/RoyalJoust.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/RoyalJoust.png",
+      "sha256": "0ae4eec346243630a7c6baed4139241692f0766f9513402bc6cbb523c7a963f8"
+    },
+    {
+      "key": "BlossomGarden",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/BlossomGarden.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/BlossomGarden.png",
+      "sha256": "fca049cd3241d220a467f170ce438d9528d41e5c5f2608444f662a1ce949d261"
+    },
+    {
+      "key": "AbyssalSoul",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/AbyssalSoul.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/AbyssalSoul.png",
+      "sha256": "c1e90242aca9d9e652a9e2b299d0534dfa5c7998981fa328a8db366286f93b21"
+    },
+    {
+      "key": "GoldenTiger",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/GoldenTiger.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/GoldenTiger.png",
+      "sha256": "d87f938bc49910dc25c8dc776911ac131b6a093e9399b8d6cc5f7c4dd88aa5e8"
+    },
+    {
+      "key": "AzureDragon",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/AzureDragon.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/AzureDragon.png",
+      "sha256": "3f212bbb5e8c7f2d0e770003231f72383cbb0bda140c2d447d2fd2b95e3e1651"
+    },
+    {
+      "key": "AmberNoir",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/AmberNoir.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/AmberNoir.png",
+      "sha256": "487ff1395d09318063b7f6e77e0085f7e282b1ee61d68d2354f07fc71af3c51d"
+    },
+    {
+      "key": "TropicalJade",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/TropicalJade.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/TropicalJade.png",
+      "sha256": "c92775a90fe3c2888e8c6b99e1dc612a5cfde230d2105fffbed3b17514f04202"
+    },
+    {
+      "key": "AurumClassic",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/AurumClassic.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/AurumClassic.png",
+      "sha256": "8e4679508a1c68ef0f9a389b6d0dc491ec37bc2d6feb23c85a9073b231d9de7a"
+    },
+    {
+      "key": "PearlDawn",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/PearlDawn.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/PearlDawn.png",
+      "sha256": "770862977251051ec87e7ef39d3df3dcf5a0f841869a2e52227499f93579926b"
+    },
+    {
+      "key": "MidnightLapis",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/MidnightLapis.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/MidnightLapis.png",
+      "sha256": "3dd1d48e3b0c66408c9addd02d20636847efa8b10f42154249141fcf84f6761f"
+    },
+    {
+      "key": "SapphirePrism",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/SapphirePrism.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/SapphirePrism.png",
+      "sha256": "d31b0b081a130bdd5591f559780b35c09a8d5b3709d1e5d44d2a64bec20da2f5"
+    },
+    {
+      "key": "VioletStorm",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/VioletStorm.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/VioletStorm.png",
+      "sha256": "d66618c1f7fb1ba1144f15fd1b33be80dd095ff1876a810ae1727ef7381ce292"
+    },
+    {
+      "key": "PhotonEdge",
+      "gameplayReference": "Assets/Resources/Gameplay/DailyCues20261126/PhotonEdge.png",
+      "display": "Assets/Resources/Gameplay/CueShop/Display/PhotonEdge.png",
+      "sha256": "15872de34ff9949895c073bff96d820e4af622ff6545cb71fcb1ca49a50ec331"
+    }
+  ],
+  "supersededBy": "CueDisplayFlair.json"
+}

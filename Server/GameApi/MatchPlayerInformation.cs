@@ -21,7 +21,7 @@ public sealed class MatchPlayerInformation(Database db, MatchEquipment equipment
     {
         if (seat is < 0 or > 1) throw new ApiFault(400, "InvalidSeat");
         var snapshot = await equipment.Read(id, caller); // Never expose arbitrary users or their private inventories.
-        var gear = snapshot.Players[seat];
+        var gear = snapshot.ForShot(seat,int.MaxValue);
         return await Profile(gear);
     }
     public async Task<MatchPlayerInfo> ReadGuild(Guid guild,Guid target,Guid caller)

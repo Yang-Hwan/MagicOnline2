@@ -28,7 +28,7 @@ public static class GameAudioValidation
             int checkedClips = 0;
             foreach (SoundCue cue in Enum.GetValues(typeof(SoundCue)))
             {
-                bool variants = cue == SoundCue.Ball || cue == SoundCue.Cushion || cue >= SoundCue.Anger;
+                bool variants = cue == SoundCue.Ball || cue == SoundCue.Cushion || (cue >= SoundCue.Anger && cue <= SoundCue.Relief);
                 if (variants) for (int i = 1; i <= 3; i++) Check(cue + "_" + i, ref checkedClips);
                 else Check(cue.ToString(), ref checkedClips);
             }

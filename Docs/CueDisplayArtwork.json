@@ -39,7 +39,7 @@
     "name": "헌츠맨",
     "grade": "C",
     "display": "Gameplay/CueShop/Display/Huntsman",
-    "theme": "hunter's rugged wood grip with braided brown leather and small bronze fittings"
+    "theme": "Elegant amber-gold and forest-emerald hunter spirit trails flowing from the stag medallion along the wooden shaft, several small glowing oak leaves and floating feather accents, fine golden sparks and a subtle luminous antler outline behind the handle. Rich enchanted woodland atmosphere. Keep braided brown leather, bronze stag medallion, buckle and wooden shaft perfectly recognizable."
   },
   {
     "key": "Seraphim",
@@ -53,77 +53,77 @@
     "name": "앰버 느와르",
     "grade": "B",
     "display": "Gameplay/CueShop/Display/AmberNoir",
-    "theme": "faceted amber gem handle, black body and warm flowing golden amber light"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Rich amber and warm gold slender flowing light ribbons, jewel-like orange glints and small golden motes, luxurious warm dark contrast."
   },
   {
     "key": "MidnightLapis",
     "name": "미드나잇 라피스",
     "grade": "B",
     "display": "Gameplay/CueShop/Display/MidnightLapis",
-    "theme": "midnight blue lapis handle, dark navy shaft, tiny gold stars"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Deep sapphire and silver constellation trails, crisp blue stars and fine golden celestial motes, luminous midnight atmosphere."
   },
   {
     "key": "TropicalJade",
     "name": "트로피컬 제이드",
     "grade": "B",
     "display": "Gameplay/CueShop/Display/TropicalJade",
-    "theme": "bright tropical jade green gemstones, green-gold elegant light"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Emerald and turquoise flowing light trails, tiny tropical leaf silhouettes and warm gold sparks, fresh luminous jade atmosphere."
   },
   {
     "key": "PearlDawn",
     "name": "펄 던",
     "grade": "B",
     "display": "Gameplay/CueShop/Display/PearlDawn",
-    "theme": "pearl-white iridescent handle, rosy dawn gold light"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Iridescent pink lilac and pearl-white thin light ribbons, small pearl bubbles and rose-gold star glints, luminous dawn elegance."
   },
   {
     "key": "CheerPurple",
     "name": "치어 퍼플",
     "grade": "B",
     "display": "Gameplay/CueShop/Display/CheerPurple",
-    "theme": "playful purple ribbons and festive purple glow, elegant narrow cue"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Violet and magenta celebratory light ribbons, bright gold star sparks and purple confetti, joyful star-themed energy."
   },
   {
     "key": "CheerGreen",
     "name": "치어 그린",
     "grade": "B",
     "display": "Gameplay/CueShop/Display/CheerGreen",
-    "theme": "playful green ribbons and festive green glow, elegant narrow cue"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Emerald and lime celebratory light trails, gold victory sparks and small green confetti, bright triumphant energy around the V emblem."
   },
   {
     "key": "CheerYellow",
     "name": "치어 옐로",
     "grade": "B",
     "display": "Gameplay/CueShop/Display/CheerYellow",
-    "theme": "playful yellow ribbons and festive yellow glow, elegant narrow cue"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Golden yellow and orange celebratory light trails, sunburst sparkles, blue and gold confetti, cheerful sunshine energy."
   },
   {
     "key": "CheerBlue",
     "name": "치어 블루",
     "grade": "B",
     "display": "Gameplay/CueShop/Display/CheerBlue",
-    "theme": "playful blue ribbons and festive blue glow, elegant narrow cue"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Bright cobalt and cyan celebratory curling light trails, small yellow stars and blue confetti, energetic cheering spark bursts around the megaphone."
   },
   {
     "key": "CheerRed",
     "name": "치어 레드",
     "grade": "B",
     "display": "Gameplay/CueShop/Display/CheerRed",
-    "theme": "playful red ribbons and festive red glow, elegant narrow cue"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Scarlet and orange celebratory light trails, fiery gold stars and red confetti, enthusiastic cheering energy."
   },
   {
     "key": "SignatureInk",
     "name": "시그니처 만년필",
     "grade": "B",
     "display": "Gameplay/CueShop/Display/SignatureInk",
-    "theme": "black and gold luxury fountain pen inspired handle, delicate swirling ink flourishes"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Elegant flowing emerald and gold calligraphic light strokes unfurling from the fountain-pen nib along the shaft, tiny gold ink droplets and star glints. No readable writing."
   },
   {
     "key": "GiftParade",
     "name": "기프트 퍼레이드",
     "grade": "B",
     "display": "Gameplay/CueShop/Display/GiftParade",
-    "theme": "small colorful gift ribbons and red-gold festive handle"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Colorful festive light ribbons of red gold cyan green and pink, small floating gift-box silhouettes and confetti stars, vivid celebratory sparkle."
   },
   {
     "key": "RainbowAurora",
@@ -137,14 +137,14 @@
     "name": "블라썸 가든",
     "grade": "B",
     "display": "Gameplay/CueShop/Display/BlossomGarden",
-    "theme": "garden flowers clustered at grip, gentle pink green floral trails"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Elegant pink and warm gold luminous vines curling around the bouquet and shaft, a few airborne rose petals, tiny pearl glints and sparkling pollen."
   },
   {
     "key": "RoyalJoust",
     "name": "로열 마상창",
     "grade": "B",
     "display": "Gameplay/CueShop/Display/RoyalJoust",
-    "theme": "royal tournament gold and crimson ornate lance-inspired grip but unmistakable billiards cue with small leather tip"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Regal gold and crimson sweeping light ribbons, tiny golden heraldic sparkles and floating red pennant shapes, noble tournament energy."
   },
   {
     "key": "BlossomEntwine",
@@ -172,7 +172,7 @@
     "name": "바이올렛 스톰",
     "grade": "A",
     "display": "Gameplay/CueShop/Display/VioletStorm",
-    "theme": "violet gemstone grip, metallic black silver shaft with purple lightning filaments"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Strong violet and magenta branching lightning wrapping around orb and shaft, sharp purple crystal sparks and fine silver arc trails, vivid storm energy."
   },
   {
     "key": "FrostBloom",
@@ -193,42 +193,42 @@
     "name": "포톤 광선검",
     "grade": "A",
     "display": "Gameplay/CueShop/Display/PhotonEdge",
-    "theme": "sleek futuristic photon cyan light shaft, mechanical silver black grip, thin luminous cyan beam retaining billiards tip"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Brilliant cyan photon ribbons orbiting the lightsaber shaft, sharp white-cyan electric sparks, tiny blue lens glints and energetic light sweeps."
   },
   {
     "key": "SteamLegend",
     "name": "스팀 레전드",
     "grade": "A",
     "display": "Gameplay/CueShop/Display/SteamLegend",
-    "theme": "ornate brass steampunk mechanism handle with gears and pipes, warm copper shaft, no smoke"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Amber-gold rails of light sweeping from the locomotive wheels along the wooden shaft, flying ember sparks, tiny glowing brass gear silhouettes and a compact golden steam curl over the chimney. Energetic vintage railway magic."
   },
   {
     "key": "HyperExpress",
     "name": "하이퍼 익스프레스",
     "grade": "A",
     "display": "Gameplay/CueShop/Display/HyperExpress",
-    "theme": "streamlined blue silver high speed train mechanical grip, speed light trails"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Electric cyan and white aerodynamic speed trails looping around the train nose then streaming along the shaft, crisp blue streaks and star glints, futuristic high-speed motion."
   },
   {
     "key": "SapphirePrism",
     "name": "사파이어 프리즘",
     "grade": "A",
     "display": "Gameplay/CueShop/Display/SapphirePrism",
-    "theme": "large faceted blue sapphire grip and long crystalline blue shaft, floating small sapphire shards and sparkles"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Electric sapphire-blue prism light rays and looping blue trails, small floating faceted crystal shards and sharp white-blue jewel glints."
   },
   {
     "key": "IonStriker",
     "name": "이온 스트라이커",
     "grade": "A",
     "display": "Gameplay/CueShop/Display/IonStriker",
-    "theme": "science fiction cyan plasma glass tube with orange LEDs and two metallic ion rings, blue energy"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Cyan ion plasma rings around the mechanical joints, electric teal arcs from the energy chamber to tip, bright tiny particles and futuristic geometric energy lines."
   },
   {
     "key": "AurumClassic",
     "name": "아우룸 골드",
     "grade": "A",
     "display": "Gameplay/CueShop/Display/AurumClassic",
-    "theme": "luxurious engraved golden classic handle and gilded black shaft, elegant gold sparkles"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Luxurious looping gold light filaments, bright golden starbursts and fine gold dust sparks, polished metallic bloom localized only to light lines."
   },
   {
     "key": "PhoenixRebirth",
@@ -242,7 +242,7 @@
     "name": "루나 미스틱",
     "grade": "A",
     "display": "Gameplay/CueShop/Display/LunarMystique",
-    "theme": "silver crescent moon and luminous pale violet lunar gemstone, starlight"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Opalescent lilac and icy blue moonlight ribbons spiraling around the unicorn and shaft, a delicate luminous crescent behind the handle, crystalline stars and tiny silver motes."
   },
   {
     "key": "CosmicSovereign",
@@ -256,21 +256,21 @@
     "name": "비너스 블룸",
     "grade": "A",
     "display": "Gameplay/CueShop/Display/VenusBloom",
-    "theme": "elegant divine floral gold handle with pink rose and soft pink luminous trails"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Rose-gold and aqua flowing silk-like light ribbons, small pearly bubbles, a few pink rose petals and jewel glints around the goddess and shell, elegant luminous romance."
   },
   {
     "key": "GoldenTiger",
     "name": "황금 호랑이",
     "grade": "A",
     "display": "Gameplay/CueShop/Display/GoldenTiger",
-    "theme": "majestic golden tiger head at handle, gold striped ornaments and warm gold aura"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Golden claw-slash energy streaks, flowing amber light ribbons and fiery gold sparks around the tiger, a subtle small luminous tiger-stripe echo behind it."
   },
   {
     "key": "AzureDragon",
     "name": "청룡",
     "grade": "A",
     "display": "Gameplay/CueShop/Display/AzureDragon",
-    "theme": "azure blue eastern dragon coiled at handle, bright blue gold scales and blue energy"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Cobalt and cyan dragon-energy ribbons spiraling behind the sculpted dragon, crisp blue lightning, floating aqua droplets and gold glints around its pearl."
   },
   {
     "key": "CelestialGoddess",
@@ -284,7 +284,7 @@
     "name": "어비스 소울",
     "grade": "S",
     "display": "Gameplay/CueShop/Display/AbyssalSoul",
-    "theme": "silver horned skull handle with green glowing eyes, bat-wing filigree, emerald soul gem, green ghostly flames"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Vivid emerald ghost-fire tongues around skull and bone-held gem, sharp green spectral trails along shaft, tiny green embers and dark purple sparks, ominous enchanted aura."
   },
   {
     "key": "OlympianThunder",
@@ -298,7 +298,7 @@
     "name": "오션 소버린",
     "grade": "S",
     "display": "Gameplay/CueShop/Display/OceanSovereign",
-    "theme": "majestic ocean blue sea-dragon grip and trident ornament, translucent curling blue wave and droplets"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Translucent SATURATED turquoise wave ribbons sweeping behind the trident and along shaft, crisp water curls, droplets and pearly blue glints, majestic ocean energy."
   },
   {
     "key": "InfernalDemon",
@@ -312,14 +312,14 @@
     "name": "다크 나이트",
     "grade": "S",
     "display": "Gameplay/CueShop/Display/DarkKnight",
-    "theme": "black armored knight helmet at handle and silver bat-like filigree, dark violet energy"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Sharp amber-yellow energy arcs around the black bat-shaped handle, angular golden streaks and a few dark metallic bat silhouettes edged in amber, dramatic heroic contrast."
   },
   {
     "key": "SilverCyborg",
     "name": "실버 사이보그",
     "grade": "S",
     "display": "Gameplay/CueShop/Display/SilverCyborg",
-    "theme": "silver futuristic cyborg armored handle, luminous cool blue circuits"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Electric ice-blue circuitry trails with a vivid red scanning streak near the red eye, metallic glints and blue sparks, powerful cybernetic energy."
   },
   {
     "key": "CrimsonFlame",
@@ -347,6 +347,13 @@
     "name": "펄서",
     "grade": "S",
     "display": "Gameplay/CueShop/Display/Pulsar",
-    "theme": "mechanical black gold glass chamber handle with separate red and blue lightning within, pulsing red blue energy"
+    "theme": "Faithful gameplay cue shape with premium luminous display effects: Intertwined electric RED and BLUE lightning branches from the silver energy-cell handle streaming toward the tip, violet intersections, crisp sparks and fine orbital trails."
+  },
+  {
+    "key": "Inferno",
+    "name": "인페르노",
+    "grade": "A",
+    "display": "Gameplay/CueShop/Display/Inferno",
+    "theme": "Intense red-orange molten lava trails erupting from the handle fissures, curved tongues of fire streaming toward the tip, golden embers and sharp fiery sparks. Ruby glows brightly, volcanic black armor remains crisply visible. Elaborate energetic inferno magic, no broad smoky cloud."
   }
 ]

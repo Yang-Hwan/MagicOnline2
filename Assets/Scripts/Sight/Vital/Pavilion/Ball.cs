@@ -1,4 +1,4 @@
-using Assets.Scripts.Exert.Match;
+﻿using Assets.Scripts.Exert.Match;
 using Assets.Scripts.Exert.Network;
 using Assets.Scripts.Often;
 using Cysharp.Threading.Tasks;
@@ -220,7 +220,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
                 case BallState.GetSync:
 
                     moveData = mechanicalStateData;
-                    NetworkManager.network.SendRemoteMessage(nameof(NetworkManager.network.SetMechanicalStatesFromNetwork), id, mechanicalStateData);
+                    SendMechanicalState();
                     break;
                 case BallState.SetState:
                     pos_pre = transform.position;
@@ -240,7 +240,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
 
                     if (PoolLogic.controlInNetwork)
                     {
-                        NetworkManager.network.SendRemoteMessage(nameof(NetworkManager.network.SetMechanicalStatesFromNetwork), id, mechanicalStateData);
+                        SendMechanicalState();
                     }
                     break;
                 case BallState.StartMove:
@@ -275,7 +275,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
                         moveData += mechanicalStateData;
                         if (PoolLogic.controlInNetwork)
                         {
-                            NetworkManager.network.SendRemoteMessage(nameof(NetworkManager.network.SetMechanicalStatesFromNetwork), id, mechanicalStateData);
+                            SendMechanicalState();
                         }
                     }
                     break;
@@ -287,7 +287,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
                         moveData += mechanicalStateData;
                         if (PoolLogic.controlInNetwork)
                         {
-                            NetworkManager.network.SendRemoteMessage(nameof(NetworkManager.network.SetMechanicalStatesFromNetwork), id, mechanicalStateData);
+                            SendMechanicalState();
                         }
                     }
                     break;
@@ -296,7 +296,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
                     //Debug.Log($"BALL SEND EndMove id : {id} >>>>>>>>>   ");
                     if (PoolLogic.controlInNetwork)
                     {
-                        NetworkManager.network.SendRemoteMessage(nameof(NetworkManager.network.SetMechanicalStatesFromNetwork), id, mechanicalStateData);
+                        SendMechanicalState();
                     }
 
 
@@ -331,6 +331,14 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
         }
 
 
+        void SendMechanicalState()
+        {
+            // Current clients use the compact motion stream and reliable final pose.
+            // Avoid queuing redundant text RPCs on every collision.
+            if (NetworkManager.TryGetExistingNetwork(out var net) && net is PunNetwork pun && pun.HasLegacyMatch) return;
+            NetworkManager.network.SendRemoteMessage(nameof(NetworkManager.network.SetMechanicalStatesFromNetwork), id, mechanicalStateData);
+        }
+
         public string mechanicalStateData
         {
             get
@@ -357,6 +365,9 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
 
         public async UniTaskVoid SetMechanicalStatesFromNetwork(string state)
         {
+            // Modern matches display numbered, all-ball snapshots. Old collision RPCs
+            // contain past positions and must not overwrite a newer presentation pose.
+            if (NetworkManager.TryGetExistingNetwork(out var network) && network is PunNetwork pun && pun.HasLegacyMatch) return;
             MechanicalState mState = MechanicalState.StateFromString(state);
 
             if (!physicsMng.inMove && physicsMng.moveTime == 0)

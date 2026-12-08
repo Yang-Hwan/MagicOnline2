@@ -9,13 +9,17 @@ namespace Assets.Scripts.Often
     public static class DailyCueArt
     {
         public const string Prefix="Gameplay/DailyCues20261126/";
+        public const string ClassicPrefix="Gameplay/ClassicCues20261206/";
+        // All UI previews show the grip on the left and striking tip on the right.
+        public static Rect PreviewUV(Texture texture)=>texture && texture.name.StartsWith("Gameplay/ShopCues/",StringComparison.Ordinal)
+            ? new Rect(1,0,-1,1) : new Rect(0,0,1,1);
         static readonly Dictionary<string,Texture2D> images=new Dictionary<string,Texture2D>();
         // Wide ornaments must not shorten a cue in a fixed-size catalog slot.
         public static Vector2 DisplaySize(Texture texture,Vector2 box)
         {
             return new Vector2(box.x,Mathf.Min(box.y,box.x*texture.height/texture.width));
         }
-        public static bool Contains(string key)=>key!=null&&key.StartsWith(Prefix,StringComparison.Ordinal);
+        public static bool Contains(string key)=>key!=null&&(key.StartsWith(Prefix,StringComparison.Ordinal)||key.StartsWith(ClassicPrefix,StringComparison.Ordinal));
         public static bool NeedsFraming(string key)=>Contains(key)||(key!=null&&(key.StartsWith("Gameplay/ShopCues/",StringComparison.Ordinal)||key.StartsWith("Gameplay/CueShop/Display/",StringComparison.Ordinal)));
         public static bool TryGetCached(string key,out Texture2D image)
         {

@@ -61,19 +61,12 @@
     // Effective cue stats use the same external script; inline scripts remain blocked.
     const grade = form.elements.namedItem('Input.Grade');
     if (grade) {
-        const updateStats = () => form.querySelectorAll('.cue-effective').forEach((cell, index) => {
-            const level = +cell.closest('tr').querySelector('input[name^="Input.Initial"]').value;
-            cell.textContent = Math.round(level) + '%';
+        const updateStats = () => form.querySelectorAll('.cue-effective').forEach(cell => {
+            const level = +cell.closest('tr').querySelector(`input[name^="Input.${cell.dataset.level}"]`).value;
+            const factor = grade.value === 'C' ? .8 : grade.value === 'B' ? .9 : 1;
+            cell.textContent = Math.round(Math.max(0, Math.min(100, level)) * factor) + '%';
         });
-        grade.addEventListener('change', () => {
-            const min = {C:65,B:75,A:85,S:95}[grade.value];
-            const max = {C:80,B:90,A:100,S:100}[grade.value];
-            for (let i=0;i<5;i++) {
-                form.elements.namedItem(`Input.Initial[${i}]`).value=min;
-                form.elements.namedItem(`Input.Maximum[${i}]`).value=max;
-            }
-            updateStats();
-        });
+        grade.addEventListener('change', updateStats);
         form.addEventListener('input', updateStats);
         updateStats();
     }

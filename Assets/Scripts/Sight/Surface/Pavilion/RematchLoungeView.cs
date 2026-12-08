@@ -30,6 +30,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         double prizeCountStarted;
         const int PrizeCoinCount = 24;
         RawImage[] flyingCoins;
+        readonly bool[] prizeCoinArrived = new bool[PrizeCoinCount];
         Vector3[] coinBursts;
         Vector3 coinOrigin, coinDestination;
         double coinFlightStarted;
@@ -213,6 +214,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         void ResetPrizeFlight()
         {
             prizeFlightPlayed = prizeFlightActive = false;
+            Array.Clear(prizeCoinArrived, 0, prizeCoinArrived.Length);
             if (flyingCoins != null)
                 foreach (var coin in flyingCoins) if (coin) coin.gameObject.SetActive(false);
         }
@@ -251,7 +253,14 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                 float duration = .85f + i % 4 * .07f;
                 var coin = flyingCoins[i];
                 if (age < 0) { pending = true; coin.gameObject.SetActive(false); continue; }
-                if (age >= duration) { coin.gameObject.SetActive(false); continue; }
+                if (age >= duration) {
+                    coin.gameObject.SetActive(false);
+                    if (!prizeCoinArrived[i]) {
+                        prizeCoinArrived[i] = true;
+                        GameAudio.Play(SoundCue.ScoreCoin, .6f);
+                    }
+                    continue;
+                }
                 pending = true; coin.gameObject.SetActive(true);
                 float travel = Mathf.Clamp01((age - .18f) / (duration - .18f));
                 Vector3 position;
@@ -271,6 +280,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         }
         string previousOtherVote;
         bool prizeCountSoundDone;
+        long previousPrizeDisplayed;
         void RefreshPrize(long? amount)
         {
             if (!amount.HasValue) {
@@ -285,6 +295,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                 ResetPrizeFlight();
                 prizeCountStarted = now;
                 prizeCountSoundDone = false;
+                previousPrizeDisplayed = 0;
             }
             long displayed = amount.Value;
             if (Application.isPlaying && amount.Value > 0) {
@@ -293,8 +304,11 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                 if (progress < 1)
                     displayed = (long)(amount.Value * (decimal)(1 - (1 - progress) * (1 - progress)));
             }
-            if (amount.Value > 0 && now - prizeCountStarted < PrizeCountDuration) GameAudio.Play(SoundCue.Count, .25f);
+            if (amount.Value > 0 && now - prizeCountStarted < PrizeCountDuration) {
+                if (displayed != previousPrizeDisplayed) GameAudio.Play(SoundCue.Count, .45f);
+            }
             else if (amount.Value > 0 && !prizeCountSoundDone) { prizeCountSoundDone = true; GameAudio.Play(SoundCue.CountDone, .6f); }
+            previousPrizeDisplayed = displayed;
             prizeAmount.text = displayed.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
         }
         RawImage WinnerBadge(string name, float x)

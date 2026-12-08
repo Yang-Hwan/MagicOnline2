@@ -39,9 +39,10 @@ namespace Assets.Scripts.Exert.Network
         public void SetLoungePortrait(string asset)
         {
             var player = PhotonNetwork.LocalPlayer;
-            if (player == null || player.CustomProperties[LoungePortraitKey] as string == asset) return;
+            if (!PhotonNetwork.InRoom || player == null || player.CustomProperties[LoungePortraitKey] as string == asset) return;
             player.SetCustomProperties(new ExitGames.Client.Photon.Hashtable { [LoungePortraitKey] = asset });
         }
+        public bool LoungeHasOpponent => PhotonNetwork.InRoom && PhotonNetwork.PlayerList.Any(p => !p.IsLocal && !p.IsInactive);
         public string LoungeOpponentPortrait
         {
             get
@@ -68,7 +69,7 @@ namespace Assets.Scripts.Exert.Network
         public void RecordCasualCuePoint(int playerId,int points=1)
         {
             if(!HasLegacyMatch || HasScoreCoins || historyEnded || (!IsFriendly && !IsGuildWar) || playerId!=PoolPlayer.mainPlayer.playerId || MatchEquipment==null)return;
-            MatchEquipmentRuntime.RecordCasualPoint(LegacyMatchId,legacyShotSerial,MatchEquipment.Players[LegacyLocalSeat].CueId,points);
+            MatchEquipmentRuntime.RecordCasualPoint(LegacyMatchId,legacyShotSerial,MatchEquipment.ForShot(LegacyLocalSeat,legacyShotSerial).CueId,points);
         }
         public bool SendEquippedMessage(int index)
         {
@@ -109,6 +110,7 @@ namespace Assets.Scripts.Exert.Network
         {
             practiceProfile=CurrentLocal;practiceRun=Guid.NewGuid().ToString("D");practiceShot=0;
         }
+        public static void ApplyPracticeCue(){practiceProfile=CurrentLocal;}
         static MatchEquipmentProfile CurrentLocal=>profileOwner==GameApiClient.UserId && localProfile!=null?localProfile:basic;
         static bool InPractice=>UnityEngine.SceneManagement.SceneManager.GetActiveScene().name=="TableSet07" &&
             Assets.Scripts.Often.PracticeSceneFlow.Configuration.Execution==Assets.Scripts.Often.MatchExecutionMode.LocalPractice &&
@@ -161,10 +163,10 @@ namespace Assets.Scripts.Exert.Network
         public static MatchEquipmentProfile ForSeat(int seat)
         {
             if (NetworkManager.TryGetExistingNetwork(out var net) && net is PunNetwork pun && pun.HasLegacyMatch && pun.MatchEquipment?.MatchId == pun.LegacyMatchId && seat >= 0 && seat < 2)
-                return pun.MatchEquipment.Players[seat];
+                return pun.CueProfile(seat);
             return basic;
         }
-        public static MatchEquipmentProfile Local => NetworkManager.TryGetExistingNetwork(out var net) && net is PunNetwork pun && pun.HasLegacyMatch ? ForSeat(pun.LegacyLocalSeat) : CurrentLocal;
+        public static MatchEquipmentProfile Local => NetworkManager.TryGetExistingNetwork(out var net) && net is PunNetwork pun && pun.HasLegacyMatch ? ForSeat(pun.LegacyLocalSeat) : InPractice ? practiceProfile??CurrentLocal : CurrentLocal;
         public static MatchEquipmentProfile Other => NetworkManager.TryGetExistingNetwork(out var net) && net is PunNetwork pun && pun.HasLegacyMatch ? ForSeat(1 - pun.LegacyLocalSeat) : basic;
         public static MatchEquipmentProfile Shooter => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name=="TableSet07" &&
             (Assets.Scripts.Often.PracticeSceneFlow.SelectedMode==Assets.Scripts.Often.PracticeSceneFlow.Mode.Stage || Assets.Scripts.Often.PracticeSceneFlow.Configuration.Execution==Assets.Scripts.Often.MatchExecutionMode.Replay) ? basic : InPractice ? (practiceProfile??CurrentLocal) : PoolPlayer.mainPlayer != null && PoolPlayer.turnId != PoolPlayer.mainPlayer.playerId ? Other : Local;

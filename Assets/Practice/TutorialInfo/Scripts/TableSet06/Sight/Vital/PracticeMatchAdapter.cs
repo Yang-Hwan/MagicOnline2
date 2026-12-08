@@ -39,7 +39,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             shots != null && results != null && !results.Finished && shots.TurnSeat!=session.Configuration.LocalSeat;
         public bool CanSimulate => initialized && IsAuthority && session.Phase == MatchStartPhase.Started &&
             shots != null && shots.Phase == MatchShotPhase.Moving;
-        public bool CanSubmit => initialized && session.Phase == MatchStartPhase.Started && shots != null &&
+        public bool CanSubmit => initialized && MatchPhaseMotion.OpeningComplete && session.Phase == MatchStartPhase.Started && shots != null &&
             shots.Phase == MatchShotPhase.Ready && shots.TurnSeat == session.Configuration.LocalSeat && !pending &&
             results != null && results.CanShoot(clock());
 
@@ -188,6 +188,11 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
 
         void StartClock()
         {
+            if (session.Phase == MatchStartPhase.Started && !MatchPhaseMotion.OpeningComplete)
+            {
+                MatchPhaseMotion.StartOpening(StartClock, session.PresentationStartTime, clock);
+                return;
+            }
             if (results != null && !results.Initialized && IsAuthority && shots.Phase == MatchShotPhase.Ready &&
                 session.Phase == MatchStartPhase.Started)
                 SendResult(results.Create(MatchResultKind.Begin, MatchShotOutcome.Miss, clock()));

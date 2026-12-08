@@ -6,7 +6,7 @@ namespace Assets.Scripts.Often
     public static class PracticeMatchTestRoute
     {
         public const string Argument = "-practice-match-test";
-        public const string Protocol = "practice-match-test-12-rules1";
+        public const string Protocol = "practice-match-test-13-rules1-intro1";
         // Exercise the public scene/handshake without mixing development players with public rooms.
         public static bool LocalPublicIntegrationTest => Debug.isDebugBuild &&
             Array.Exists(Environment.GetCommandLineArgs(), a => a == "-local-api-public-test");

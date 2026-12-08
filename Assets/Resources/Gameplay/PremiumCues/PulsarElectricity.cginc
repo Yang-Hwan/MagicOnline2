@@ -67,37 +67,42 @@ fixed4 PulsarElectricity(float2 uv)
         float reach=frame<1?.20:frame<2?.55:1;
         float eventField=0;
         float3 tint=channel==0?float3(.015,.30,1):float3(1,.018,.025);
-        float side=OlympianHash(seed+53)>.5?1:-1;
-        float2 source=float2(channel==0?.025:.975,(OlympianHash(seed+73)-.5)*.045);
-        float2 wall=float2(.18+OlympianHash(seed+97)*.64,side*(.085+OlympianHash(seed+101)*.02));
-        float2 rebound=float2(.18+OlympianHash(seed+131)*.64,-side*(.065+OlympianHash(seed+151)*.035));
-        float count=1+floor(OlympianHash(seed+179)*3);
-        [unroll] for(int segment=0;segment<2;segment++)
+        // Two independent main trunks per color share the same three-frame event.
+        [unroll] for(int trunk=0;trunk<2;trunk++)
         {
-            float2 a=segment==0?source:wall,b=segment==0?wall:rebound;
-            float localReach=saturate(reach*2-segment);
-            float core=PulsarBoltStroke(position,a,b,localReach,seed+segment*83,.0055);
-            float halo=PulsarBoltStroke(position,a,b,localReach,seed+segment*83,.014);
-            light+=(lerp(tint,float3(1,1,1),.48)*core+tint*halo*.4)*enabled;
-            eventField=max(eventField,halo*enabled);
-            [unroll] for(int branch=0;branch<3;branch++)
+            float boltSeed=seed+trunk*997;
+            float side=OlympianHash(boltSeed+53)>.5?1:-1;
+            float2 source=float2(channel==0?.025:.975,(OlympianHash(boltSeed+73)-.5)*.045);
+            float2 wall=float2(.18+OlympianHash(boltSeed+97)*.64,side*(.085+OlympianHash(boltSeed+101)*.02));
+            float2 rebound=float2(.18+OlympianHash(boltSeed+131)*.64,-side*(.065+OlympianHash(boltSeed+151)*.035));
+            float count=1+floor(OlympianHash(boltSeed+179)*3);
+            [unroll] for(int segment=0;segment<2;segment++)
             {
-                float id=seed+branch*137;
-                float chosenSegment=step(.5,OlympianHash(id+17));
-                float attach=.2+OlympianHash(id+37)*.6;
-                float2 branchStart=PulsarBoltPoint(a,b,attach,seed+segment*83);
-                float angle=OlympianHash(id+59)*6.2831853;
-                float2 end=branchStart+float2(cos(angle),sin(angle))*(.045+OlympianHash(id+79)*.035);
-                float gate=step(branch+.5,count)*(1-step(.5,abs(chosenSegment-segment)))*step(attach,localReach);
-                float branchCore=PulsarBoltStroke(position,branchStart,end,1,id+113,.0022);
-                float branchHalo=PulsarBoltStroke(position,branchStart,end,1,id+113,.008);
-                light+=(lerp(tint,float3(1,1,1),.4)*branchCore+tint*branchHalo*.25)*gate*enabled;
+                float2 a=segment==0?source:wall,b=segment==0?wall:rebound;
+                float localReach=saturate(reach*2-segment);
+                float core=PulsarBoltStroke(position,a,b,localReach,boltSeed+segment*83,.0055);
+                float halo=PulsarBoltStroke(position,a,b,localReach,boltSeed+segment*83,.014);
+                light+=(lerp(tint,float3(1,1,1),.48)*core+tint*halo*.4)*enabled;
+                eventField=max(eventField,halo*enabled);
+                [unroll] for(int branch=0;branch<3;branch++)
+                {
+                    float id=boltSeed+branch*137;
+                    float chosenSegment=step(.5,OlympianHash(id+17));
+                    float attach=.2+OlympianHash(id+37)*.6;
+                    float2 branchStart=PulsarBoltPoint(a,b,attach,boltSeed+segment*83);
+                    float angle=OlympianHash(id+59)*6.2831853;
+                    float2 end=branchStart+float2(cos(angle),sin(angle))*(.045+OlympianHash(id+79)*.035);
+                    float gate=step(branch+.5,count)*(1-step(.5,abs(chosenSegment-segment)))*step(attach,localReach);
+                    float branchCore=PulsarBoltStroke(position,branchStart,end,1,id+113,.0022);
+                    float branchHalo=PulsarBoltStroke(position,branchStart,end,1,id+113,.008);
+                    light+=(lerp(tint,float3(1,1,1),.4)*branchCore+tint*branchHalo*.25)*gate*enabled;
+                }
             }
+            // A pinprick flashes wherever this event hits the glass wall, never a fixed center.
+            float hit=step(.5,reach)*exp(-pow(length(position-wall)/.008,2));
+            hit+=step(.99,reach)*exp(-pow(length(position-rebound)/.008,2));
+            light+=lerp(tint,float3(1,1,1),.6)*hit*enabled;
         }
-        // A pinprick flashes wherever this event hits the glass wall, never a fixed center.
-        float hit=step(.5,reach)*exp(-pow(length(position-wall)/.008,2));
-        hit+=step(.99,reach)*exp(-pow(length(position-rebound)/.008,2));
-        light+=lerp(tint,float3(1,1,1),.6)*hit*enabled;
         if(channel==0)blueField=eventField;else redField=eventField;
     }
     // A local white spark appears only where independent blue/red discharges actually intersect.

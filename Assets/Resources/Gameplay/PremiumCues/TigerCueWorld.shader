@@ -6,6 +6,8 @@ Shader "MagicCushion/TigerCueWorld"
   _HeadProfile("Head bounds",Vector)=(.085,.135,.46,.59)
   _HeadRoot("Neck pivot, aspect, angle",Vector)=(.103,.56,.130766,.04)
   _FixedRegion("Fixed ornament",Vector)=(0,0,0,0)
+  _GlowGem("Gem glow region",Vector)=(0,0,0,0)
+  _GlowGemTint("Gem glow color",Color)=(1,.6,.08,1)
   _BreathAmount("Breathing",Range(0,1))=1
   _HeadAmount("Head movement",Range(0,1))=1
  }
@@ -24,6 +26,7 @@ Shader "MagicCushion/TigerCueWorld"
    #include "UnityCG.cginc"
    float4 _TorsoX,_TorsoY,_HeadProfile,_HeadRoot,_FixedRegion;
    float _BreathAmount,_HeadAmount;
+   float4 _GlowGem,_GlowGemTint;
    sampler2D _MainTex;float _TigerTime,_Charge;
    struct app {float4 vertex:POSITION;float2 uv:TEXCOORD0;fixed4 color:COLOR;};
    struct vary {float4 vertex:SV_POSITION;float2 uv:TEXCOORD0;fixed4 color:COLOR;};

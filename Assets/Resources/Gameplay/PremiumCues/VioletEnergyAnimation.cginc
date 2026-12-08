@@ -1,3 +1,4 @@
+#include "CueGemGlow.cginc"
 #include "OlympianElectricity.cginc"
 #include "PulsarElectricity.cginc"
 #include "IonStrikerAnimation.cginc"
@@ -160,22 +161,57 @@ fixed4 AbyssSoulSample(float2 uv)
     if(_AbyssLayer>1.5)return fixed4(freshColor,freshAlpha);
     return fixed4(premul/max(alpha,.00001),alpha);
 }
-// Retain the crimson gem's original facets; sweep a narrow warm reflection across them.
+// Shared handle-gem sweep: preserve each gem's facets, silhouette and surrounding metal.
 fixed4 CrimsonGemSample(float2 uv)
 {
     fixed4 art=tex2D(_MainTex,uv);
-    float2 gem=(uv-float2(.071,.5))/float2(.028,.24);
+    float2 gem=(uv-_GemRegion.xy)/_GemRegion.zw;
     float mask=(1-smoothstep(.77,1,length(gem)))*art.a;
     float phase=frac(_VioletTime/3.4);
     float gate=smoothstep(0,.07,phase)*(1-smoothstep(.36,.46,phase));
     float sweep=lerp(-1.5,1.5,saturate(phase/.46));
     float reflection=exp(-pow((gem.x+gem.y*.42-sweep)/.13,2))*gate*mask;
-    art.rgb+=float3(1,.8,.5)*reflection*.65;
+    art.rgb+=_HighlightTint.rgb*reflection*.65;
+    return art;
+}
+float InfernoCrackMask(float2 uv)
+{
+    fixed4 sample=tex2D(_MainTex,uv);
+    float handle=smoothstep(.645,.665,uv.x)*(1-smoothstep(.935,.955,uv.x));
+    return smoothstep(.10,.34,sample.r-max(sample.g,sample.b))
+        *smoothstep(.25,.65,sample.r)*sample.a*handle;
+}
+fixed4 InfernoLavaSample(float2 uv)
+{
+    // Shop UVs handle catalog mirroring; gameplay/replay use the canonical tip-right axis.
+    if(_PulsarReverse>.5)uv.x=1-uv.x;
+    fixed4 art=tex2D(_MainTex,uv);
+    float crack=InfernoCrackMask(uv);
+    float halo=0,wideHalo=0;
+    [unroll] for(int i=0;i<8;i++)
+    {
+        float angle=i*.78539816;
+        halo+=InfernoCrackMask(uv+float2(cos(angle)*.0025,sin(angle)*.018));
+        wideHalo+=InfernoCrackMask(uv+float2(cos(angle)*.007,sin(angle)*.050));
+    }
+    halo*=.125;
+    wideHalo*=.125;
+    float breath=.5+.5*sin(_VioletTime*2.475);
+    float flow=.5+.5*sin(uv.x*62+uv.y*9-_VioletTime*2.1);
+    float heat=.45+.85*breath+.30*flow;
+    // Red is already saturated in the artwork. A hot orange core makes emission visible
+    // even without camera bloom, while two glow widths illuminate nearby dark rock.
+    art.rgb+=float3(1,.62,.12)*crack*heat;
+    float spill=halo*.85+wideHalo*.55;
+    art.rgb+=float3(1,.24,.025)*spill*(.45+.75*breath)*(1-crack*.45)*art.a;
     return art;
 }
 // Animate sampled original artwork; never replace the shaft with a flat painted cylinder.
-fixed4 VioletEnergySample(float2 uv)
+fixed4 VioletEnergyBaseSample(float2 uv)
 {
+    if(_EnergyKind>14.5)return tex2D(_MainTex,uv);
+    if(_EnergyKind>13.5)return InfernoLavaSample(uv);
+    if(_EnergyKind>11.5)return CrimsonGemSample(uv);
     if(_EnergyKind>10.5)return IonStrikerSample(uv);
     if(_EnergyKind>9.5)return PulsarElectricity(uv);
     if(_EnergyKind>8.5)return CrimsonGemSample(uv);
@@ -211,4 +247,39 @@ fixed4 VioletEnergySample(float2 uv)
     float reaction=age<.2?exp(-pow((along-head)/.1,2))*.35:0;
     color+=_EnergyTint.rgb*(glow+reaction*glow*3)*shaft*surface;
     return fixed4(color,original.a);
+}
+
+// Apply localized emission after the existing body effect; do not change other cues.
+fixed4 VioletEnergySample(float2 uv)
+{
+    fixed4 art=VioletEnergyBaseSample(uv);
+    if(_EnergyKind<.5 || (_EnergyKind>.5 && _EnergyKind<1.5))
+        return CueGemGlow(uv,art,_VioletTime,_GemRegion,_EnergyTint.rgb);
+    if(_EnergyKind>7.5 && _EnergyKind<8.5)
+    {
+        // Match the protected gem and both eye sockets in AbyssSoulSample.
+        // Its separated back-fire pass must stay behind the skull and gem.
+        if(_AbyssLayer>1.5)return art;
+        float3 green=float3(.08,1,.12);
+        art=CueGemGlow(uv,art,_VioletTime,float4(.369,.5,.026,.103),green);
+        art=CueLocalGlow(uv,art,_VioletTime,float4(.062,.514,.009,.035),green,1);
+        return CueLocalGlow(uv,art,_VioletTime,float4(.083,.514,.010,.035),green,1);
+    }
+    if((_EnergyKind>8.5 && _EnergyKind<9.5) || (_EnergyKind>11.5 && _EnergyKind<13.5))
+        return CueGemGlow(uv,art,_VioletTime,_GemRegion,_HighlightTint.rgb);
+    if(_EnergyKind>14.5 && _EnergyKind<15.5)
+        return CueGemGlow(uv,art,_VioletTime,float4(.163,.5,.027,.13),float3(.28,.75,1));
+    if(_EnergyKind>15.5)
+    {
+        float3 blue=float3(.12,.46,1);
+        art=CueGemGlow(uv,art,_VioletTime,float4(.060,.5,.015,.13),blue);
+        art=CueGemGlow(uv,art,_VioletTime,float4(.093,.5,.006,.045),blue);
+        art=CueGemGlow(uv,art,_VioletTime,float4(.245,.5,.005,.055),blue);
+        art=CueGemGlow(uv,art,_VioletTime,float4(.349,.5,.007,.055),blue);
+        art=CueGemGlow(uv,art,_VioletTime,float4(.405,.5,.007,.055),blue);
+        art=CueGemGlow(uv,art,_VioletTime,float4(.503,.5,.007,.055),blue);
+        art=CueGemGlow(uv,art,_VioletTime,float4(.597,.5,.014,.10),blue);
+        return CueGemGlow(uv,art,_VioletTime,float4(.692,.5,.007,.055),blue);
+    }
+    return art;
 }

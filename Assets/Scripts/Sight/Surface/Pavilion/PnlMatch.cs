@@ -253,7 +253,8 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         private void OnEnable()
         {
             GameAudio.Music("Match");
-            GameAudio.Play(SoundCue.Start, .65f);
+            MatchPhaseMotion.BeginMatch(gameObject);
+            if (physicsManager) LegacyBallMotion.Install(physicsManager);
             matchViewLifetime?.Cancel();
             matchViewLifetime?.Dispose();
             matchViewLifetime = CancellationTokenSource.CreateLinkedTokenSource(this.GetCancellationTokenOnDestroy());
@@ -290,11 +291,12 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
 
         public void HideAimPreview()
         {
-            if(shotController){shotController.HideAimPreview();shotController.HideGaugeValueLabels();}
+            if(shotController){shotController.SetRotationControlVisible(false);shotController.HideAimPreview();shotController.HideGaugeValueLabels();}
         }
 
         private void OnDisable()
         {
+            if (physicsManager) physicsManager.GetComponent<LegacyBallMotion>()?.ResetSession();
             HideAimPreview();
             ThreeCushionTechniqueMotion.Hide();
             coinGainInitialized=false;coinGainVersion++;
@@ -361,6 +363,8 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             matchReplaySaved = false;
             PoolCoach.Instance.Initialize(physicsManager, shotController);
             PoolCoach.Instance.MatchReset();            // 시합정보 리셋
+            int openingSeconds = PoolCoach.Instance.timeMatchSec;
+            txtTime.text = $" {openingSeconds / 60:D2}:{openingSeconds % 60:D2}";
             if(PoolCoach.Instance.playType==PlayType.Online){
                 var replayNetwork=NetworkManager.TryGetExistingNetwork(out var replayNet)?replayNet as PunNetwork:null;
                 matchReplayArchive.StartTimeline(this,CaptureLegacyMatchBalls,()=>{
@@ -572,7 +576,10 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                         long nextGain=fraction>=1 ? gain : from+(long)((decimal)(gain-from)*(decimal)fraction);
                         if(nextGain!=displayedCoinGain)GameAudio.Play(SoundCue.ScoreCoin,.6f,1f);
                         displayedCoinGain=nextGain;
-                    }))displayedCoinGain=gain;
+                    })) {
+                        if(displayedCoinGain!=gain)GameAudio.Play(SoundCue.ScoreCoin,.6f);
+                        displayedCoinGain=gain;
+                    }
                 }
                 txtMatchCoinSelf.text = displayedCoinGain.ToString("+#,##0;-#,##0;0", System.Globalization.CultureInfo.InvariantCulture);
                 txtMatchCoinOther.text = (-displayedCoinGain).ToString("+#,##0;-#,##0;0", System.Globalization.CultureInfo.InvariantCulture);
@@ -1377,6 +1384,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
 
         void PoolCoach_OnMatchComplite()
         {
+            GetComponent<MatchMenuView>()?.Close();
             PoolCoach.Instance.InningScores.Finish();
             StopHudTimer();
             Assets.Scripts.Sight.Surface.Pavilion.CushionCountMotion.Hide();
@@ -1499,7 +1507,13 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
 
         public void btnMatchEnd_Click()
         {
-            Debug.Log("btnMatchEnd_Click ... ");
+            CloseCuePointPopup();
+            MatchMenuView.Open(transform,ConfirmMatchForfeit,
+                ()=>!resultPresentationStarted && PoolPlayer.mainPlayer!=null && PoolPlayer.mainPlayer.myTurn);
+        }
+
+        void ConfirmMatchForfeit()
+        {
             PoolCoach.Instance.SelfAbort();
             NetworkManager.network.LeaveMatch();
         }
@@ -1515,7 +1529,6 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             {
                 case NoticeHitBall.Foul:
                     avatars.Resolve(MatchShotOutcome.Foul);
-                    popNoticeMsg.NoticeView(notice);
                     if (PoolPlayer.currentPlayer.ProtectsFinishScore) break;
                     ShowScoreFloat(-1);
                     if (PoolPlayer.mainPlayer.myTurn)

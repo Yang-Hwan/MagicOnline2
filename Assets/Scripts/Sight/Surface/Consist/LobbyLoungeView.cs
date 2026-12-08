@@ -33,6 +33,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
         int portraitRequest;
         string portraitOwner;
         bool selfInventoryReady;
+        string selfAsset;
+        float nextPortraitPublish;
 
         public static LobbyLoungeView Install(Transform host, TMP_Text title, TMP_Text status, TMP_Text self, TMP_Text other, Button back)
         {
@@ -152,6 +154,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             int request = ++portraitRequest;
             portraitOwner = GameApiClient.UserId;
             selfInventoryReady = false;
+            selfAsset = null;
             selfEquipment.SetProfile(null);
             selfEquipment.ShowLounge("기본", null);
             if (NetworkManager.TryGetExistingNetwork(out var network) && network is PunNetwork room)
@@ -180,8 +183,9 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 emotions = new[] { new MatchEquipmentEmotion { Code = "기본", Asset = character.Thumbnail } };
             selfEquipment.SetProfile(new MatchEquipmentProfile { CharacterId = character?.Id ?? 0, Emotions = emotions });
             selfEquipment.ShowLounge("기본", selfFallback);
+            selfAsset = emotions.FirstOrDefault(e => e.Code == "기본")?.Asset ?? "";
             if (Application.isPlaying && NetworkManager.TryGetExistingNetwork(out var net) && net is PunNetwork room)
-                room.SetLoungePortrait(emotions.FirstOrDefault(e => e.Code == "기본")?.Asset ?? "");
+                room.SetLoungePortrait(selfAsset);
         }
 
         void ApplyOtherPortrait(string asset, Sprite fallback)
@@ -210,7 +214,9 @@ namespace Assets.Scripts.Sight.Surface.Consist
             level.text = "Lv." + BackendGame.Instance.UserMainData.LvVel;
             if (Application.isPlaying && net is PunNetwork levelRoom)
                 levelRoom.SetLoungeLevel(BackendGame.Instance.UserMainData.LvVel);
-            bool opponent = !string.IsNullOrWhiteSpace(sourceOther.text);
+            // Room presence arrives before the asynchronous opponent profile/name lookup.
+            bool opponent = Application.isPlaying && net is PunNetwork presenceRoom
+                ? presenceRoom.LoungeHasOpponent : !string.IsNullOrWhiteSpace(sourceOther.text);
             int localSeat = net is PunNetwork room ? room.LoungeLocalSeat : 0;
             var fallback = MatchAvatarReactions.NeutralForSeat(localSeat);
             if (selfFallback != fallback) {
@@ -218,10 +224,15 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 selfEquipment.ShowLounge("기본", selfInventoryReady || !Application.isPlaying ? fallback : null);
             }
             if (Application.isPlaying && portraitOwner != GameApiClient.UserId) ReadSelfCharacter();
+            // Inventory can finish before Photon joins the room. Republish after joining/rejoining.
+            if (Application.isPlaying && selfInventoryReady && net is PunNetwork portraitRoom && Time.unscaledTime >= nextPortraitPublish)
+            {
+                nextPortraitPublish = Time.unscaledTime + 1f;
+                portraitRoom.SetLoungePortrait(selfAsset);
+            }
             string opponentAsset = opponent && net is PunNetwork opponentRoom ? opponentRoom.LoungeOpponentPortrait : null;
-            bool knownOpponent = opponent && (opponentAsset != null || !Application.isPlaying || !(net is PunNetwork));
-            ApplyOtherPortrait(opponentAsset, knownOpponent ? MatchAvatarReactions.NeutralForSeat(1 - localSeat) : null);
-            otherName.text = opponent ? sourceOther.text : "상대 대기 중";
+            ApplyOtherPortrait(opponentAsset, opponent ? MatchAvatarReactions.NeutralForSeat(1 - localSeat) : null);
+            otherName.text = opponent ? (string.IsNullOrWhiteSpace(sourceOther.text) ? "상대 확인 중" : sourceOther.text) : "상대 대기 중";
             int? opponentLevel = opponent && net is PunNetwork levelNetwork ? levelNetwork.LoungeOpponentLevel : null;
             otherLevel.text = opponent ? "Lv." + (opponentLevel?.ToString() ?? "—") : "";
             var state = sourceStatus.text ?? "";

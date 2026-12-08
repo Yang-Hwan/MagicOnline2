@@ -218,9 +218,11 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
         private void OnEnable()
         {
             GameAudio.Music("Match");
-            GameAudio.Play(SoundCue.Start, .65f);
             //Debug.Log($"PnlMatch OnEnable -----------------");
             if (!BindRuntimeEvents()) return;
+            if (!physicsManager.IsStage && PracticeSceneFlow.SelectedMode != PracticeSceneFlow.Mode.Replay &&
+                PracticeSceneFlow.SelectedMode != PracticeSceneFlow.Mode.MatchReplay)
+                Assets.Scripts.Often.MatchPhaseMotion.BeginMatch(gameObject);
             MatchInit();
 
         }
@@ -243,6 +245,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
 
         void PoolCoach_OnMatchComplite()
         {
+            GetComponent<Assets.Scripts.Sight.Surface.Pavilion.MatchMenuView>()?.Close();
             PoolCoach.Instance.InningScores.Finish();
             Assets.Scripts.Sight.Surface.Pavilion.CushionCountMotion.Hide();
             if (!PoolCoach.Instance.isRulePractice || finishReturnRoutine != null) return;
@@ -538,7 +541,12 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
 
         void btnMatchEnd_Click()
         {
-            Assets.Scripts.Often.PracticeSceneFlow.ReturnToMenu();
+            Assets.Scripts.Sight.Surface.Pavilion.MatchMenuView.Open(transform,Assets.Scripts.Often.PracticeSceneFlow.ReturnToMenu,()=>{
+                var config=PoolCoach.Instance.Configuration;
+                // Both seats are controlled by the user in solo practice.
+                return config.Execution==Assets.Scripts.Often.MatchExecutionMode.LocalPractice && !config.HasComputerOpponent ||
+                    PoolPlayer.turnId==config.LocalSeat;
+            });
         }
 
         void ShowScoreFloat(int value)

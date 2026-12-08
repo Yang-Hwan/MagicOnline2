@@ -216,6 +216,14 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
 
         }
 
+        public void SetRotationControlVisible(bool visible)
+        {
+            if(!turnHandle || !turnHandle.parent)return;
+            var control=turnHandle.parent.gameObject;
+            if(control.activeSelf!=visible)control.SetActive(visible);
+            if(!visible && _targetEquip==TargetEquip.DetailTurn)_targetEquip=TargetEquip.None;
+        }
+
         private void OnEnable()
         {
             InputOutput.OnMouseState += InputOutput_OnMouseState;
@@ -224,6 +232,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
 
         private void OnDisable()
         {
+            SetRotationControlVisible(false);
             HideAimPreview();
             HideGaugeValueLabels();
             HideOverlapPreview();

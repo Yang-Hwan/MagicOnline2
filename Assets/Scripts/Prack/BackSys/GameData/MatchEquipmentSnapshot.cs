@@ -21,7 +21,20 @@ namespace Assets.Scripts.Prack.BackSys.GameData
         public int Version = 1;
         public string MatchId = "";
         public MatchEquipmentProfile[] Players = Array.Empty<MatchEquipmentProfile>();
+        public MatchCueSelection[] CueSelections = Array.Empty<MatchCueSelection>();
+        public MatchEquipmentProfile ForShot(int seat,int shot)
+        {
+            var result=Players[seat];int latest=0;
+            foreach(var change in CueSelections??Array.Empty<MatchCueSelection>())
+                if(change.Seat==seat && change.FirstShot<=shot && change.FirstShot>=latest){result=change.Profile;latest=change.FirstShot;}
+            return result;
+        }
         public string MessageAt(int seat, int index) => seat >= 0 && seat < Players.Length && index >= 0 && index < Players[seat].Messages.Length ? Players[seat].Messages[index] : null;
+    }
+    [Serializable] public sealed class MatchCueSelection
+    {
+        public int Seat, FirstShot;
+        public MatchEquipmentProfile Profile;
     }
     [Serializable] public sealed class MatchEquipmentProfile
     {
@@ -70,7 +83,7 @@ namespace Assets.Scripts.Prack.BackSys.GameData
             return result;
         }
         public int GuidePercent(long steps) => HasGuide() ? Percent(LevelsFromSteps(steps)[4]) : 100;
-        public int Percent(int level) => Math.Max(0,Math.Min(100,level));
+        public int Percent(int level) => (int)Math.Round(Math.Max(0,Math.Min(100,level)) * (Grade == "C" ? .8 : Grade == "B" ? .9 : 1), MidpointRounding.AwayFromZero);
         public int[] Levels(long shots)
         {
             return LevelsFromSteps(Math.Max(0,shots)/Math.Max(1,Reach));

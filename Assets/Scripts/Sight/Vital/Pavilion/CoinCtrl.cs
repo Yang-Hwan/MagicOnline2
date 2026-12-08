@@ -155,6 +155,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
                         coinsQueue.Enqueue(coin);
 
                         Coins = coin_ea_val;
+                        GameAudio.Play(SoundCue.ScoreCoin, .6f);
                         //Debug.Log($"I : {i} .. Coins = 10;");
                         //Coins++;
                     });
@@ -195,6 +196,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
                         coinsQueue.Enqueue(coin);
 
                         Coins = coin_ea_val;
+                        GameAudio.Play(SoundCue.ScoreCoin, .6f);
                         //Debug.Log($"I : {i} .. Coins = 10;");
                         //Coins++;
                     });

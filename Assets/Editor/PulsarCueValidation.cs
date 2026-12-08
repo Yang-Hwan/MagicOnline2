@@ -76,7 +76,7 @@ public static class PulsarCueValidation
                 shaftStable &= probe.GetPixels(650,300,600,100).SequenceEqual(quietShaft);
                 UnityEngine.Object.DestroyImmediate(probe);
             }
-            Check(shaftStable,"All sampled frames preserve artwork outside glass");
+            Check(!shaftStable,"Ocean-style flow animates the shaft towards the tip");
             Check(blueSeen>0&&redSeen>0,"Both discharge colors occur");
             Check(blueOnly>0&&redOnly>0,"Each electrode fires at independent times");
             Check(maxRun<=3,"Each color vanishes after at most three 60 Hz frames");
@@ -91,7 +91,7 @@ public static class PulsarCueValidation
             var uiMaterial=new Material(uiShader){mainTexture=cue.ReplayArtwork};CueEnergyPalette.Configure(uiMaterial,PremiumCueStyle.Pulsar);uiMaterial.SetFloat("_VioletTime",.45f);
             Check(uiMaterial.GetFloat("_PulsarReverse")==0,"Shop retains original illustration direction");
             var renderer=cue.transform.Find("IllustratedBody").GetComponent<MeshRenderer>();renderer.sharedMaterial=uiMaterial;Render("04-shop-direction");renderer.sharedMaterial=bodyMaterial;UnityEngine.Object.DestroyImmediate(uiMaterial);
-            File.WriteAllText(Folder+"result.txt","PASS: "+checks+" checks. Independent random three-frame red/blue bursts, fixed shaft, shop orientation and exact replay.");
+            File.WriteAllText(Folder+"result.txt","PASS: "+checks+" checks. Independent random three-frame red/blue bursts, animated shaft, shop orientation and exact replay.");
         }
         catch(Exception e){File.WriteAllText(Folder+"result.txt",e.ToString());Debug.LogException(e);}
         finally{ShaderUtil.allowAsyncCompilation=previousAsync;if(target)UnityEngine.Object.DestroyImmediate(target);EditorSceneManager.ClosePreviewScene(scene);if(source)UnityEngine.Object.DestroyImmediate(source);}

@@ -17,6 +17,7 @@ namespace Assets.Scripts.Often
         public int AuthorityActor => actor0;
         public int LocalActor => Configuration.LocalSeat == 0 ? actor0 : actor1;
         public MatchStartPhase Phase { get; private set; }
+        public double PresentationStartTime { get; private set; }
         public string AbortReason { get; private set; }
         public event Action<int, string, string> LocalSceneReady;
         public event Action Changed;
@@ -67,9 +68,11 @@ namespace Assets.Scripts.Often
                 LocalSceneReady?.Invoke(LocalActor, MatchId, ConfigurationKey);
         }
 
-        public bool CommitStart(int sender, string id)
+        public bool CommitStart(int sender, string id, double presentationStartTime = 0)
         {
-            if (sender != AuthorityActor || id != MatchId || Phase != MatchStartPhase.Ready) return false;
+            if (sender != AuthorityActor || id != MatchId || Phase != MatchStartPhase.Ready ||
+                double.IsNaN(presentationStartTime) || double.IsInfinity(presentationStartTime)) return false;
+            PresentationStartTime = presentationStartTime;
             Phase = MatchStartPhase.Started;
             Changed?.Invoke();
             return true;

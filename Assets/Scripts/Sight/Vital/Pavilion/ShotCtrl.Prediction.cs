@@ -96,8 +96,9 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
                 Assets.Scripts.Exert.Match.PoolLogic.gameState==null ||
                 Assets.Scripts.Exert.Match.PoolLogic.gameState.gameIsComplete)
             {
-                HideAimPreview();HideGaugeValueLabels();return;
+                SetRotationControlVisible(false);HideAimPreview();HideGaugeValueLabels();return;
             }
+            SetRotationControlVisible(true);
             RefreshCueAppearance();
             if (cueBallLineMaterials == null) return;
             UpdateGaugeValueLabels();

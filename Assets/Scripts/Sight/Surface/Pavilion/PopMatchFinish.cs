@@ -29,11 +29,16 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         ModalBackdrop resultBackdrop;
         Image[] legacyPanels;
         bool[] legacyPanelEnabled;
+        Color[] legacyPanelColors;
+        MatchResultLoadingView loadingView;
+        bool showingLoading;
 
         // Keep unresolved/cancelled results readable; only confirmed outcomes use art.
         void ShowResultArtwork(string title)
         {
             ClearLevelUp();
+            showingLoading = title == MatchResultLoadingView.Message;
+            if (loadingView) loadingView.SetVisible(false);
             string asset = title.Contains("승리") ? "match-victory" :
                 title.Contains("패배") ? "match-defeat" :
                 title.Contains("비겼") || title.Contains("무승부") ? "match-draw" : null;
@@ -64,16 +69,38 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             }
             else StopVictoryConfetti();
             var texture = asset == null ? null : Resources.Load<Texture2D>("Gameplay/" + asset);
+            bool customPresentation = texture || showingLoading;
             if (legacyPanels == null)
             {
                 legacyPanels = GetComponentsInChildren<Image>(true);
                 legacyPanelEnabled = new bool[legacyPanels.Length];
-                for (int i = 0; i < legacyPanels.Length; i++) legacyPanelEnabled[i] = legacyPanels[i].enabled;
+                legacyPanelColors = new Color[legacyPanels.Length];
+                for (int i = 0; i < legacyPanels.Length; i++)
+                {
+                    legacyPanelEnabled[i] = legacyPanels[i].enabled;
+                    legacyPanelColors[i] = legacyPanels[i].color;
+                }
             }
             for (int i = 0; i < legacyPanels.Length; i++)
-                if (legacyPanels[i] && !legacyPanels[i].GetComponent<ModalSurface>()) legacyPanels[i].enabled = !texture && legacyPanelEnabled[i];
-            txtResult.enabled = !texture;
-            txtBrief.enabled = !texture;
+            {
+                var image = legacyPanels[i];
+                if (!image) continue;
+                // Keep the popup's click surface, without its old dark result bar.
+                if (image.transform == transform || image.GetComponent<ModalSurface>())
+                {
+                    image.color = customPresentation ? Color.clear : legacyPanelColors[i];
+                    image.enabled = customPresentation || legacyPanelEnabled[i];
+                }
+                else image.enabled = !customPresentation && legacyPanelEnabled[i];
+            }
+            txtResult.enabled = !customPresentation;
+            txtBrief.enabled = !customPresentation;
+            if (showingLoading)
+            {
+                if (!loadingView) loadingView = MatchResultLoadingView.Create(rectTransform, txtResult.font);
+                loadingView.SetVisible(true);
+                loadingView.transform.parent.SetAsLastSibling();
+            }
             if (!texture)
             {
                 if (resultArtwork) resultArtwork.gameObject.SetActive(false);
@@ -119,7 +146,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             float techniqueHold=immediate?0:ThreeCushionTechniqueMotion.ResultHold;
             float scoreHold=immediate?0:ScoreFloatMotion.ResultHold;
             MatchResultPresentation.EffectsBlocked=true;
-            if(techniqueHold<=0 && scoreHold<=0){ShowPendingResult();return;}
+            if(techniqueHold<=0 && scoreHold<=0 && !MatchPhaseMotion.NeedsFinish){ShowPendingResult();return;}
             ResultPending=true;
             resultRoutine=StartCoroutine(FinishLastScore(techniqueHold,scoreHold));
         }
@@ -128,6 +155,8 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             float hold=Mathf.Max(techniqueHold,scoreHold);
             if(hold>0)yield return new WaitForSecondsRealtime(hold);
             if(ThreeCushionTechniqueMotion.BeginResultFade())yield return new WaitForSecondsRealtime(.3f);
+            ThreeCushionTechniqueMotion.Hide();ScoreFloatMotion.Hide();CushionCountMotion.Hide();
+            if (MatchPhaseMotion.NeedsFinish) yield return MatchPhaseMotion.Finish();
             resultRoutine=null;ShowPendingResult();
         }
         void ShowPendingResult()
@@ -139,6 +168,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         {
             if(resultRoutine!=null)StopCoroutine(resultRoutine);
             resultRoutine=null;pendingResult=null;ResultPending=false;
+            MatchPhaseMotion.HideFinish();
         }
         public void MatchResultView(int isWin,int matchCoin,int inning,int minute,float average,int highRun)
             =>PresentResult(()=>MatchResultViewNow(isWin,matchCoin,inning,minute,average,highRun));
@@ -328,11 +358,14 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         void OpenResultBackdrop()
         {
             if(!resultBackdrop)resultBackdrop=ModalBackdrop.Create(rectTransform,MatchResultClose);
+            resultBackdrop.GetComponent<Image>().color = new Color(0, 0, 0, showingLoading ? .18f : .68f);
             resultBackdrop.gameObject.SetActive(true);
             ModalBackdrop.AttachSurface(rectTransform);
         }
         public void MatchResultClose()
         {
+            showingLoading = false;
+            if (loadingView) loadingView.SetVisible(false);
             soundedResult = null;
             StopVictoryConfetti();
             CancelPendingResult();

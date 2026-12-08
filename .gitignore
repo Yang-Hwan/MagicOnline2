@@ -28,3 +28,10 @@ Server/GameApi/App_Data/
 
 # Unity temporary debugging artifacts.
 /.utmp/
+
+# Local validation outputs and generated artwork working copies.
+!Tools/**/*.csproj
+Tools/**/bin/
+Tools/**/obj/
+__pycache__/
+/output/

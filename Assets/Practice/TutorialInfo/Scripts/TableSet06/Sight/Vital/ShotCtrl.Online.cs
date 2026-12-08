@@ -30,12 +30,14 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             Vector3 cueUp=Vector3.Cross(forward,right);
             float radius = ball.GetComponent<SphereCollider>().radius * ball.transform.lossyScale.x;
             Vector3 offset = radius * (right * shot.contact.x + cueUp * shot.contact.y);
+            float persistence = FollowThroughProfile.Persistence(shot.power, shot.contact.magnitude, shot.followThrough, ElevatedCuePhysics.Angle(forward));
+            FollowThroughProfile.AdjustPowerDraw(ref offset, ref persistence, forward, radius, shot.power);
             float blend = shot.followThrough <= DefaultFollowThrough ? shot.followThrough / DefaultFollowThrough :
                 (shot.followThrough - DefaultFollowThrough) / (1f - DefaultFollowThrough);
             float speedScale = shot.followThrough <= DefaultFollowThrough ? Mathf.Lerp(1.04f, 1f, blend) : Mathf.Lerp(1f, .92f, blend);
-            return new Impulse(ball.body.worldCenterOfMass + offset * (FollowThroughProfile.SpinLeverScale(shot.power) / speedScale),
+            return new Impulse(ball.body.worldCenterOfMass + offset * (FollowThroughProfile.SpinLeverScale(shot.power, ElevatedCuePhysics.Angle(forward)) / speedScale),
                 shot.power * cueBallMaxVelocity * ball.body.mass * speedScale * forward, Vector3.zero,
-                shot.followThrough, FollowThroughProfile.Persistence(shot.power, shot.contact.magnitude, shot.followThrough));
+                shot.followThrough, persistence);
         }
     }
 }

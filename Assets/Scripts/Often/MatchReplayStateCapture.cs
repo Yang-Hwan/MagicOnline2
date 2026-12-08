@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using TMPro;
@@ -89,7 +89,7 @@ namespace Assets.Scripts.Often
         }
         // These are presentation-only exclusions; live match controls remain usable.
         public static bool IsPrivateMatchControl(string name)=>name=="BtnMatchEnd"||name=="PlayerInformation";
-        public static bool IsRemovedOverlay(string name)=>name=="SupportLines"||name=="Replay Cue Trail"||name=="RingCueBall"||name=="RingBall1"||name=="RingBall2"||name=="ChkBall"||name=="PointBig";
+        public static bool IsRemovedOverlay(string name)=>name=="Gameplay black margins"||name=="SupportLines"||name=="Replay Cue Trail"||name=="RingCueBall"||name=="RingBall1"||name=="RingBall2"||name=="ChkBall"||name=="PointBig";
         static bool Excluded(Transform t){for(var p=t;p;p=p.parent)if(IsRemovedOverlay(p.name)||IsPrivateMatchControl(p.name)||p.name=="BlindBack"&&p.parent&&p.parent.Find("PointBig")||p.name=="Inning Score UI"||p.name=="Replay Inning Controls"||p.name=="EquippedChatMenu"||p.name=="EquippedChatMenu Backdrop"||p.name=="MatchReplaySavePanel"||p.name=="Practice Replay Controls"||p.name=="Recorded match presentation"||p.name=="Replay state presentation")return true;return false;}
         string Asset(UnityEngine.Object value)
         {

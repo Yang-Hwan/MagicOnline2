@@ -103,6 +103,8 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
         void StepPracticePhysics()
         {
             if (!practicePhysicsReady || !inMove) return;
+            var motion = GetComponent<LegacyBallMotion>();
+            if (motion && motion.Receiving) return;
             int steps = Mathf.Clamp(clothPhysics.substeps, 1, 8);
             float dt = Time.fixedDeltaTime / steps;
             for (int step = 0; step < steps; step++)
@@ -122,6 +124,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
                 foreach(var ball in balls) if(ball.isCueBall) TechniqueTrace.Sample(ball.body.position);
                 Physics.Simulate(dt);
             }
+            if (motion) motion.Capture(false);
         }
 
         bool PracticeBallsSettled()

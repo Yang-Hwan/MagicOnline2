@@ -127,9 +127,11 @@ public static class CueProgress
         using var query=Database.Command(c,"SELECT data::text FROM match_equipment_snapshots WHERE match_id=$1",match.Registration.MatchId);
         if(query.ExecuteScalar() is not string json)return;
         var snapshot=JsonSerializer.Deserialize<MatchEquipmentSnapshot>(json,Database.Json)!;
-        var counts=new int[2];
         foreach(var row in (match.AgreedCoinEvents??"").Split(';',StringSplitOptions.RemoveEmptyEntries))
-        {var values=row.Split(',');counts[int.Parse(values[1])]+=int.Parse(values[3]);}
-        for(int seat=0;seat<2;seat++)Award(c,Guid.Parse(snapshot.Players[seat].UserId),snapshot.Players[seat].CueId,"Match:"+match.Registration.MatchId,counts[seat]);
+        {
+            var values=row.Split(',');int shot=int.Parse(values[0]),seat=int.Parse(values[1]);
+            var profile=snapshot.ForShot(seat,shot);
+            Award(c,Guid.Parse(profile.UserId),profile.CueId,"Match:"+match.Registration.MatchId+":"+shot,int.Parse(values[3]));
+        }
     }
 }

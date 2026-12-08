@@ -71,10 +71,10 @@ namespace Assets.Scripts.Exert.Network
         protected override void Awake()
         {
             base.Awake();
-            sendRate = 10;
+            sendRate = 30;
 
             PhotonNetwork.SendRate = sendRate;
-            PhotonNetwork.SerializationRate = sendRate;
+            PhotonNetwork.SerializationRate = 10;
 
             view = gameObject.AddComponent<PhotonView>();
             view.ObservedComponents = new List<Component>();

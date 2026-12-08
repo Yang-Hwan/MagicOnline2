@@ -21,7 +21,7 @@ namespace Assets.Scripts.Often
         public static string DisplayKey(string key)
         {
             if(string.IsNullOrEmpty(key) || !key.StartsWith("Gameplay/",StringComparison.Ordinal))return key;
-            if(!(key.StartsWith("Gameplay/DailyCues20261126/",StringComparison.Ordinal) || key.StartsWith("Gameplay/PremiumCues/",StringComparison.Ordinal) || key.StartsWith("Gameplay/ShopCues/",StringComparison.Ordinal)))return key;
+            if(!(key.StartsWith("Gameplay/DailyCues20261126/",StringComparison.Ordinal) || key.StartsWith("Gameplay/PremiumCues/",StringComparison.Ordinal) || key.StartsWith("Gameplay/ShopCues/",StringComparison.Ordinal) || key.StartsWith(DailyCueArt.ClassicPrefix,StringComparison.Ordinal)))return key;
             return "Gameplay/CueShop/Display/"+key.Substring(key.LastIndexOf('/')+1);
         }
         public static bool IsPeriod(ShopProductData cue) => Grade(cue) == "S";

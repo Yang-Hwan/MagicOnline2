@@ -200,6 +200,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         MatchReplayDisplay replayDisplay;
         MatchReplayStateDisplay replayStateDisplay;
         Camera replayPresentationCamera;
+        GameplayViewport replayViewport;
         MatchReplayPresentation.View replaySavedView;
         float replaySavedAspect;
         RectTransform replayInningRoot;
@@ -248,6 +249,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             if(replayPresentation.presentationVersion==MatchReplayStateCapture.Format||replayPresentation.presentationVersion=="state-events-1")replayStateDisplay=new MatchReplayStateDisplay(transform,replayPresentation,replayPanel);
             else replayDisplay=new MatchReplayDisplay(transform,replayPresentation,replayPanel);
             replayPresentationCamera=InputOutput.usedCamera?InputOutput.usedCamera:Camera.main;
+            replayViewport=GameplayViewport.For(replayPresentationCamera);
             if(replayPresentationCamera){replaySavedView=MatchReplayPresentation.View.Capture(replayPresentationCamera);replaySavedAspect=replayPresentationCamera.aspect;}
             BuildMatchReplayEnvironment();
             BuildReplayInnings();
@@ -257,13 +259,17 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             if(replayDisplay==null&&replayStateDisplay==null)return;
             if(replayPresentationCamera){
                 var view=replayPresentation.views[ReplayFrameIndex];view.Apply(replayPresentationCamera);
-                float fit=Mathf.Min(Screen.width/(float)replayPresentation.width,Screen.height/(float)replayPresentation.height);
-                float w=fit*replayPresentation.width/Screen.width,h=fit*replayPresentation.height/Screen.height;
-                replayPresentationCamera.rect=new Rect((1-w)*.5f+view.rect.x*w,(1-h)*.5f+view.rect.y*h,view.rect.width*w,view.rect.height*h);
-                replayPresentationCamera.aspect=replayPresentation.width*view.rect.width/(replayPresentation.height*view.rect.height);
+                if(replayViewport)replayViewport.SetReplayView(replayPresentation.width,replayPresentation.height,view.rect);
+                else{
+                    replayPresentationCamera.rect=GameplayViewport.FitReplay(Screen.width,Screen.height,new Vector2(replayPresentation.width,replayPresentation.height),view.rect);
+                    replayPresentationCamera.aspect=replayPresentation.width*view.rect.width/(replayPresentation.height*view.rect.height);
+                }
             }
             replayDisplay?.Apply(ReplayFrameIndex);replayStateDisplay?.Apply(ReplayFrameIndex);ApplyMatchReplayTable();LayoutReplayInnings();
+            // State playback can create/reactivate root canvases during this frame.
+            if(replayViewport)replayViewport.Apply();
+            replayStateDisplay?.InterpolateMotion(ReplayFrameIndex, replayRenderBlend);
         }
-        void StopRecordedPresentation(){if(replayTableBackground)replayTableBackground.sprite=replayOriginalTable;replayTableBackground=null;replayOriginalTable=null;replayTableKey=null;matchTrailShots.Clear();matchTrailPoints.Clear();matchTrailStart=-1;if(replayInningRoot)Destroy(replayInningRoot.gameObject);replayInningRoot=null;replayInningView=null;replayInnings=null;replayDisplay?.Dispose();replayDisplay=null;replayStateDisplay?.Dispose();replayStateDisplay=null;if(replayPresentationCamera){replaySavedView.Apply(replayPresentationCamera);replayPresentationCamera.aspect=replaySavedAspect;}replayPresentationCamera=null;}
+        void StopRecordedPresentation(){if(replayTableBackground)replayTableBackground.sprite=replayOriginalTable;replayTableBackground=null;replayOriginalTable=null;replayTableKey=null;matchTrailShots.Clear();matchTrailPoints.Clear();matchTrailStart=-1;if(replayInningRoot)Destroy(replayInningRoot.gameObject);replayInningRoot=null;replayInningView=null;replayInnings=null;replayDisplay?.Dispose();replayDisplay=null;replayStateDisplay?.Dispose();replayStateDisplay=null;if(replayPresentationCamera){replaySavedView.Apply(replayPresentationCamera);replayPresentationCamera.aspect=replaySavedAspect;}replayPresentationCamera=null;if(replayViewport)replayViewport.ClearReplayView();replayViewport=null;}
     }
 }

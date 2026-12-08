@@ -5,13 +5,17 @@ using UnityEngine.UI;
 
 namespace Assets.Scripts.Often
 {
-    public enum PremiumCueStyle { None,Thunder,Nebula,Flame,Illustrated,Photon,Blossom,Frost,VioletSpark,Scarlet,Emerald,CobraRig,Sapphire,Tiger,Azure,Phoenix,Olympian,Ocean,Infernal,Silver,Dark,Abyss,Pulsar,Ion }
+    public enum PremiumCueStyle { None,Thunder,Nebula,Flame,Illustrated,Photon,Blossom,Frost,VioletSpark,Scarlet,Emerald,CobraRig,Sapphire,Tiger,Azure,Phoenix,Olympian,Ocean,Infernal,Silver,Dark,Abyss,Pulsar,Ion,Inferno,Lunar,Celestial }
     public static class PremiumCueDesign
     {
         public static PremiumCueStyle Style(string key)
         {
+            if(key==DailyCueArt.Prefix+"LunarMystique")return PremiumCueStyle.Lunar;
+            if(key==DailyCueArt.Prefix+"CelestialGoddess")return PremiumCueStyle.Celestial;
             if(key==DailyCueArt.Prefix+"IonStriker")return PremiumCueStyle.Ion;
+            if(key=="Gameplay/ShopCues/Inferno")return PremiumCueStyle.Inferno;
             if(key=="Gameplay/ShopCues/Pulsar")return PremiumCueStyle.Pulsar;
+            if(key!=null&&key.StartsWith("Gameplay/ShopCues/",StringComparison.Ordinal))return PremiumCueStyle.Illustrated;
             if(key==DailyCueArt.Prefix+"AbyssalSoul")return PremiumCueStyle.Abyss;
             if(key==DailyCueArt.Prefix+"SilverCyborg")return PremiumCueStyle.Silver;
             if(key==DailyCueArt.Prefix+"DarkKnight")return PremiumCueStyle.Dark;
@@ -83,6 +87,17 @@ namespace Assets.Scripts.Often
                 }
                 return;
             }
+            if(style==PremiumCueStyle.Inferno||style==PremiumCueStyle.Lunar||style==PremiumCueStyle.Celestial)return; // Lava glow is sampled from the original cracks by the body shader.
+            if(style==PremiumCueStyle.Pulsar)
+            {
+                // Match Ocean's tip-directed flow, starting just ahead of Pulsar's glass grip.
+                if(includeTipFlow)
+                {
+                    BuildVioletSpark(time,style);
+                    BuildPhotonPackets(time,strength,CueEnergyPalette.Start(style),CueEnergyPalette.Spark(style),.25f);
+                }
+                return;
+            }
             if(CueEnergyPalette.IsDischarge(style))
             {
                 BuildOlympianDischarges(time);
@@ -128,7 +143,7 @@ namespace Assets.Scripts.Often
                 }
                 return;
             }
-            if(style==PremiumCueStyle.Thunder||style==PremiumCueStyle.Pulsar)return;
+            if(style==PremiumCueStyle.Thunder)return;
             if(style==PremiumCueStyle.Nebula)
             {
                 for(int j=0;j<42;j++){float phase=time*(.6f+Seed(j)) + j*3.3f;var p=new Vector2(.04f+Seed(j+8)*.9f,Mathf.Sin(phase)*(.018f+Seed(j+71)*.055f));var c=Color.Lerp(tint,Color.white,Seed(j+9));c.a=.3f+.7f*Mathf.Pow(Mathf.Max(0,Mathf.Sin(phase*2)),4);Dot(p,.002f+Seed(j)*.002f,c);}
@@ -590,15 +605,16 @@ namespace Assets.Scripts.Often
         static Material glow;
         static int glowUsers;
         bool usesGlow;
+        RawImage sourceImage;
         public static PremiumCuePreview Attach(RawImage image,string key)
         {
             var style=PremiumCueDesign.Style(key);if(style==PremiumCueStyle.None || style==PremiumCueStyle.Illustrated || !image)return null;
             var node=new GameObject("AnimatedCueEffects",typeof(RectTransform),typeof(CanvasRenderer));node.transform.SetParent(image.transform,false);
             var rect=(RectTransform)node.transform;rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=rect.offsetMax=Vector2.zero;
-            var effect=node.AddComponent<PremiumCuePreview>();effect.Style=style;effect.raycastTarget=false;
+            var effect=node.AddComponent<PremiumCuePreview>();effect.Style=style;effect.raycastTarget=false;effect.sourceImage=image;
             if(CreatureCueProfile.Supports(style)){TigerCuePreviewAnimation.Apply(image,style);return effect;}
             if(style==PremiumCueStyle.CobraRig)CobraRigPreviewAnimation.Apply(image);
-            if(CueEnergyPalette.Supports(style)||style==PremiumCueStyle.Flame||style==PremiumCueStyle.Pulsar||style==PremiumCueStyle.Ion)VioletEnergyPreviewAnimation.Apply(image,style);
+            if(CueEnergyPalette.Supports(style)||CueEnergyPalette.UsesGemSweep(style)||style==PremiumCueStyle.Pulsar||style==PremiumCueStyle.Ion)VioletEnergyPreviewAnimation.Apply(image,style);
             if(style==PremiumCueStyle.Ion)return effect;
             if(style==PremiumCueStyle.Frost)FrostCuePreviewArtwork.Apply(image);
             if(style==PremiumCueStyle.Blossom){BlossomCuePreviewAnimation.Apply(image);return effect;}
@@ -615,6 +631,8 @@ namespace Assets.Scripts.Often
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();var r=rectTransform.rect;float time=PreviewTime>=0?PreviewTime:Time.unscaledTime;
+            if(!sourceImage)sourceImage=GetComponentInParent<RawImage>();
+            var artworkUV=sourceImage?sourceImage.uvRect:new Rect(0,0,1,1);
             geometry.Build(Style,time,Strength);
             void Append(CueEffectGeometry source,Vector2 offset,float side)
             {
@@ -622,7 +640,11 @@ namespace Assets.Scripts.Often
                 for(int i=0;i<source.Vertices.Count;i++)
                 {
                     var p=source.Vertices[i];p=new Vector3(p.x+offset.x,p.y*side+offset.y,0);
-                    vertex.position=new Vector3(r.xMin+p.x*r.width,r.center.y+p.y*r.width,0);vertex.color=source.Colors[i];vertex.uv0=new Vector2(.5f,.5f);vh.AddVert(vertex);
+                    // Pulsar's source texture points left, but catalog previews mirror its UVs.
+                    // Map texture coordinates back into the displayed image (also handles unmirrored menus).
+                    float x=Style==PremiumCueStyle.Pulsar&&Mathf.Abs(artworkUV.width)>.0001f
+                        ? (1-p.x-artworkUV.x)/artworkUV.width : p.x;
+                    vertex.position=new Vector3(r.xMin+x*r.width,r.center.y+p.y*r.width,0);vertex.color=source.Colors[i];vertex.uv0=new Vector2(.5f,.5f);vh.AddVert(vertex);
                 }
                 for(int i=0;i<source.Indices.Count;i+=3)vh.AddTriangle(first+source.Indices[i],first+source.Indices[i+1],first+source.Indices[i+2]);
             }

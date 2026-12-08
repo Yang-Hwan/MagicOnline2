@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/Scripts/Often/MatchStartSession.cs" Link="MatchStartSession.cs" />
+    <Compile Include="../../Assets/Scripts/Often/MatchConfiguration.cs" Link="MatchConfiguration.cs" />
+    <Compile Include="../../Assets/Scripts/Prack/BackSys/ChartData/SkillMatchData.cs" Link="SkillMatchData.cs" />
+  </ItemGroup>
+</Project>

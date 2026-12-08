@@ -12,7 +12,8 @@ namespace Assets.Scripts.Often
         Strike, Ball, Cushion, Pull, Aim, Turn, Start, Timeout, FinishReady,
         Score, Combo, Foul, Victory, Defeat, Draw, Count, CountDone, Coin,
         LevelUp, Reward, Attendance, Equip, Spark, Pulse, Flame,
-        Anger, Encourage, Disappoint, Grumble, Despair, Joy, Thanks, Relief, ScoreCoin
+        Anger, Encourage, Disappoint, Grumble, Despair, Joy, Thanks, Relief, ScoreCoin,
+        MatchReady, MatchGo, MatchFinish
     }
 
     // All sounds are local presentation. Never consume Unity's gameplay random state.
@@ -91,7 +92,7 @@ namespace Assets.Scripts.Often
             instance.PlayCue(cue, strength, pitch);
         }
 
-        static bool IsGame(SoundCue cue) => (cue >= SoundCue.Strike && cue <= SoundCue.Foul) || cue == SoundCue.ScoreCoin;
+        static bool IsGame(SoundCue cue) => (cue >= SoundCue.Strike && cue <= SoundCue.Foul) || cue == SoundCue.ScoreCoin || cue >= SoundCue.MatchReady;
 
         void PlayCue(SoundCue cue, float strength, float pitch)
         {

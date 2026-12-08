@@ -252,6 +252,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
             IsResolvingShot = true;
             try
             {
+            GetComponent<LegacyBallMotion>()?.Capture(true);
             inMove = false;
             for (int i = 0; i < ballLen; i++)
             {
@@ -415,6 +416,10 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
             {
                 await UniTask.WaitForFixedUpdate(cancellationToken: lifetimeToken);
             }
+
+            var motion = GetComponent<LegacyBallMotion>();
+            while (motion && !motion.Drained)
+                await UniTask.Yield(cancellationToken: lifetimeToken);
 
             StopMove().Forget();
             endFromNetwork = true;

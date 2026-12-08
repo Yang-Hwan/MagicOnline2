@@ -56,12 +56,12 @@ case "CoinPack":
 break;
 case "Cue":
 <label>큐대 리소스 경로<input asp-for="Input.Visual" required></label>
-<label>큐대 등급<select asp-for="Input.Grade"><option value="S">S급 · 95~100</option><option value="A">A급 · 85~100</option><option value="B">B급 · 75~90</option><option value="C">C급 · 65~80</option></select></label>
+<label>큐대 등급<select asp-for="Input.Grade"><option value="S">S급 · 차감 없음</option><option value="A">A급 · 차감 없음</option><option value="B">B급 · 10% 차감</option><option value="C">C급 · 20% 차감</option></select></label>
 <label><input asp-for="Input.BowlAuto" type="checkbox"> 바가지 자동 마시기 (이 큐대 상품의 보유 회원에게 공통 적용)</label>
 <label>도달 진도 (바가지 4종 마시기 완료 횟수)<input asp-for="Input.Reach" min="1" max="1000000" required></label>
-<div style="grid-column:1/-1"><p>밀기는 파워에 통합되었습니다. 파워는 게이지 범위를 유지하며 최대 성능만 제한합니다. 당점은 이동 반경을 제한합니다. 가이드는 수구·첫 적구 예상 경로의 표시 길이입니다. 유효 능력치 100%는 기존 길이, 50%는 절반이며 0%는 숨깁니다. 표시 수치가 실제 적용값이며 별도의 등급 배율을 곱하지 않습니다. 시간 범위는 공통코드 <a href="/admin/charts?name=CommonCode">Cue / Sec</a>의 ComVal·ComVal2를 사용합니다.</p>
-<table><thead><tr><th>능력치</th><th>초기 레벨</th><th>최고 레벨</th><th>초기 유효 능력치</th><th>바가지 최대값</th></tr></thead><tbody>
-@for(int i=0;i<5;i++){if(i==1){<input asp-for="Input.Initial[i]" type="hidden"><input asp-for="Input.Maximum[i]" type="hidden"><input asp-for="Input.BowlMaximum[i]" type="hidden">continue;}<tr><th>@(new[]{"파워","팔로스루","스핀","시간","조준"}[i])</th><td><input asp-for="Input.Initial[i]" readonly type="number" min="0" max="100" required></td><td><input asp-for="Input.Maximum[i]" readonly type="number" min="0" max="100" required></td><td class="cue-effective">—</td><td><input asp-for="Input.BowlMaximum[i]" type="number" min="1" max="10000" required></td></tr>}
+<div style="grid-column:1/-1"><p>밀기는 파워에 통합되었습니다. 파워는 게이지 범위를 유지하며 최대 성능만 제한합니다. 당점은 이동 반경을 제한합니다. 가이드는 수구·첫 적구 예상 경로의 표시 길이입니다. 유효 능력치 100%는 기존 길이, 50%는 절반이며 0%는 숨깁니다. 초기·최고 레벨은 0~100 범위에서 직접 입력합니다. 유효 능력치는 입력 레벨에 C급 80%, B급 90%, A·S급 100%를 적용하며 소수점은 반올림합니다. 예: C급 스핀 100 → 유효 능력치 80%. 등급을 변경해도 입력 레벨은 유지됩니다. 시간 범위는 공통코드 <a href="/admin/charts?name=CommonCode">Cue / Sec</a>의 ComVal·ComVal2를 사용합니다.</p>
+<table><thead><tr><th>능력치</th><th>초기 레벨</th><th>최고 레벨</th><th>초기 유효 능력치</th><th>최대 유효 능력치</th><th>바가지 최대값</th></tr></thead><tbody>
+@for(int i=0;i<5;i++){if(i==1){<input asp-for="Input.Initial[i]" type="hidden"><input asp-for="Input.Maximum[i]" type="hidden"><input asp-for="Input.BowlMaximum[i]" type="hidden">continue;}<tr><th>@(new[]{"파워","팔로스루","스핀","시간","조준"}[i])</th><td><input asp-for="Input.Initial[i]" type="number" min="0" max="100" required></td><td><input asp-for="Input.Maximum[i]" type="number" min="0" max="100" required></td><td class="cue-effective" data-level="Initial">—</td><td class="cue-effective" data-level="Maximum">—</td><td><input asp-for="Input.BowlMaximum[i]" type="number" min="1" max="10000" required></td></tr>}
 </tbody></table><p>1득점마다 덜 찬 바가지 하나에 무작위 +1. 최대 레벨 항목은 배분에서 제외하고, 나머지 항목 모두 마시기 완료 시 진도 +1. 모두 가득 차 승인 대기 중인 추가 득점은 소멸하며 보관하지 않습니다. 최대값 변경은 다음 바가지 회차부터 적용합니다. 도달 진도마다 네 능력치가 각 최고 레벨까지 1씩 상승합니다. 뱅크샷 2점은 바가지에 2회 배분합니다. 경기 중 장비 성능은 고정되며 성장은 다음 경기부터 반영됩니다.</p></div>
 break;
 case "Character":

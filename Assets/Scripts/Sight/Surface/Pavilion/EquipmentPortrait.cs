@@ -46,7 +46,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             if (string.IsNullOrWhiteSpace(key)) key = profile?.Emotions?.FirstOrDefault(e => e.Code == "기본")?.Asset;
             wanted = key;
             if (string.IsNullOrWhiteSpace(key)) { Display(fallback); return; }
-            if (lounge) fallback = null;
+            // Keep the neutral portrait visible while equipped artwork loads or is unavailable.
             if (cache.TryGetValue(key, out var cached)) { Display(cached ? cached : fallback); return; }
             Display(fallback);
             if (!Uri.TryCreate(key, UriKind.Absolute, out var uri))

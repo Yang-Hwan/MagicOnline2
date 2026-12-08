@@ -101,6 +101,8 @@ namespace Assets.Scripts.Exert.Network
         int sentimentMask;
         bool sentimentShotAuthority;
         public int LegacyLocalSeat => historyPlayer.SeatNo;
+        public int LegacyShotSerial => legacyShotSerial;
+        public int LegacyPeerActor => historyPlayer.SeatNo == 0 ? historyOffer.actor1 : historyOffer.actor0;
         public int LoungeLocalSeat => historyPlayer?.SeatNo ?? (PhotonNetwork.InRoom && !PhotonNetwork.IsMasterClient ? 1 : 0);
         public int BeginLegacyShot()
         {
@@ -113,6 +115,8 @@ namespace Assets.Scripts.Exert.Network
             lastCushionMotion=0;
             cushionMotionClosed=false;
             Assets.Scripts.Sight.Surface.Pavilion.CushionCountMotion.Hide();
+            var physics = UnityEngine.Object.FindFirstObjectByType<Assets.Scripts.Sight.Vital.Pavilion.PhysicsMng>();
+            if (physics) Assets.Scripts.Sight.Vital.Pavilion.LegacyBallMotion.Install(physics).Begin(this, legacyShotSerial);
             return legacyShotSerial;
         }
 
@@ -257,18 +261,21 @@ namespace Assets.Scripts.Exert.Network
         public bool SendLegacyShotEnd(float seconds)
         {
             if (!HasLegacyMatch || !PoolLogic.controlInNetwork) return false;
+            var physics = UnityEngine.Object.FindFirstObjectByType<Assets.Scripts.Sight.Vital.Pavilion.PhysicsMng>();
+            var finalPose = physics ? Assets.Scripts.Sight.Vital.Pavilion.LegacyBallMotion.Install(physics).CaptureState() : null;
             view.RPC(nameof(LegacyShotEndRPC), RpcTarget.Others, LegacyMatchId, legacyShotSerial,
-                seconds, PoolCoach.Instance.ShotContacts, quickShotElapsedMs, quickShotTurnMs);
+                seconds, PoolCoach.Instance.ShotContacts, quickShotElapsedMs, quickShotTurnMs, finalPose);
             Debug.Log($"[ShotContacts] sent match={LegacyMatchId} shot={legacyShotSerial} contacts={PoolCoach.Instance.ShotContacts.Length}");
             return true;
         }
 
-        [PunRPC] async void LegacyShotEndRPC(string id, int serial, float seconds, int[] contacts, int quickElapsed, int quickTurn, PhotonMessageInfo info)
+        [PunRPC] async void LegacyShotEndRPC(string id, int serial, float seconds, int[] contacts, int quickElapsed, int quickTurn, float[] finalPose, PhotonMessageInfo info)
         {
             if (!HasLegacyMatch || historyEnded || id != LegacyMatchId ||
                 info.Sender.ActorNumber != (historyPlayer.SeatNo == 0 ? historyOffer.actor1 : historyOffer.actor0) ||
                 serial <= receivedShotSerial || serial < legacyShotSerial || serial > legacyShotSerial + 1 ||
                 float.IsNaN(seconds) || float.IsInfinity(seconds) || seconds < 0 ||
+                finalPose == null || finalPose.Length != historyOffer.match.MatchBall * 13 || finalPose.Any(v => float.IsNaN(v) || float.IsInfinity(v)) ||
                 contacts == null || contacts.Length > 4096 ||
                 contacts.Any(c => !(c >= 0 && c < historyOffer.match.MatchBall) && !(c >= 100 && c <= 103))) return;
             receivedShotSerial = serial;
@@ -280,6 +287,7 @@ namespace Assets.Scripts.Exert.Network
             PoolCoach.Instance.StageRemoteShotContacts(contacts);
             ApplyCushionMotion(0);
             var physics = UnityEngine.Object.FindFirstObjectByType<Assets.Scripts.Sight.Vital.Pavilion.PhysicsMng>();
+            if (physics) Assets.Scripts.Sight.Vital.Pavilion.LegacyBallMotion.Install(physics).AcceptFinal(seconds, finalPose);
             if (physics) physics.WaitAndStopMoveFromNetwork(seconds).Forget();
             Debug.Log($"[ShotContacts] received match={id} shot={serial} contacts={contacts.Length}");
         }
@@ -484,6 +492,7 @@ namespace Assets.Scripts.Exert.Network
             confirmedLoserSeat = -1;
             historyOffer = offer; historyStarted = historyEnded = false;
             localTableReady = peerTableReady = openingScatterStarted = false;
+            ResetMatchIntro();
             MatchEquipment = null; nextEquipmentSend = 0; nextEquipmentReceive[0] = nextEquipmentReceive[1] = 0;
             PoolCoach.Instance.ApplyBallSkin(offer.match.MatchId);
             scoreCoins = previewScoreCoins = null;

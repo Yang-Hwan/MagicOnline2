@@ -15,6 +15,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
         void OnCollisionEnter(Collision collision)
         {
             if (physicsMng && physicsMng.inMove) GameAudio.Impact(this, collision);
+            if (physicsMng && physicsMng.inMove) physicsMng.GetComponent<LegacyBallMotion>()?.ObserveImpact(this, collision);
             if (!isCueBall || !physicsMng.inMove || PoolLogic.controlFromNetwork) return;
             int contactLayer = collision.collider.gameObject.layer;
             if (contactLayer == LayerMask.NameToLayer("Board"))
@@ -29,6 +30,8 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
             }
             if (strokeSpinPersistence >= 0 && (1 << collision.collider.gameObject.layer) == boardLayer)
             {
+                FollowThroughProfile.PreserveRailOverspin(body, collision, impactIncomingVelocity, impactIncomingSpin,
+                    GetComponent<SphereCollider>().radius * Mathf.Abs(transform.lossyScale.x));
                 FollowThroughProfile.ApplySecondRailEnglish(ref strokeRailHits, body, collision,
                     impactIncomingVelocity, impactIncomingSpin.y, GetComponent<SphereCollider>().radius * Mathf.Abs(transform.lossyScale.x));
                 return;

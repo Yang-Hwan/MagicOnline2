@@ -46,7 +46,7 @@ public static class CueAbilityValidation
             shot.SetFollowThrough(1);typeof(Shot).GetProperty("force").SetValue(shot,1f);
             var strokeRandom=UnityEngine.Random.state;
             var actual=shot.BuildShotImpulse();var guide=shot.BuildGuideImpulse();
-            Check(Mathf.Abs(profile.PowerScale-.54f)<.00001f && Mathf.Abs(actual.followThrough-.63f)<.00001f,"B 60/70 caps power/follow at 54/63 percent");
+            Check(Mathf.Abs(profile.PowerScale-.54f)<.00001f && Mathf.Abs(actual.followThrough-.54f)<.00001f,"B power 60 caps power and follow at 54 percent");
             Check(actual.point==guide.point && actual.impulse==guide.impulse && actual.followThrough==guide.followThrough && actual.spinPersistence==guide.spinPersistence,"Pavilion guide matches released stroke");
             typeof(Shot).GetProperty("force").SetValue(shot,.5f);var half=shot.BuildGuideImpulse();Check(Mathf.Abs(half.impulse.magnitude/actual.impulse.magnitude-.5f)<.00001f,"power UI half position yields half effective power");
             Check(profile.TurnSeconds(20)==30 && profile.TipScale==.5f,"Cue/Sec 20 to 40 and tip midpoint rounding");
