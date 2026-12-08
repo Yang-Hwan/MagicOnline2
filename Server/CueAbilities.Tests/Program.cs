@@ -139,5 +139,16 @@ try {
  string casual=Guid.NewGuid().ToString("N");await service.Freeze(casual,a,b,true);
  var basic=await service.SelectCue(casual,a,new MatchEquipment.CueSelection(0,1));
  Check(basic.ForShot(0,1).CueId==0&&basic.ForShot(0,1).PowerScale==1,"basic cue can be equipped without ownership row");
+ var retainedAbility=new CueAbilitySettings{Grade="C",Initial=[65,65,65,65,65],Maximum=[80,80,80,80,80]};
+ await Sql("UPDATE shop_user_inventory SET cue_ability=$3::jsonb WHERE user_id=$1 AND product_id=$2",a,cue,JsonSerializer.Serialize(retainedAbility,Database.Json));
+ var catalogQuery=(string)typeof(ShopCatalog).GetField("Query",BindingFlags.Static|BindingFlags.NonPublic)!.GetRawConstantValue()!;
+ async Task<int[]> ReadInitial(bool inventory){
+  await using var command=Database.Command(c,catalogQuery,a,inventory);
+  using var json=JsonDocument.Parse((string)(await command.ExecuteScalarAsync())!);
+  return json.RootElement.GetProperty("Products").EnumerateArray().Single(p=>p.GetProperty("Id").GetInt64()==cue).GetProperty("CueAbility").GetProperty("Initial").EnumerateArray().Select(n=>n.GetInt32()).ToArray();
+ }
+ Check((await ReadInitial(false)).SequenceEqual(ability.Initial),"shop uses current administrator catalog levels even when owned cue has older snapshot");
+ Check((await ReadInitial(true)).SequenceEqual(retainedAbility.Initial),"inventory retains purchase-time cue ability snapshot");
+ Check((long)(await Sql("SELECT shots FROM shop_cue_progress WHERE user_id=$1 AND product_id=$2",a,cue))! >=beforeGrowth,"reading current shop catalog does not reset owned cue growth");
  Console.WriteLine($"{checks} cue ability checks passed; live accounts unchanged");
 }finally {await using var q=root.CreateCommand("DROP SCHEMA "+schema+" CASCADE");await q.ExecuteNonQueryAsync();}

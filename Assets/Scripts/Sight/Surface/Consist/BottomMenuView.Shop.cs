@@ -254,16 +254,15 @@ namespace Assets.Scripts.Sight.Surface.Consist
 
         void DrawShopCueStats(RectTransform parent, ShopProductData cue, float x, float y)
         {
-            var ability=cue.CueAbility; var levels=CueLevels(cue);
+            var ability=cue.CueAbility; var levels=CueAbilitySettings.WithGuide(ability?.Initial);
             var maximum=ability==null?null:CueAbilitySettings.WithGuide(ability.Maximum);
             int[] indices={0,4,2,3}; string[] labels={"파워","조준","스핀","시간"};
-            Text("CueStatHeader",parent,"현재 / 최대",x+321,y-25,130,23,17,Color.white);
             for(int row=0;row<4;row++)
             {
                 int i=indices[row];float top=y+row*23;
                 Text("CueStatName"+i,parent,labels[row],x,top,70,23,20,Color.white,TextAlignmentOptions.MidlineLeft);
-                int current=ability==null?0:CueDisplayLevel(cue,i,levels[i]);
-                int max=ability==null?0:CueDisplayLevel(cue,i,maximum[i]);
+                int current=ability==null?0:levels[i];
+                int max=ability==null?0:maximum[i];
                 Box("CueStatTrack"+i,parent,x+76,top+6,222,11,new Color(.13f,.13f,.14f));
                 Box("CueStatGrowth"+i,parent,x+76,top+6,222*max/100f,11,new Color(.52f,.48f,.16f));
                 Box("CueStatFill"+i,parent,x+76,top+6,222*current/100f,11,Yellow);
@@ -294,17 +293,16 @@ namespace Assets.Scripts.Sight.Surface.Consist
             CueChrome("ShopAbilityOutline",panel,40,440,870,315,CueLockerGraphic.Finish.Outline);
             CueChrome("ShopAbilityHeader",panel,51,450,848,48,CueLockerGraphic.Finish.Cream);
             Text("AbilityHeading",panel,"능력치",78,450,200,48,29,PlayerGreen,TextAlignmentOptions.MidlineLeft);
-            Text("AbilityMaximumHeading",panel,"현재 / 최대",680,450,200,48,28,PlayerGreen);
             int[] indices={0,4,2,3};string[] labels={"파워","조준","스핀","시간"};
-            var ability=p.CueAbility;var levels=CueLevels(p);
+            var ability=p.CueAbility;var levels=CueAbilitySettings.WithGuide(ability?.Initial);
             var maximumLevels=CueAbilitySettings.WithGuide(ability?.Maximum);
             for(int row=0;row<indices.Length;row++){
                 int stat=indices[row];float y=506+row*58;
                 PlayerCueIcon("ShopAbilityIcon"+stat,panel,row+1,73,y+6,42);
                 Text("ShopAbilityName"+stat,panel,labels[row],130,y,155,54,29,CueIvory,TextAlignmentOptions.MidlineLeft);
                 CueChrome("ShopAbilityTrack"+stat,panel,300,y+20,370,17,CueLockerGraphic.Finish.Inset);
-                int current=ability==null?0:CueDisplayLevel(p,stat,levels[stat]);
-                int maximum=ability==null?0:CueDisplayLevel(p,stat,maximumLevels[stat]);
+                int current=ability==null?0:levels[stat];
+                int maximum=ability==null?0:maximumLevels[stat];
                 CueChrome("ShopAbilityMaximum"+stat,panel,302,y+22,366*maximum/100f,13,CueLockerGraphic.Finish.Muted);
                 CueChrome("ShopAbilityFill"+stat,panel,302,y+22,366*current/100f,13,CueLockerGraphic.Finish.Gold);
                 Text("ShopAbilityValue"+stat,panel,ability==null?"— / —":$"{current} / {maximum}",690,y,190,54,29,CueIvory);

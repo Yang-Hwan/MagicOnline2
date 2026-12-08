@@ -77,7 +77,7 @@ public static class CueAccessShopValidation
             Check(Find("BuyCue")&&!Find("S급 전체 사용"),"Permanent individual purchase only");
             var card=Find("ShopCue910");
             Check(card.GetComponentsInChildren<TMP_Text>().Count(t=>t.name.StartsWith("CueStatName"))==4,"Four stats, no follow row");
-            Check(card.Find("CueStatHeader").GetComponent<TMP_Text>().text=="현재 / 최대","Current/max header");
+            Check(!card.Find("CueStatHeader"),"No initial/maximum caption on shop card");
             Check(card.Find("CueStatValue0").GetComponent<TMP_Text>().text=="85 / 100","Current/max values");
             Check(card.Find("ProductImage").localEulerAngles.z==0 && !card.Find("ProductImage/AnimatedCueEffects"),"Separate diagonal illustration without rotated gameplay effects");
             Check(card.Find("ProductImage").GetComponent<RawImage>().texture.name.Contains("BlossomEntwine"),"Dedicated display art loaded");
@@ -96,6 +96,14 @@ public static class CueAccessShopValidation
             Check(Find("DetailPriceGem").GetComponent<RawImage>().texture.name=="level-up-Jem"&&Find("BuyCueDetail").GetComponent<Button>().interactable,"Transparent gemstone and available purchase action");
             Capture("03-shop-cue-detail");
             var originalAbility=items[10].CueAbility;
+            items[10].CueAbility=new CueAbilitySettings{Grade="C",Initial=new[]{81,65,81,63,25},Maximum=new[]{100,80,99,71,55}};
+            items[10].CueSteps=10;
+            OpenDetail(items[10]);
+            Check(Find("ShopAbilityValue0").GetComponent<TMP_Text>().text=="81 / 100"&&Find("ShopAbilityValue4").GetComponent<TMP_Text>().text=="25 / 55"&&Find("ShopAbilityValue2").GetComponent<TMP_Text>().text=="81 / 99"&&Find("ShopAbilityValue3").GetComponent<TMP_Text>().text=="63 / 71","C-grade shop detail shows raw initial/maximum without grade multiplier or member growth");
+            Call("CloseModal");Call("DrawShopCards");
+            Check(Find("ShopCue910").Find("CueStatValue0").GetComponent<TMP_Text>().text=="81 / 100","C-grade shop list also shows raw initial/maximum levels");
+            Check(items[10].CueAbility.Percent(81)==65,"Gameplay effective C-grade calculation remains unchanged");
+            items[10].CueSteps=0;
             items[10].CueAbility=new CueAbilitySettings{Initial=new[]{65,65,65,65},Maximum=new[]{80,80,80,80}};
             OpenDetail(items[10]);
             Check(Find("ShopAbilityValue4").GetComponent<TMP_Text>().text=="100 / 100","Legacy four-entry ability uses full guide without indexing missing fifth maximum");
@@ -112,7 +120,7 @@ public static class CueAccessShopValidation
             var bowls=new CueBowlState();bowls.SetCompleted(equipment.Ability,0);Check(bowls.Completed[1],"Retired follow bowl cannot block growth");
             Check(new CueAbilitySettings{Grade="S"}.Valid(),"S grade valid in shared contract");
             var manifest=Directory.GetFiles("Assets/Resources/Gameplay/CueShop/Display","*.png");
-            Check(manifest.Length==50,"All fifty dedicated display illustrations present");
+            Check(manifest.Length==51,"All fifty-one dedicated display illustrations present");
             foreach(var path in manifest)Check(DailyCueArt.Load("Gameplay/CueShop/Display/"+Path.GetFileNameWithoutExtension(path)),"Display loads: "+path);
             var gallery=new GameObject("DisplayArtGallery",typeof(RectTransform),typeof(Image));gallery.transform.SetParent(view.DesignRoot,false);
             var galleryRect=(RectTransform)gallery.transform;galleryRect.anchorMin=Vector2.zero;galleryRect.anchorMax=Vector2.one;galleryRect.offsetMin=galleryRect.offsetMax=Vector2.zero;gallery.GetComponent<Image>().color=new Color(.025f,.025f,.03f);

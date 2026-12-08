@@ -102,8 +102,9 @@ ShopEquipment.Map(app);
 MatchEquipment.Map(app);
 MatchPlayerInformation.Map(app);
 app.MapGet("/health", async (Database db) => {
-    await using var cmd = db.Source.CreateCommand("SELECT 1"); await cmd.ExecuteScalarAsync();
-    return Results.Ok(new { Ok = true, Database = "Connected", ApiVersion = 1, MatchProtocolVersion = MatchRulesContract.CurrentVersion });
+    await using var cmd = db.Source.CreateCommand("SELECT checksum FROM schema_migrations WHERE name='033_local_cue_catalog_20261208.sql'");
+    var cueCatalogRevision=await cmd.ExecuteScalarAsync() as string;
+    return Results.Ok(new { Ok = true, Database = "Connected", ApiVersion = 1, MatchProtocolVersion = MatchRulesContract.CurrentVersion, CueCatalogRevision=cueCatalogRevision });
 });
 app.MapGet("/api/match-protocol", () => new { Version = MatchRulesContract.CurrentVersion }).RequireAuthorization();
 app.MapPost("/api/auth/register", (Credentials input, Accounts accounts) => accounts.Register(input)).RequireRateLimiting("auth");

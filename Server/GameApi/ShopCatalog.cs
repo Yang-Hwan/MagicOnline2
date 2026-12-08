@@ -21,7 +21,7 @@ public static class ShopCatalog
                          'CueSteps',COALESCE((SELECT steps FROM shop_cue_progress WHERE user_id=$1 AND product_id=p.id),0),
                         'CueBowls',COALESCE((SELECT bowls FROM shop_cue_progress WHERE user_id=$1 AND product_id=p.id),jsonb_build_object('Maximum',COALESCE(c.ability->'BowlMaximum','[20,10,30,20,40]'::jsonb),'Filled','[0,0,0,0,0]'::jsonb,'Drunk','[false,false,false,false,false]'::jsonb,'Auto',COALESCE((c.ability->>'BowlAuto')::boolean,false),'Cycle',0)),
                         'CuePending',COALESCE((SELECT progress FROM shop_cue_progress WHERE user_id=$1 AND product_id=p.id),0),
-                        'CueAbility',COALESCE((SELECT cue_ability FROM shop_user_inventory WHERE user_id=$1 AND product_id=p.id),c.ability),'CueProgress' ,COALESCE((SELECT shots FROM shop_cue_progress WHERE user_id=$1 AND product_id=p.id),0),
+                        'CueAbility',CASE WHEN $2 THEN COALESCE((SELECT cue_ability FROM shop_user_inventory WHERE user_id=$1 AND product_id=p.id),c.ability) ELSE c.ability END,'CueProgress' ,COALESCE((SELECT shots FROM shop_cue_progress WHERE user_id=$1 AND product_id=p.id),0),
                         'Visual',COALESCE(c.visual,''),'Power' ,COALESCE(c.power_pct,0),
                         'FollowThrough',COALESCE(c.follow_pct,0),'Tip',COALESCE(c.tip_pct,0),
                         'ShotSeconds',COALESCE(c.shot_seconds,0),'Personality',COALESCE(m.personality,''),
