@@ -38,6 +38,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             {
                 if (!IsMatchReplayLayout) {
                     Directory.CreateDirectory(Path.Combine(root, StageReplayFolderId));
+                    InstallSharedStageReplaySlots();
                     folders.Add(new ReplayFolder { Id = StageReplayFolderId, Name = "스테이지 참고용 · 100" });
                 }
                 if (Directory.Exists(root))

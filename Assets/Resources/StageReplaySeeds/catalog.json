@@ -1,0 +1,493 @@
+{
+  "revision": "eb42c8bf9fdfc07fc150aad4b251fb5caa6279480e662318584d68474fddbbb6",
+  "entries": [
+    {
+      "slot": 1,
+      "title": "뒤돌리기",
+      "sha256": "21149e475d896fff69e6e47852be4a48657ac1a5cefad2777e94fb1c283b7480",
+      "bytes": 391609,
+      "balls": 4,
+      "frames": 1472
+    },
+    {
+      "slot": 2,
+      "title": "옆돌리기",
+      "sha256": "b255f610e1569c53a6259b2940b6c57f4b4779f0c37cc39bdaa4d8a12e975ec0",
+      "bytes": 313937,
+      "balls": 4,
+      "frames": 1180
+    },
+    {
+      "slot": 3,
+      "title": "앞돌리기",
+      "sha256": "37f25ec4c5a19b412734f286cc9415c2a4cf8ee15357230336d6551872aec78f",
+      "bytes": 380437,
+      "balls": 4,
+      "frames": 1430
+    },
+    {
+      "slot": 4,
+      "title": "세워치기",
+      "sha256": "6a21d28a026c7da28ba7d511be57ab7bb0967e37451a3fd7c810f65fd73cb497",
+      "bytes": 283613,
+      "balls": 4,
+      "frames": 1066
+    },
+    {
+      "slot": 5,
+      "title": "횡단샷",
+      "sha256": "65f820bd7dc9ebe12e93ac36672a5261b75a2fb82eed33c261ac3fe2d4f4b21f",
+      "bytes": 320321,
+      "balls": 4,
+      "frames": 1204
+    },
+    {
+      "slot": 6,
+      "title": "더블쿠션",
+      "sha256": "5fc79a2c41eff6d1bd9fb7c7e2095eba9e6bbc1d2ca47f413d733a129ad2d3eb",
+      "bytes": 335749,
+      "balls": 4,
+      "frames": 1262
+    },
+    {
+      "slot": 7,
+      "title": "횡단샷",
+      "sha256": "0c3e45937e85be72bad72504c9fd495bcd78d4bd7c78a314db800920de2f8ed8",
+      "bytes": 376979,
+      "balls": 4,
+      "frames": 1417
+    },
+    {
+      "slot": 8,
+      "title": "좁은 뒤돌리기",
+      "sha256": "5f13be662efe6af0c982122cfcea64774259abf15f83a9adf10855623a71ed75",
+      "bytes": 360753,
+      "balls": 4,
+      "frames": 1356
+    },
+    {
+      "slot": 9,
+      "title": "앞돌리기 대회전",
+      "sha256": "f55d7bebfa6b7874dc7403e191ae72d493090867daf1e2cd9c8f48b83e1e1fd4",
+      "bytes": 314469,
+      "balls": 4,
+      "frames": 1182
+    },
+    {
+      "slot": 10,
+      "title": "비껴치기 장",
+      "sha256": "e150b5c27f8c5af1d5304bfc3cfd2fe18e4022d566ee5ade8fd1fd7492d5f50e",
+      "bytes": 332291,
+      "balls": 4,
+      "frames": 1249
+    },
+    {
+      "slot": 11,
+      "title": "비껴치기 단",
+      "sha256": "8a4ec3164c248127476d40280af9b14010c09a8362c643c0e1f17758942c6051",
+      "bytes": 276697,
+      "balls": 4,
+      "frames": 1040
+    },
+    {
+      "slot": 12,
+      "title": "뒤돌리기 기본",
+      "sha256": "075577a76bb474fe17e6a8cb0f03b1ee12c894f012c05d81a92b937067c89338",
+      "bytes": 351443,
+      "balls": 4,
+      "frames": 1321
+    },
+    {
+      "slot": 13,
+      "title": "길게 세워치기",
+      "sha256": "bd226090e19643ee3737c0e4d231e2d64d7e03569566d541373d78a9d4c57481",
+      "bytes": 342133,
+      "balls": 4,
+      "frames": 1286
+    },
+    {
+      "slot": 14,
+      "title": "원뱅크",
+      "sha256": "c2eb23912fb7b7ab278939c6c616ca2cdc4aa83ba03d9b5e24036d86497361be",
+      "bytes": 317395,
+      "balls": 4,
+      "frames": 1193
+    },
+    {
+      "slot": 15,
+      "title": "투뱅크",
+      "sha256": "ea56be632c68847f23a425ad4d17933ce0faa6e0e035b29245920a2b5b85826d",
+      "bytes": 382831,
+      "balls": 4,
+      "frames": 1439
+    },
+    {
+      "slot": 16,
+      "title": "앞돌리기2",
+      "sha256": "b3148cee54508654ff8cc00470eebd09ebc23a140dc3693b369b0edaa58d7809",
+      "bytes": 281485,
+      "balls": 4,
+      "frames": 1058
+    },
+    {
+      "slot": 17,
+      "title": "걸어치기",
+      "sha256": "92b1f4a1a9d6d2b1b003455387b42b1bfbb82bfc538c97aee577fac984fbe9ce",
+      "bytes": 289199,
+      "balls": 4,
+      "frames": 1087
+    },
+    {
+      "slot": 18,
+      "title": "쓰리뱅크 1",
+      "sha256": "afe4db0697587a66265a8c9f57898adf8cda8199839b61bbc21330670583f784",
+      "bytes": 306489,
+      "balls": 4,
+      "frames": 1152
+    },
+    {
+      "slot": 19,
+      "title": "쓰리뱅크 뒤돌아오기",
+      "sha256": "ce0e2d424e743de2860d62531a989e00a67c89dde471fd099eb0b8363d47045e",
+      "bytes": 313937,
+      "balls": 4,
+      "frames": 1180
+    },
+    {
+      "slot": 20,
+      "title": "찍어치기 투쿠션",
+      "sha256": "bcacce39163ba4525e042349f7d875970d2f57c70bbb8cabf64d92a9e6dee52e",
+      "bytes": 276431,
+      "balls": 4,
+      "frames": 1039
+    },
+    {
+      "slot": 21,
+      "title": "횡단샷 더블",
+      "sha256": "f2e8ffb805f7c69ee4fc8f3e060df5544e1722997467640318d0bfb4ef6b9885",
+      "bytes": 275689,
+      "balls": 3,
+      "frames": 1288
+    },
+    {
+      "slot": 22,
+      "title": "횡단샷 백",
+      "sha256": "27b788710169fd4f3aac2b5c47e0edf981895c7a5c6f74d1da35bd4c7c5a67bd",
+      "bytes": 287673,
+      "balls": 3,
+      "frames": 1344
+    },
+    {
+      "slot": 23,
+      "title": "되돌리기",
+      "sha256": "36ab8406454179036b3324863d687d9bfdf66dee2a24c1d26032ae967ee5c80e",
+      "bytes": 248297,
+      "balls": 3,
+      "frames": 1160
+    },
+    {
+      "slot": 24,
+      "title": "원뱅크 길게",
+      "sha256": "90f83c43672d497b40c4515edeae5e0baa4a94c934828b116735ddd296222351",
+      "bytes": 321057,
+      "balls": 3,
+      "frames": 1500
+    },
+    {
+      "slot": 25,
+      "title": "걸어 뒤돌리기",
+      "sha256": "15af6ca023f38af71599db4118c2cdb5cd24aa69ab966bf6e3b527e4da6fb8d6",
+      "bytes": 252791,
+      "balls": 3,
+      "frames": 1181
+    },
+    {
+      "slot": 26,
+      "title": "뒤돌리기 길게",
+      "sha256": "c11b6500347f2871a9bcd56c806d6ac922968e007b6b860c7e080fb327a8966f",
+      "bytes": 244659,
+      "balls": 3,
+      "frames": 1143
+    },
+    {
+      "slot": 27,
+      "title": "빗각 옆돌리기",
+      "sha256": "01515d6662d0cd648a0c2e7d003f88d2a01fe03c5fd8e620090868710ef4a229",
+      "bytes": 242733,
+      "balls": 3,
+      "frames": 1134
+    },
+    {
+      "slot": 28,
+      "title": "빗각 옆돌리기 길게",
+      "sha256": "58f7163d71f8db7fe3136e83c2c9755af764206e79a0b6abfbae75048e2395f2",
+      "bytes": 231391,
+      "balls": 3,
+      "frames": 1081
+    },
+    {
+      "slot": 29,
+      "title": "두껍게 짧게 뒤돌리기",
+      "sha256": "19178702cd206f748c727cb5611c2a702b0a554bd2511d81ddb84ce625bdc367",
+      "bytes": 284891,
+      "balls": 3,
+      "frames": 1331
+    },
+    {
+      "slot": 30,
+      "title": "두껍게 짧게 뒤돌리기 2",
+      "sha256": "564e97d4c4ce5781d6d4e674bb6c42b14507ed6a0eb16a54f969a2c6dc66567a",
+      "bytes": 310143,
+      "balls": 3,
+      "frames": 1449
+    },
+    {
+      "slot": 31,
+      "title": "비껴 뒤돌리기",
+      "sha256": "3eafb7a524993df7950a3392630c9ec9e1be4b9998af8935eb2ba408ac69f882",
+      "bytes": 298159,
+      "balls": 3,
+      "frames": 1393
+    },
+    {
+      "slot": 32,
+      "title": "바운딩 짝퉁",
+      "sha256": "7553f7c1df9262026350448bd504e1ca715b6a91f7d7769de2891f73a855cdc0",
+      "bytes": 280825,
+      "balls": 3,
+      "frames": 1312
+    },
+    {
+      "slot": 33,
+      "title": "버윤당 장",
+      "sha256": "f7c237b10f777a4b02d7ac783a69cf22aca5ff2956425522c060df2fd99251ce",
+      "bytes": 272479,
+      "balls": 3,
+      "frames": 1273
+    },
+    {
+      "slot": 34,
+      "title": "바운딩 짝퉁 단",
+      "sha256": "7ebf676bfd9de982eec6f15be73eedfc764d992cd37aaa0bdd64e618ab4caa51",
+      "bytes": 247655,
+      "balls": 3,
+      "frames": 1157
+    },
+    {
+      "slot": 35,
+      "title": "바운딩 단",
+      "sha256": "f9a154cb2e163c04fccb964f7bfe088065d68dc44890a009ac6b01ef581825fa",
+      "bytes": 289385,
+      "balls": 3,
+      "frames": 1352
+    },
+    {
+      "slot": 36,
+      "title": "좁은 뒤돌리기 2",
+      "sha256": "03b939ca2e9b6fd5b9f0b516aab5c485cadbc96a65014138e4e2f2b3e8a66ceb",
+      "bytes": 219407,
+      "balls": 3,
+      "frames": 1025
+    },
+    {
+      "slot": 37,
+      "title": "더블쿠션 기본",
+      "sha256": "fd207e1962c53f582593c6af48de068602bbef8fbefd50be39538b5ca5754595",
+      "bytes": 247013,
+      "balls": 3,
+      "frames": 1154
+    },
+    {
+      "slot": 38,
+      "title": "더블쿠션 2",
+      "sha256": "0e5c18f0299e2954d2e9e5cc74d846a2a32d88aaecbee428a3d59f50da443aff",
+      "bytes": 280183,
+      "balls": 3,
+      "frames": 1309
+    },
+    {
+      "slot": 39,
+      "title": "엇각 더블쿠션",
+      "sha256": "061de520dde238177a1add694a4feee35d51b24742d7bdaf6e32e51db7aca250",
+      "bytes": 226255,
+      "balls": 3,
+      "frames": 1057
+    },
+    {
+      "slot": 40,
+      "title": "엇각 더블쿠션 2",
+      "sha256": "fa7a4bc6e59a8cd3811288091889091347d8ee3f22c2285734801ca7261a66e6",
+      "bytes": 276331,
+      "balls": 3,
+      "frames": 1291
+    },
+    {
+      "slot": 41,
+      "title": "대회전2",
+      "sha256": "cf8bd6b3afc10713462925c17fa2019383d1d2c701224bab1108e7a2c05340a2",
+      "bytes": 306291,
+      "balls": 3,
+      "frames": 1431
+    },
+    {
+      "slot": 42,
+      "title": "대전 빗각",
+      "sha256": "c8a8cb9d9da6e967dbbcb636a1bd2d988c2b312cd5e15de2516ca72b79dbf462",
+      "bytes": 273977,
+      "balls": 3,
+      "frames": 1280
+    },
+    {
+      "slot": 43,
+      "title": "더블쿠션 리버스",
+      "sha256": "b43e8afa600ac36d6f3e9c93cf029518bb79dd72b6df4a5322acd132210b5679",
+      "bytes": 236527,
+      "balls": 3,
+      "frames": 1105
+    },
+    {
+      "slot": 44,
+      "title": "더블쿠션 리버스 2",
+      "sha256": "e677d0cdf511b48bcf76c42e64709a4c91aa190ad602646e9fca5155b64f465c",
+      "bytes": 273335,
+      "balls": 3,
+      "frames": 1277
+    },
+    {
+      "slot": 45,
+      "title": "투뱅크 길게",
+      "sha256": "102f6fecc7b2c5d4b571c6f45642f18c3d32c4321649ae5871c882cfcfced630",
+      "bytes": 283179,
+      "balls": 3,
+      "frames": 1323
+    },
+    {
+      "slot": 46,
+      "title": "원뱅크 되돌아오기",
+      "sha256": "dc27a4ddf17f6ac91b63e8884d8013897a4ec60908b6269c5936a2a10f4e7bbb",
+      "bytes": 245301,
+      "balls": 3,
+      "frames": 1146
+    },
+    {
+      "slot": 47,
+      "title": "걸어치기 2",
+      "sha256": "5a076ca7aa0433dbd8824a556feae4b52a8a58f19a1ce728a42e2e58edb3f5fd",
+      "bytes": 261137,
+      "balls": 3,
+      "frames": 1220
+    },
+    {
+      "slot": 48,
+      "title": "대회전3",
+      "sha256": "4a1625605e7e3913a3cd3a89b2b6fe324df46c2e137772bd68475d1cfedec3c4",
+      "bytes": 276117,
+      "balls": 3,
+      "frames": 1290
+    },
+    {
+      "slot": 49,
+      "title": "되돌아오기3",
+      "sha256": "f443ef3b0726c4cdc2f19264cde14a3d2800fab3ba9624773736b94be554ed8b",
+      "bytes": 254075,
+      "balls": 3,
+      "frames": 1187
+    },
+    {
+      "slot": 50,
+      "title": "되돌아오기 장축",
+      "sha256": "7811cd1cee17e743f8c6abd9ee1d6f76578f670c059be9445242db92463b8d3f",
+      "bytes": 262421,
+      "balls": 3,
+      "frames": 1226
+    },
+    {
+      "slot": 51,
+      "title": "빗각 옆돌리기 길게",
+      "sha256": "7aaf1a70733ba9255ecebf38c03e4f62740fd0ee7a98f394cc2b5bff6292cb2b",
+      "bytes": 255787,
+      "balls": 3,
+      "frames": 1195
+    },
+    {
+      "slot": 52,
+      "title": "비껴치기3",
+      "sha256": "dc15ce071d938dfaf16c60f734d8f2819ac5a440570dfd5d4c72f911510f02a6",
+      "bytes": 241877,
+      "balls": 3,
+      "frames": 1130
+    },
+    {
+      "slot": 53,
+      "title": "비껴치기4",
+      "sha256": "a8716fe7fe656dbb04c670c16069b0b40473f55fb5e243537c9deda5b291c694",
+      "bytes": 280397,
+      "balls": 3,
+      "frames": 1310
+    },
+    {
+      "slot": 54,
+      "title": "엇각 옆돌리기",
+      "sha256": "026edc568b5720867132ff06cb8c9f89f3a12703bbd9f5788446d7eb7f8102bf",
+      "bytes": 316135,
+      "balls": 3,
+      "frames": 1477
+    },
+    {
+      "slot": 55,
+      "title": "찍어 옆돌리기",
+      "sha256": "b988d68541a0ccd6de4f0b4260052f16b533fcd181abaf2e5c202c842d996875",
+      "bytes": 307575,
+      "balls": 3,
+      "frames": 1437
+    },
+    {
+      "slot": 56,
+      "title": "찍어치기 상단",
+      "sha256": "2cf8d2eca22e538e76e729169cce00a39844ed96ad493378457ca0c38f0db563",
+      "bytes": 203785,
+      "balls": 3,
+      "frames": 952
+    },
+    {
+      "slot": 57,
+      "title": "찍어치기 우하",
+      "sha256": "cdce87a4e445dd205e90d360a4dd4179602e6187c0d89166020279cd5807e330",
+      "bytes": 261565,
+      "balls": 3,
+      "frames": 1222
+    },
+    {
+      "slot": 58,
+      "title": "찍어치기 좌상",
+      "sha256": "41e41f324466d6cc35cd6c2d68f40f92900ba6f1a0ef167f22c366452507432b",
+      "bytes": 260281,
+      "balls": 3,
+      "frames": 1216
+    },
+    {
+      "slot": 59,
+      "title": "찍어치기 하",
+      "sha256": "2b59629ee24cd334f8ed0957fc94478df691933304914bc89310b3d4b66928ab",
+      "bytes": 224971,
+      "balls": 3,
+      "frames": 1051
+    },
+    {
+      "slot": 60,
+      "title": "찍어치기 좌하",
+      "sha256": "a5a72346f01c26630fdcde23c5df93078567e13b827668c280565fb2c4f9164f",
+      "bytes": 219621,
+      "balls": 3,
+      "frames": 1026
+    },
+    {
+      "slot": 61,
+      "title": "찍어치기 하",
+      "sha256": "fed723301ba5e06664ad7ab441766e32258df94b20a1a4e50927b8777d167b6f",
+      "bytes": 257285,
+      "balls": 3,
+      "frames": 1202
+    }
+  ]
+}

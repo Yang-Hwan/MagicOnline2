@@ -7,6 +7,21 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
     public partial class PhysicsMng
     {
         const string StageReplayFolderId = "stage-reference";
+        void InstallSharedStageReplaySlots()
+        {
+            var catalog=Resources.Load<TextAsset>("StageReplaySeeds/catalog");
+            if(!catalog)return;
+            try{
+                var manifest=JsonUtility.FromJson<BundledStageReplays.Catalog>(catalog.text);
+                BundledStageReplays.Install(System.IO.Path.Combine(ReplayRootDirectory,"Folders",StageReplayFolderId),manifest,slot=>{
+                    var asset=Resources.Load<TextAsset>($"StageReplaySeeds/slot{slot:00}");
+                    var data=asset?asset.bytes:null;if(asset)Resources.UnloadAsset(asset);return data;
+                });
+            }catch(System.Exception e) when(e is System.IO.IOException||e is System.UnauthorizedAccessException){
+                replaySlotMessage="공유 스테이지 기록을 가져오지 못했습니다 · 기존 기록은 유지됩니다";Debug.LogException(e);
+            }
+            finally{Resources.UnloadAsset(catalog);}
+        }
         ScrollRect stageReplayScroll;
         TMPro.TMP_Text stageReplayHint;
         void UpdateStageReplaySlotLayout()
