@@ -30,7 +30,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         }
 
         readonly List<MovStoryAni> legacyChoices = new List<MovStoryAni>();
-        static readonly string[] Categories = { "", "분노", "격려", "실망", "불만", "좌절", "기쁨", "감사", "안도" };
+        static readonly string[] Categories = { "", "분노", "격려", "실망", "불만", "좌절", "기쁨", "감사", "안도", "불안" };
         void Start()
         {
             var config=PracticeSceneFlow.Configuration;
@@ -104,7 +104,8 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         void OnEmotion(int category,Vector3 position)
         {
             StopStory();
-            if(!legacy)return;
+            // The legacy set has no anxiety reaction; do not fall through to celebration.
+            if(!legacy || category==9)return;
             legacyChoices.Clear();
             foreach(var story in stories) {
                 string n=story.name.ToLowerInvariant();

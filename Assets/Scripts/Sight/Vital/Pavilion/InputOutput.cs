@@ -124,6 +124,8 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
                 Vector3 inputMousePosition = Input.mousePosition;
                 Vector3 viewportPoint = usedCamera.ScreenToViewportPoint(inputMousePosition);
 
+                if (Assets.Scripts.Often.CueFineDial.Contains(inputMousePosition)) return TargetEquip.DetailTurn;
+
                 if (Assets.Scripts.Sight.Surface.Pavilion.ElasticShotControls.TryClassify(inputMousePosition, out var followControl))
                 {
                     _targetEquip = followControl ? TargetEquip.SlidePull : TargetEquip.SlidePower;
@@ -142,7 +144,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
                 }
                 else if (_touchArea.x_tr < viewportPoint.x && viewportPoint.x < _touchArea.x_or && 0.0f < viewportPoint.y && viewportPoint.y < _touchArea.y_dr)
                 {
-                    _targetEquip = TargetEquip.DetailTurn;
+                    _targetEquip = Assets.Scripts.Often.CueFineDial.Installed ? TargetEquip.Etc : TargetEquip.DetailTurn;
                 }
                 else
                 {
@@ -279,6 +281,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
         private void Update()
         {
             if (!usedCamera) return;
+            if(Assets.Scripts.Often.CueFineDial.ConsumeOutsidePointer(Input.mousePosition,Input.GetMouseButtonDown(0),Input.GetMouseButtonUp(0)))return;
             if(Input.GetMouseButtonDown(0))viewportPointer=usedCamera.pixelRect.Contains(Input.mousePosition);
             if(!viewportPointer)return;
             if (Input.GetMouseButtonDown(0))

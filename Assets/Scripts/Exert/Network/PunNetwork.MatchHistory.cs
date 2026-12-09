@@ -138,7 +138,7 @@ namespace Assets.Scripts.Exert.Network
 
         public void PublishSentiment(int category,Vector3 shotPosition)
         {
-            if(!HasLegacyMatch || historyEnded || !sentimentShotAuthority || category<1 || category>8)return;
+            if(!HasLegacyMatch || historyEnded || !sentimentShotAuthority || category<1 || category>9)return;
             int seed=unchecked(legacyShotSerial*7919+category*104729);
             ApplySentiment(category,seed,shotPosition);
             view.RPC(nameof(SentimentMotionRPC),RpcTarget.Others,LegacyMatchId,legacyShotSerial,category,seed,shotPosition);
@@ -154,7 +154,7 @@ namespace Assets.Scripts.Exert.Network
         }
         [PunRPC] async void SentimentMotionRPC(string id,int serial,int category,int seed,Vector3 shotPosition,PhotonMessageInfo info)
         {
-            if(!HasLegacyMatch || historyEnded || id!=LegacyMatchId || category<1 || category>8 ||
+            if(!HasLegacyMatch || historyEnded || id!=LegacyMatchId || category<1 || category>9 ||
                 float.IsNaN(shotPosition.sqrMagnitude) || float.IsInfinity(shotPosition.sqrMagnitude) ||
                 info.Sender.ActorNumber!=(historyPlayer.SeatNo==0 ? historyOffer.actor1 : historyOffer.actor0) ||
                 serial<legacyShotSerial || serial>legacyShotSerial+1)return;

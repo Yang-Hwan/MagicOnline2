@@ -22,6 +22,59 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         Func<bool> opponentTurn;
         Func<bool> gameplayVisible;
         bool suppressed;
+        Func<int> heldValue;
+        TMP_Text heldLabel;
+        TMP_FontAsset digitFont;
+        Material digitMaterial;
+        public static int HeldPercent(bool held,bool blocked,int control,float power,float follow)
+        {
+            return !held || blocked || control==0 ? -1 : Mathf.RoundToInt(Mathf.Clamp01(control==2?follow:power)*100);
+        }
+        public static Color DigitColor(int value)
+        {
+            var green=new Color(.30f,.82f,.025f);
+            var amber=new Color(1f,.65f,.015f);
+            var red=new Color(1f,.16f,.20f);
+            return value<50 ? Color.Lerp(green,amber,Mathf.Clamp01(value/50f)) : Color.Lerp(amber,red,Mathf.Clamp01((value-50)/40f));
+        }
+        void BuildHeldLabel(TMP_FontAsset fallback)
+        {
+            var source=Resources.Load<Font>("Gameplay/GaugeDigits/Coiny-Regular");
+            if(source) {
+                digitFont=TMP_FontAsset.CreateFontAsset(source,90,14,UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA,512,512);
+                digitFont.TryAddCharacters("0123456789");
+            }
+            heldLabel=Label("Held gauge percent",canvasRoot,digitFont?digitFont:fallback);
+            heldLabel.alignment=TextAlignmentOptions.Center;
+            heldLabel.textWrappingMode=TextWrappingModes.NoWrap;
+            heldLabel.overflowMode=TextOverflowModes.Overflow;
+            digitMaterial=new Material(heldLabel.fontSharedMaterial);
+            digitMaterial.SetColor(ShaderUtilities.ID_OutlineColor,Color.white);
+            digitMaterial.SetFloat(ShaderUtilities.ID_OutlineWidth,.18f);
+            digitMaterial.EnableKeyword("OUTLINE_ON");
+            digitMaterial.EnableKeyword("UNDERLAY_ON");
+            digitMaterial.SetColor(ShaderUtilities.ID_UnderlayColor,new Color(.035f,.025f,.02f,.8f));
+            digitMaterial.SetFloat(ShaderUtilities.ID_UnderlayOffsetY,-.5f);
+            digitMaterial.SetFloat(ShaderUtilities.ID_UnderlayDilate,.12f);
+            heldLabel.fontSharedMaterial=digitMaterial;
+            heldLabel.extraPadding=true;
+            heldLabel.gameObject.SetActive(false);
+        }
+        void UpdateHeldLabel(bool covered,float uiScale,float capTop)
+        {
+            int value=heldValue?.Invoke()??-1;
+            bool visible=value>=0 && !covered && !Assets.Scripts.Often.ModalBackdrop.BlocksGameplayInput;
+            heldLabel.gameObject.SetActive(visible);
+            if(!visible)return;
+            heldLabel.text=Mathf.Clamp(value,0,100).ToString();
+            heldLabel.color=Color.white;
+            Color color=DigitColor(value);
+            heldLabel.enableVertexGradient=true;
+            heldLabel.colorGradient=new VertexGradient(Color.Lerp(color,Color.white,.12f),Color.Lerp(color,Color.white,.12f),color,color);
+            heldLabel.fontSize=48*uiScale;
+            heldLabel.characterSpacing=-2;
+            Place(heldLabel.rectTransform,panel.anchoredPosition.x-12*uiScale,capTop+8*uiScale,112*uiScale,58*uiScale);
+        }
         public bool IsCovered => opponentTurn?.Invoke()==true;
         Transform power,follow,space;
         Renderer[] oldRenderers;bool[] oldEnabled;
@@ -34,12 +87,12 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         float followBoundaryScreenY;
         const float PowerGripTopPadding=12f;
         bool shown;
-        public static ElasticShotControls Install(MonoBehaviour owner,Transform power,Transform follow,TMP_Text powerText,TMP_Text followText,Func<Camera> cameraProvider,Func<bool> opponentTurn=null,Func<bool> gameplayVisible=null)
+        public static ElasticShotControls Install(MonoBehaviour owner,Transform power,Transform follow,TMP_Text powerText,TMP_Text followText,Func<Camera> cameraProvider,Func<bool> opponentTurn=null,Func<bool> gameplayVisible=null,Func<int> heldValue=null)
         {
             if(!power || !follow)return null;
             var view=owner.gameObject.AddComponent<ElasticShotControls>();
             view.cameraProvider=cameraProvider;view.owner=owner;view.power=power;view.follow=follow;view.space=power.parent;
-            view.opponentTurn=opponentTurn;view.gameplayVisible=gameplayVisible;
+            view.heldValue=heldValue;view.opponentTurn=opponentTurn;view.gameplayVisible=gameplayVisible;
             view.oldPower=powerText;view.oldFollow=followText;
             view.settings=Resources.Load<ElasticControlSettings>("Gameplay/ElasticControls/Settings");
             view.oldRenderers=view.space.GetComponentsInChildren<Renderer>(true);
@@ -143,6 +196,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                 cover.coverSilhouette=true;cover.silhouetteEndRadii=new Vector2(165,105);
             }
             metalCover.gameObject.SetActive(false);
+            BuildHeldLabel(font);
             canvasRoot.gameObject.SetActive(false);
         }
         public static bool TryClassify(Vector2 pointer,out bool isFollow)
@@ -215,6 +269,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             Place(stem,22*uiScale,origin,44*uiScale,Mathf.Max(0,f-origin)+2*uiScale);
             Place(powerPad,2*uiScale,p-gripH,84*uiScale,gripH);
             Place(followPad,2*uiScale,f,84*uiScale,capH);
+            UpdateHeldLabel(covered,uiScale,panel.anchoredPosition.y+f+capH);
             Place((RectTransform)followPad.Find("Stop lip"),0,-3,width*.94f,5);
             for(int i=0;i<3;i++)Place((RectTransform)powerPad.Find("Grip rib "+i),width*.19f,gripH*.15f+i*gripH*.13f,width*.46f,2);
             PlaceDisplay(powerDisplay,powerLabel,25*uiScale,43*uiScale,38*uiScale,20*uiScale,uiScale);
@@ -243,6 +298,6 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             if(oldFollow)oldFollow.transform.parent.gameObject.SetActive(true);
         }
         void OnDisable()=>Restore();
-        void OnDestroy(){Restore();if(canvasRoot)Destroy(canvasRoot.gameObject);if(plastic)Destroy(plastic);if(rubber)Destroy(rubber);}
+        void OnDestroy(){Restore();if(canvasRoot)Destroy(canvasRoot.gameObject);if(plastic)Destroy(plastic);if(rubber)Destroy(rubber);if(digitMaterial)Destroy(digitMaterial);if(digitFont){if(digitFont.atlasTexture)Destroy(digitFont.atlasTexture);if(digitFont.material)Destroy(digitFont.material);Destroy(digitFont);}}
     }
 }

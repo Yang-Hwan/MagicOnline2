@@ -331,6 +331,10 @@ namespace Assets.Scripts.Exert.Match
 
         void PresentCushionCount(int count)
         {
+            // Ordinary four-ball shots do not need cushion-count feedback.
+            // Keep zero (hide) messages and the final three-cushion mission intact.
+            if (count > 0 && matchBall == MatchBall.FourBall &&
+                !(finishMission == FinishMission.Cushion3 && PoolPlayer.currentPlayer.finishStep == FinishStep.Push)) return;
             if (NetworkManager.TryGetExistingNetwork(out var net) && net is PunNetwork pun && pun.HasLegacyMatch)
             {
                 if (PoolLogic.controlInNetwork) pun.PublishCushionMotion(count);

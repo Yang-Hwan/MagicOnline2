@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using DG.Tweening;
 using Assets.Scripts.Sight.Vital.Pavilion;
 
@@ -7,7 +7,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
     // Scene-authored artwork, loaded once and reused by the practice presenter.
     public sealed class PracticeSentimentActor : MonoBehaviour
     {
-        [Range(1, 8)] public int category;
+        [Range(1, 9)] public int category;
         public string phrase;
         public Texture2D artwork;
         public Rect uv = new Rect(0, 0, 1, 1);
@@ -28,6 +28,32 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         PracticeTearFountain tearFountain;
         PracticeProudHalo proudHalo;
         public bool HasAnimation=>animation||demolition||explosion||storm||skullCurse||tearFountain||proudHalo;
+
+        // Category 9 is appended so existing scene and replay category IDs stay stable.
+        public static void EnsureAnxietyActors(Transform root)
+        {
+            if(root.Find("s9_1"))return;
+            var texture=Resources.Load<Texture2D>("Gameplay/Sentiments/FoulAnxiety");
+            if(!texture)return;
+            string[] phrases={"위험해!","무서워…","설마…?!"};
+            for(int i=0;i<3;i++) {
+                var go=new GameObject("s9_"+(i+1));
+                go.transform.SetParent(root,false);
+                var actor=go.AddComponent<PracticeSentimentActor>();
+                actor.category=9;actor.phrase=phrases[i];actor.artwork=texture;
+                actor.uv=new Rect(i/3f,.13f,1/3f,.72f);
+                actor.width=230;actor.duration=1.6f;
+                go.SetActive(false);
+            }
+        }
+        public static bool IsAnxietyApproach(Vector3 delta,Vector3 velocity,float contactRadius)
+        {
+            float speed=velocity.magnitude;
+            if(speed<.01f || speed>.7f || delta.magnitude>.8f)return false;
+            float along=Vector3.Dot(delta,velocity/speed);
+            if(along<=0 || along>contactRadius+speed*2.5f)return false;
+            return (delta-velocity/speed*along).sqrMagnitude<=contactRadius*contactRadius;
+        }
 
         public void ConfigurePracticeTableEffects(Transform cloth,bool includeBomb=true)
         {

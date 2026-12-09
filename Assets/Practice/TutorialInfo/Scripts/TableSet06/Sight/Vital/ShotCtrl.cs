@@ -1,4 +1,4 @@
-using Assets.TutorialInfo.Scripts.TableSet06.Excert.Match;
+﻿using Assets.TutorialInfo.Scripts.TableSet06.Excert.Match;
 using Assets.TutorialInfo.Scripts.TableSet06.Often;
 using Cysharp.Threading.Tasks;
 using System;
@@ -92,14 +92,9 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
 
 
 
-        private Vector3 detailTurnStartPos;
         private Vector3 boardTurnStartPos;
         private float boardTurnBasAng, boardTurnPreAng;
         private bool isBoardTurnBallFind;
-        private float detailTurnStartAng;
-        private Vector3 detailTurnPrePos;
-        private float detailTurnPreAng;
-        private bool isRightDir = true;    // 오른쪽방향(상단)
         public Transform TurnHandle;
         private bool isIn = true;
 
@@ -157,6 +152,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
 
         private void Start()
         {
+            fineDial=Assets.Scripts.Often.CueFineDial.Install(this,TurnHandle,cuePivot,()=>InputOutput.usedCamera,()=>canControl && !IsShotAnimating && physicsManager && !physicsManager.inMove && !physicsManager.IsComputerTurn && !physicsManager.IsPracticeReplay && (PoolCoach.Instance.Configuration.Execution != Assets.Scripts.Often.MatchExecutionMode.OnlineMatch || (physicsManager.OnlineAdapter != null && physicsManager.OnlineAdapter.CanSubmit)) && !Assets.Scripts.Often.ModalBackdrop.BlocksGameplayInput && !Assets.Scripts.Sight.Surface.Pavilion.ElasticShotControls.InputBlocked);
             cueBallMaxVelocity = 6f;
             cueBall = physicsManager.ballcs[0];
             cueBallRadius = cueBall.GetComponent<SphereCollider>().radius * Mathf.Abs(cueBall.transform.lossyScale.x);
@@ -171,7 +167,8 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             CreateOverlapPreview();
             Assets.Scripts.Sight.Surface.Pavilion.ElasticShotControls.Install(this, forceHandle, pullBarHandle, powerValueLabel, followValueLabel, () => InputOutput.usedCamera,
                 () => physicsManager.OnlineAdapter && physicsManager.OnlineAdapter.IsOpponentTurn,
-                () => physicsManager && physicsManager.isActiveAndEnabled && (!physicsManager.OnlineAdapter || physicsManager.OnlineAdapter.IsMatchInProgress));
+                () => physicsManager && physicsManager.isActiveAndEnabled && (!physicsManager.OnlineAdapter || physicsManager.OnlineAdapter.IsMatchInProgress),
+                () => HeldGaugeValue(Input.GetMouseButton(0)));
         }
 
         private static Material[] CacheLineMaterials(LineRenderer[] lines)
@@ -191,10 +188,13 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             InputOutput.OnMouseState -= InputOutput_OnMouseState;
         }
 
+        int HeldGaugeValue(bool held) => Assets.Scripts.Sight.Surface.Pavilion.ElasticShotControls.HeldPercent(held, !canControl || IsShotAnimating || !physicsManager || physicsManager.inMove || physicsManager.IsPracticeReplay || Assets.Scripts.Often.ModalBackdrop.BlocksGameplayInput,
+                    _targetEquip==TargetEquip.SlidePull ? 2 : _targetEquip==TargetEquip.SlidePower ? 1 : 0, force, pull);
+
         void InputOutput_OnMouseState(MouseState mouseState)
         {
-            if(Assets.Scripts.Sight.Surface.Pavilion.ElasticShotControls.InputBlocked){_targetEquip=TargetEquip.None;return;}
-            if(Assets.Scripts.Often.ModalBackdrop.BlocksGameplayInput){_targetEquip=TargetEquip.None;return;}
+            if(Assets.Scripts.Sight.Surface.Pavilion.ElasticShotControls.InputBlocked){fineDial?.CancelPress();_targetEquip=TargetEquip.None;return;}
+            if(Assets.Scripts.Often.ModalBackdrop.BlocksGameplayInput){fineDial?.CancelPress();_targetEquip=TargetEquip.None;return;}
 
             if (Assets.Scripts.Often.PracticeMatchTestRoute.Enabled &&
                 (mouseState == MouseState.Down || mouseState == MouseState.Up))
@@ -202,6 +202,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             if (mouseState == MouseState.Down && (physicsManager.IsPointerOverUndoButton() ||
                 Assets.Scripts.Sight.Surface.Pavilion.InningScoreView.ContainsPointer(Input.mousePosition)))
             {
+                fineDial?.CancelPress();
                 _targetEquip = TargetEquip.None;
                 return;
             }
@@ -209,6 +210,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 (PoolCoach.Instance.Configuration.Execution == Assets.Scripts.Often.MatchExecutionMode.OnlineMatch &&
                 (physicsManager.OnlineAdapter == null || !physicsManager.OnlineAdapter.CanSubmit)))
             {
+                fineDial?.CancelPress();
                 _targetEquip = TargetEquip.None;
                 return;
             }
@@ -238,12 +240,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 }
                 else if (InputOutput.targetEquip == TargetEquip.DetailTurn)
                 {
-                    //Debug.Log($"turn Down mouse pos : {InputOutput.mouseWorldPosition.z}, pan pos : {TurnHandle.position.z}");
-                    detailTurnStartPos = InputOutput.mouseWorldPosition;
-                    isRightDir = detailTurnStartPos.z >= TurnHandle.position.z;
-                    detailTurnStartAng = CalculateAngle(TurnHandle.position, detailTurnStartPos);
-                    detailTurnPrePos = detailTurnStartPos;
-                    detailTurnPreAng = detailTurnStartAng;
+                    fineDial?.BeginPress(Input.mousePosition);
                     _targetEquip = TargetEquip.DetailTurn;
                 }
             }
@@ -272,6 +269,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
 
             if (mouseState == MouseState.Up)
             {
+                fineDial?.CancelPress();
                 _targetEquip = TargetEquip.None;
 
             }
@@ -362,60 +360,17 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
 
 
 
+        Assets.Scripts.Often.CueFineDial fineDial;
+
         void OnDetailTurn(MouseState mouseState)
         {
-            //Debug.Log($"OnDetailTurn mouseState : {mouseState}");
-            bool isDrag = true;
-            float angleCueY = cuePivot.localRotation.eulerAngles.y;
-            float anglesZ = TurnHandle.localRotation.eulerAngles.z;
-            float ang_up;
-            float ang_gap;
-            float ang_gap_pan;
-            float rot;
-            if (mouseState == MouseState.PressAndMove)
-            {
-
-                isRightDir = InputOutput.mouseWorldPosition.z >= detailTurnPrePos.z;
-                rot = isRightDir ? -1f : 1f;
-                ang_up = CalculateAngle(TurnHandle.position, InputOutput.mouseWorldPosition);
-                ang_gap = Mathf.Abs(ang_up - detailTurnPreAng);
-
-                int ang_new = (int)(anglesZ + ang_gap * rot);
-                //Debug.Log($"ang_new : {ang_new}, ang_gap : {(ang_gap * rot)}, anglesZ : {anglesZ}");
-
-                if ((int)ang_gap == 0)
-                {
-                    //Debug.Log("ang_gap == 0");
-                    return;
-                }
-                else
-                {
-                    cuePivot.localRotation = Quaternion.Euler(0, (int)(angleCueY + ang_gap * rot), 0);
-                    TurnHandle.localRotation = Quaternion.Euler(0, 0, ang_new);
-                    detailTurnPrePos = InputOutput.mouseWorldPosition;
-                    detailTurnPreAng = CalculateAngle(TurnHandle.position, detailTurnPrePos);
-
-                    OnCueRotateState?.Invoke(cuePivot.rotation.normalized);
-                }
-
-            }
-            else if (mouseState == MouseState.Up)
-            {
-                if (detailTurnStartPos == InputOutput.mouseWorldPosition)
-                {
-                    isDrag = false;
-                }
-                if (!isDrag)
-                {
-                    ang_gap = .05f;
-                    ang_gap_pan = 1f;
-                    rot = isRightDir ? -1f : 1f;
-                    TurnHandle.localRotation = Quaternion.Euler(0, 0, anglesZ + (ang_gap_pan * rot));
-                    cuePivot.localRotation = Quaternion.Euler(0, angleCueY + (ang_gap * rot), 0);
-                    OnCueRotateState?.Invoke(cuePivot.rotation.normalized);
-                    DetailRotationArrowFade(rot).Forget();
-                }
-            }
+            if(!fineDial)return;
+            fineDial.TrackPress(Input.mousePosition);
+            if(mouseState!=MouseState.Up)return;
+            int side=fineDial.EndPress(Input.mousePosition);
+            if(side==0)return;
+            cuePivot.localRotation=Quaternion.Euler(0,cuePivot.localEulerAngles.y+side*Assets.Scripts.Often.CueFineDial.StepDegrees,0);
+            OnCueRotateState?.Invoke(cuePivot.rotation.normalized);
         }
 
         async UniTaskVoid DetailRotationArrowFade(float dir)

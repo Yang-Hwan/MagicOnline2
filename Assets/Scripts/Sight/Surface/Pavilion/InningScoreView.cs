@@ -288,7 +288,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         {
             vh.Clear();var r=rectTransform.rect;float thickness=Mathf.Max(1,r.height/140),radius=12*thickness;
             var inner=new Rect(r.xMin+thickness,r.yMin+thickness,r.width-2*thickness,r.height-2*thickness);
-            var gold=new Color(.9f,.74f,.4f,.85f);var black=new Color(.006f,.008f,.012f,.96f);
+            var gold=new Color(.9f,.74f,.4f,1f);var black=new Color(.006f,.008f,.012f,1f);
             for(int i=0;i<28;i++)vh.AddVert(Point(r,radius,i),gold,Vector2.zero);
             for(int i=0;i<28;i++)vh.AddVert(Point(inner,radius-thickness,i),gold,Vector2.zero);
             for(int i=0;i<28;i++){int next=(i+1)%28;vh.AddTriangle(i,next,28+i);vh.AddTriangle(next,28+next,28+i);}

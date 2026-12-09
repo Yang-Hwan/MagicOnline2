@@ -495,7 +495,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Excert.Match
 
                 int before=PoolLogic.gameState.ballsHitBoardCount;
                 PoolLogic.Instance.OnBallHitBoard(ball, cushion);
-                if (PoolLogic.gameState.ballHitBall_2 == -1 && !PoolLogic.gameState.shotFailed &&
+                if ((int)matchBall != 4 && PoolLogic.gameState.ballHitBall_2 == -1 && !PoolLogic.gameState.shotFailed &&
                     !PoolLogic.gameState.gameIsComplete && !PoolLogic.gameState.hitKinds.Contains(HitKind.Ball_Foul) &&
                     PoolLogic.gameState.ballsHitBoardCount > before)
                     Assets.Scripts.Sight.Surface.Pavilion.CushionCountMotion.Show(PoolLogic.gameState.ballsHitBoardCount);

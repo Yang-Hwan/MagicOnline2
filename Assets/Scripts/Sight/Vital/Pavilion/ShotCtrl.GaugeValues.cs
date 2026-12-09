@@ -1,4 +1,4 @@
-using TMPro;
+﻿using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using Assets.Scripts.Sight.Surface.Pavilion;
@@ -69,7 +69,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
             var box=(RectTransform)label.transform.parent;
             if(!visible) { box.gameObject.SetActive(false);return; }
             Vector3 screen=camera.WorldToScreenPoint(handle.parent.TransformPoint(new Vector3(0,top,0)));
-            box.gameObject.SetActive(screen.z>0);
+            box.gameObject.SetActive(false);
             if(screen.z<=0) return;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(gaugeValueCanvas,screen,Assets.Scripts.Often.GameplayViewport.EventCamera(gaugeValueCanvas),out var local);
             box.anchoredPosition=local;

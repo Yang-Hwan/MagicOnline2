@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -19,11 +19,11 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         public event Action<int, Vector3> Emotion;
         public event Action ShotStarted;
         public PracticeSentimentActor[] Actors { get; private set; }
-        readonly List<PracticeSentimentActor>[] groups = new List<PracticeSentimentActor>[9];
-        readonly int[] previous = new int[9];
-        readonly List<PracticeSentimentActor>[] animationGroups = new List<PracticeSentimentActor>[9];
-        readonly int[] previousAnimation = new int[9];
-        readonly bool[] shown = new bool[9];
+        readonly List<PracticeSentimentActor>[] groups = new List<PracticeSentimentActor>[10];
+        readonly int[] previous = new int[10];
+        readonly List<PracticeSentimentActor>[] animationGroups = new List<PracticeSentimentActor>[10];
+        readonly int[] previousAnimation = new int[10];
+        readonly bool[] shown = new bool[10];
         readonly bool[] contacts = new bool[16];
         readonly Vector3[] startingPositions = new Vector3[16];
         readonly RaycastHit[] hits = new RaycastHit[16];
@@ -48,7 +48,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         bool running, resolved, kissed, passed, approaching, subscribed;
         public bool UseLegacy { get; private set; }
         const float SlowSpeed = .7f;
-        static readonly string[] EmotionNames = { "구감정", "분노", "격려", "실망", "불만", "좌절", "기쁨", "감사", "안도" };
+        static readonly string[] EmotionNames = { "구감정", "분노", "격려", "실망", "불만", "좌절", "기쁨", "감사", "안도", "불안" };
         readonly System.Text.StringBuilder emotionHistory = new System.Text.StringBuilder(96);
         int shotNumber;
         bool fourBall;
@@ -59,18 +59,19 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             var config = PracticeSceneFlow.Configuration;
             if (config.Execution != MatchExecutionMode.LocalPractice || (config.BallCount != 3 && config.BallCount != 4)) { enabled = false; return; }
             fourBall=config.BallCount==4;
+            PracticeSentimentActor.EnsureAnxietyActors(actorRoot);
             Actors = actorRoot.GetComponentsInChildren<PracticeSentimentActor>(true);
             // ClothSpace is authored as the full playable width/depth, excluding the cushions.
             clothSpace=actorRoot.parent.parent.Find("ClothSpace");
             Array.Sort(Actors, (a,b) => string.CompareOrdinal(a.name,b.name));
-            for (int i=0;i<9;i++) {
+            for (int i=0;i<10;i++) {
                 groups[i]=new List<PracticeSentimentActor>(); animationGroups[i]=new List<PracticeSentimentActor>();
                 previous[i]=previousAnimation[i]=-1;
             }
             foreach (var actor in Actors) {
                 actor.ConfigurePracticeTableEffects(clothSpace);
                 actor.PrepareAnimation();
-                if (actor.category>=1 && actor.category<=8)
+                if (actor.category>=1 && actor.category<=9)
                     (actor.HasAnimation ? animationGroups[actor.category] : groups[actor.category]).Add(actor);
                 actor.gameObject.SetActive(false);
             }
@@ -206,6 +207,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                 if(foul || cue.body.linearVelocity.sqrMagnitude<=SlowSpeed*SlowSpeed) Resolve(false,foul);
                 return;
             }
+            if(fourBall && FoulRisk()) { Emit(9); return; }
             // Both reds have been contacted, but a later opponent-cue contact can still invalidate it.
             if(fourBall && state.ballHitBall_2>=0)return;
             // Only track a near miss after the three-ball cushion requirement is met.
@@ -237,7 +239,19 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                 passed=true; Emit(3);
             }
         }
-        bool DirectTarget(Vector3 direction,float distance)
+        bool FoulRisk()
+        {
+            if(!cue.body || cue.id<0 || cue.id>1)return false;
+            Vector3 velocity=Vector3.ProjectOnPlane(cue.body.linearVelocity,Vector3.up);
+            foreach(var other in physics.ballcs) {
+                if(!other || !other.gameObject.activeInHierarchy || other.id!=1-cue.id)continue;
+                Vector3 delta=Vector3.ProjectOnPlane(other.transform.position-cue.transform.position,Vector3.up);
+                if(!PracticeSentimentActor.IsAnxietyApproach(delta,velocity,cue.ballRadius+other.ballRadius))return false;
+                return DirectTarget(velocity.normalized,delta.magnitude,other);
+            }
+            return false;
+        }
+        bool DirectTarget(Vector3 direction,float distance,BallC expected=null)
         {
             int mask=cue.boardLayer|cue.ballLayer|cue.cueBallLayer;
             int count=Physics.SphereCastNonAlloc(cue.transform.position,Mathf.Max(.01f,cue.ballRadius),direction,hits,distance,mask,QueryTriggerInteraction.Ignore);
@@ -247,7 +261,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                 if(ball==cue || hits[i].distance>=best) continue;
                 best=hits[i].distance; first=ball;
             }
-            return count<hits.Length && first==target;
+            return count<hits.Length && first==(expected ? expected : target);
         }
         void Emit(int category)
         {
@@ -421,7 +435,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             if(t>=1) { Hide(); return; }
             float pop=elapsed<.22f ? 1+.14f*Mathf.Sin(elapsed/.22f*Mathf.PI) : 1;
             imageRect.localScale=Vector3.one*pop;
-            float shake=active.category==1 || active.category==4 ? Mathf.Sin(elapsed*45)*3*(1-t) : 0;
+            float shake=active.category==1 || active.category==4 || active.category==9 ? Mathf.Sin(elapsed*45)*3*(1-t) : 0;
             imageRect.anchoredPosition=origin+new Vector2(shake,Mathf.Max(0,t-.65f)*45);
             float alpha=1-Mathf.Clamp01((t-.7f)/.3f);
             if(earlyFade>=0)alpha=Mathf.Min(alpha,1-earlyFade/.18f);
