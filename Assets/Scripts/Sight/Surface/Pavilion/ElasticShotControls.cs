@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -39,11 +39,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         }
         void BuildHeldLabel(TMP_FontAsset fallback)
         {
-            var source=Resources.Load<Font>("Gameplay/GaugeDigits/Coiny-Regular");
-            if(source) {
-                digitFont=TMP_FontAsset.CreateFontAsset(source,90,14,UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA,512,512);
-                digitFont.TryAddCharacters("0123456789");
-            }
+            digitFont=Resources.Load<TMP_FontAsset>("Gameplay/GaugeDigits/Font");
             heldLabel=Label("Held gauge percent",canvasRoot,digitFont?digitFont:fallback);
             heldLabel.alignment=TextAlignmentOptions.Center;
             heldLabel.textWrappingMode=TextWrappingModes.NoWrap;
@@ -298,6 +294,6 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             if(oldFollow)oldFollow.transform.parent.gameObject.SetActive(true);
         }
         void OnDisable()=>Restore();
-        void OnDestroy(){Restore();if(canvasRoot)Destroy(canvasRoot.gameObject);if(plastic)Destroy(plastic);if(rubber)Destroy(rubber);if(digitMaterial)Destroy(digitMaterial);if(digitFont){if(digitFont.atlasTexture)Destroy(digitFont.atlasTexture);if(digitFont.material)Destroy(digitFont.material);Destroy(digitFont);}}
+        void OnDestroy(){Restore();if(canvasRoot)Destroy(canvasRoot.gameObject);if(plastic)Destroy(plastic);if(rubber)Destroy(rubber);if(digitMaterial)Destroy(digitMaterial);}
     }
 }

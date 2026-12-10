@@ -102,6 +102,12 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         }
         void StartShot(string info)
         {
+            // Initialization/scatter is movement, not a cue stroke. Reset any old
+            // tracking without raising ShotStarted or emitting an emotion.
+            if (!physics || !physics.IsCueStroke || MatchPhaseMotion.BlocksInput) {
+                running = false; resolved = true; cue = null; target = null;
+                Hide(); return;
+            }
             if(!isActiveAndEnabled) { running=false;return; }
             shotNumber++;emotionHistory.Clear();
             ShotStarted?.Invoke();
@@ -200,6 +206,9 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         }
         void Update()
         {
+            if (running && (!physics || !physics.IsCueStroke || MatchPhaseMotion.BlocksInput)) {
+                running = false; resolved = true; Hide(); return;
+            }
             Animate();
             if(!running || resolved || !cue || !shotAuthority || Time.unscaledTime<nextSample) return;
             nextSample=Time.unscaledTime+.1f;

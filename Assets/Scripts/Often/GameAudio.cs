@@ -28,6 +28,16 @@ namespace Assets.Scripts.Often
         readonly System.Random random = new System.Random();
         AudioSource music;
         string musicName;
+        string requestedMusic = "Lobby";
+        static readonly string[] musicOptions = { "BrightDay", "Lobby", "Lounge", "Match", "" };
+        public static readonly string[] MusicTitles = { "산뜻한 하루", "기존 로비", "기존 대기실", "기존 경기", "화면별 자동" };
+        public static int MusicSelection => Mathf.Clamp(PlayerPrefs.GetInt("Audio.Track", 0), 0, musicOptions.Length - 1);
+        public static void SelectMusic(int index)
+        {
+            PlayerPrefs.SetInt("Audio.Track", Mathf.Clamp(index, 0, musicOptions.Length - 1));
+            PlayerPrefs.Save();
+            if (instance) Music(instance.requestedMusic);
+        }
         float musicGain, duckUntil;
         bool focused = true;
         Button pressed;
@@ -161,7 +171,11 @@ namespace Assets.Scripts.Often
 
         public static void Music(string name)
         {
-            if (!instance || instance.musicName == name) return;
+            if (!instance) return;
+            instance.requestedMusic = name;
+            string selected = musicOptions[MusicSelection];
+            if (!string.IsNullOrEmpty(selected)) name = selected;
+            if (instance.musicName == name) return;
             instance.musicName = name;
             instance.musicGain = 0;
             instance.music.Stop();

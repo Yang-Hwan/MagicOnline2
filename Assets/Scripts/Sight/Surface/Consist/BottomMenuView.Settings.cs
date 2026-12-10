@@ -34,7 +34,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             }
             toggle.onClick.AddListener(()=>{GameAudio.SetMuted(!GameAudio.Muted);RefreshSound();});RefreshSound();
             Box("FooterDivider",panel,580,472,1,40,new Color(1,1,1,.4f));
-            Text("Autosave",panel,"변경한 설정은 자동으로 저장됩니다",605,468,398,48,21,new Color(.72f,.72f,.72f),TextAlignmentOptions.MidlineLeft);
+            MusicChoiceControl.Build(Node("MusicChoice",panel,605,465,398,54),state.font);
         }
         SettingsGraphic SettingsArt(string name,Transform parent,float x,float y,float w,float h,SettingsGraphic.Shape shape,Color tint)
         {

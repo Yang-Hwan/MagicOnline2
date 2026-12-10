@@ -11,7 +11,8 @@ namespace Assets.Scripts.Often
         public const float ReadyDuration = 1.2f, GoDuration = .65f, FinishDuration = 1.3f;
         public const float OpeningDuration = ReadyDuration + GoDuration;
         static MatchPhaseMotion active;
-        public static bool BlocksInput => active && (active.waiting || active.playing);
+        // An inactive match must never retain an input lock, even before OnDisable runs.
+        public static bool BlocksInput => active && active.isActiveAndEnabled && (active.waiting || active.playing);
         public static bool OpeningComplete => !active || active.opened;
         public static bool NeedsFinish => active && !active.finished;
         bool waiting, playing, opened, finished;
@@ -44,7 +45,7 @@ namespace Assets.Scripts.Often
             while (clock() < at) yield return null;
             playing = true;
             yield return Animate("ready", ReadyDuration, SoundCue.MatchReady, 0, at, clock);
-            yield return Animate("go", GoDuration, SoundCue.MatchGo, 1, at + ReadyDuration, clock);
+            yield return Animate("start", GoDuration, SoundCue.MatchGo, 1, at + ReadyDuration, clock);
             overlay.gameObject.SetActive(false);
             waiting = playing = false; opened = true; opening = null;
             complete?.Invoke();
@@ -119,13 +120,13 @@ namespace Assets.Scripts.Often
                 else
                 {
                     reveal.padding = Vector4.zero;
-                    scale = t < .16f ? Mathf.Lerp(1.55f, .96f, Ease(t / .16f)) : t < .27f ? Mathf.Lerp(.96f, 1.035f, Ease((t - .16f) / .11f)) : Mathf.Lerp(1.035f, 1, Ease((t - .27f) / .12f));
+                    scale = Mathf.Lerp(.94f, 1, Ease(t / .3f));
                     alpha = t < .08f ? t / .08f : t > 1.05f ? 1 - (t - 1.05f) / .25f : 1;
                 }
                 title.anchoredPosition = new Vector2(x, -overlay.rect.height * .025f);
                 title.localScale = Vector3.one * scale;
                 artwork.color = new Color(1, 1, 1, Mathf.Clamp01(alpha));
-                shards.Sample(kind == 2 ? t - .16f : -1, width);
+                shards.Sample(-1, width);
                 yield return null;
             }
             artwork.color = Color.clear; shards.Sample(-1, width);

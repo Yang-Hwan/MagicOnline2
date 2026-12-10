@@ -1,0 +1,10 @@
+{
+  "tool": "built-in image_gen",
+  "reference": "exec-6afe2485-005b-41c7-88bd-78a903dc928e.png",
+  "prompt": "Extract/recreate each approved READY, START, FINISH title as a separate transparent 3:1 game UI PNG; preserve broad italic glossy beveled lettering and matching light accents. READY pearl/cyan, START gold, FINISH silver/violet. Remove table, balls, labels and explanatory captions. No graffiti or opaque background.",
+  "outputs": [
+    "Assets/Resources/Gameplay/match-ready.png",
+    "Assets/Resources/Gameplay/match-start.png",
+    "Assets/Resources/Gameplay/match-finish.png"
+  ]
+}

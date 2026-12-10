@@ -106,10 +106,11 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         }
         public void ShowSettings()
         {
-            var p=Begin(680,358);
+            var p=Begin(680,438);
             Volume(p,"Music","배경음악",33,GameAudio.MusicVolume,SettingsGraphic.Shape.Music);
             var line=Node("Divider",p,30,178,620,1).gameObject.AddComponent<Image>();line.color=new Color(.5f,.45f,.33f,.3f);line.raycastTarget=false;
             Volume(p,"Game","효과음",205,GameAudio.GameVolume,SettingsGraphic.Shape.Speaker);
+            MusicChoiceControl.Build(Node("MusicChoice",p,60,358,560,54),font);
         }
         void Volume(RectTransform parent,string channel,string label,float y,float value,SettingsGraphic.Shape icon)
         {

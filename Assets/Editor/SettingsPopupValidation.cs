@@ -43,7 +43,25 @@ public static class SettingsPopupValidation
                 if(Mathf.Abs(corners[2].x-handle.x)>.05f)throw new Exception("Fill/handle mismatch "+slider.name+" "+value);
             }
             sliders[0].SetValueWithoutNotify(GameAudio.MusicVolume);sliders[1].SetValueWithoutNotify(GameAudio.GameVolume);sliders[2].SetValueWithoutNotify(GameAudio.UiVolume);
-            if(go.GetComponentsInChildren<Button>().Length!=1)throw new Exception("Unexpected close/apply button");
+            if(go.GetComponentsInChildren<Button>().Length!=3)throw new Exception("Expected sound switch and two music arrows");
+            bool hadTrack=PlayerPrefs.HasKey("Audio.Track");int previousTrack=PlayerPrefs.GetInt("Audio.Track",0);
+            try {
+                var choice=rect.Find("Modal/SettingsPanel/MusicChoice");
+                if(!choice)throw new Exception("Missing music selector");
+                var next=choice.Find("NextTrack").GetComponent<Button>();
+                var previousButton=choice.Find("PreviousTrack").GetComponent<Button>();
+                var label=choice.Find("TrackName").GetComponent<TMP_Text>();
+                GameAudio.SelectMusic(0);
+                for(int i=1;i<=GameAudio.MusicTitles.Length;i++){
+                    next.onClick.Invoke();int expected=i%GameAudio.MusicTitles.Length;
+                    if(GameAudio.MusicSelection!=expected||label.text!=GameAudio.MusicTitles[expected])throw new Exception("Music next/persistence mismatch");
+                }
+                previousButton.onClick.Invoke();
+                if(GameAudio.MusicSelection!=GameAudio.MusicTitles.Length-1)throw new Exception("Music previous wrap failed");
+                GameAudio.SelectMusic(0);label.text=GameAudio.MusicTitles[0];
+                var clip=Resources.Load<AudioClip>("Audio/BrightDay");
+                if(!clip||clip.length<60)throw new Exception("Missing bright music loop");
+            } finally {if(hadTrack)PlayerPrefs.SetInt("Audio.Track",previousTrack);else PlayerPrefs.DeleteKey("Audio.Track");PlayerPrefs.Save();}
             if(!go.GetComponentInChildren<ModalBackdrop>())throw new Exception("Missing outside dismissal");
             Canvas.ForceUpdateCanvases();foreach(var g in go.GetComponentsInChildren<Graphic>()){g.SetAllDirty();g.Rebuild(CanvasUpdate.PreRender);}Canvas.ForceUpdateCanvases();camera.Render();
             var previous=RenderTexture.active;RenderTexture.active=target;var image=new Texture2D(1672,941,TextureFormat.RGB24,false);image.ReadPixels(new Rect(0,0,1672,941),0,0);image.Apply();File.WriteAllBytes("Logs/settings-popup.png",image.EncodeToPNG());RenderTexture.active=previous;UnityEngine.Object.DestroyImmediate(image);

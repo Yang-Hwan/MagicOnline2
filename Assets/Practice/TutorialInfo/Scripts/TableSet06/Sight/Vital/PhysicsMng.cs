@@ -53,6 +53,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
 
         public event BallHitBallHandler<BallC, bool> OnBallHitBall;
         public event BallHitBoardHandler<BallC, bool> OnBallHitBoard;
+        public bool IsCueStroke { get; private set; }
         public event BallShotHandler<float> OnStartShot;                       // 큐대움직임 처리완료후 ShotController.WaitAndStartShot
         public event BallMoveHandler<int, Vector3> OnBallMove;
         public event BallSleepHandler<int, Vector3> OnBallSleep;
@@ -530,6 +531,8 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             cueBallEarlyAngle = angle;
 
             if (IsComputerTurn && impulse.impulse != Vector3.zero) ComputerShotsPlayed++;
+            // Scatter uses a zero-impulse StartShot for physics initialization only.
+            IsCueStroke = !scatterPending && impulse.impulse.sqrMagnitude > .000001f;
             OnStartShot?.Invoke(angle);
 
             await UniTask.Yield();
@@ -769,6 +772,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             if (PoolCoach.Instance.Configuration.Execution == Assets.Scripts.Often.MatchExecutionMode.OnlineMatch) return;
             ClearShotReplay();
             undoSnapshot = null; simulationVersion++;
+            IsCueStroke = false;
             scatterPending = true;
             ScatterBallsAsync(++scatterVersion).Forget();
         }

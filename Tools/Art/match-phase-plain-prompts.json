@@ -1,0 +1,9 @@
+{
+  "tool": "built-in image_gen",
+  "prompts": {
+    "ready": "Edit the supplied game title sprite: DELETE all decorative strokes outside the word READY. Remove every swoosh, bracket, speed streak, speckle, flourish and surrounding line. Keep ONLY the original word, same bold italic font silhouette, same colors and thin letter outline, same position and size within the original wide 3:1 canvas. Flat 2D letters, no shadows, no bevel, no glow or added ornament. True transparent background and transparent letter holes. Text exactly READY.",
+    "start": "Edit the supplied game title sprite: DELETE all decorative strokes outside the word START. Remove every swoosh, bracket, speed streak, speckle, flourish and surrounding line. Keep ONLY the original word, same bold italic font silhouette, same colors and thin letter outline, same position and size within the original wide 3:1 canvas. Flat 2D letters, no shadows, no bevel, no glow or added ornament. True transparent background and transparent letter holes. Text exactly START.",
+    "finish": "Edit the supplied game title sprite: DELETE all decorative strokes outside the word FINISH. Remove every swoosh, bracket, speed streak, speckle, flourish and surrounding line. Keep ONLY the original word, same bold italic font silhouette, same colors and thin letter outline, same position and size within the original wide 3:1 canvas. Flat 2D letters, no shadows, no bevel, no glow or added ornament. True transparent background and transparent letter holes. Text exactly FINISH."
+  },
+  "startRefinement": "Only solid yellow START letters. Remove all background, speed strokes, grunge, shadows and glow. True transparent alpha."
+}

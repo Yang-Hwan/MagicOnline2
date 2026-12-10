@@ -11,33 +11,30 @@ OUT = ROOT / 'Assets/Resources/Audio'
 RATE = 44100
 
 def build(name, duration, kind):
-    rng = random.Random(819)
+    # Original major-key bell/mallet stingers. Smooth attacks avoid clicks;
+    # short staggered notes and quiet echoes keep the result bright, not harsh.
+    patterns = [
+        [(0, 783.99, .70, .65), (.20, 1046.50, .75, .55)],
+        [(0, 523.25, .42, .60), (.09, 659.25, .40, .55), (.18, 783.99, .39, .52), (.25, 1046.50, .35, .48)],
+        [(0, 659.25, .50, .43), (.16, 783.99, .50, .43), (.34, 523.25, .80, .50), (.34, 659.25, .80, .28), (.34, 1046.50, .80, .24)],
+    ]
+    def bell(age, frequency, length):
+        if age < 0 or age >= length: return 0.0
+        attack = min(1.0, age / .012)
+        tail = min(1.0, (length - age) / .09)
+        tone = math.sin(2 * math.pi * frequency * age)
+        tone += .22 * math.sin(2 * math.pi * frequency * 2 * age) * math.exp(-10 * age)
+        tone += .06 * math.sin(2 * math.pi * frequency * 3 * age) * math.exp(-15 * age)
+        return tone * attack * tail * math.exp(-4.5 * age / length)
     samples = []
-    phase = 0
-    filtered = 0
     for i in range(int(RATE * duration)):
         t = i / RATE
-        p = t / duration
-        noise = rng.uniform(-1, 1)
-        filtered = filtered * .78 + noise * .22
-        edge = min(1, t / .008, (duration - t) / .03)
-        if kind == 0:
-            # Rising, restrained anticipation with an airy tail.
-            phase += 2 * math.pi * (220 + 520 * p * p) / RATE
-            env = math.sin(math.pi * p) ** .7
-            value = (math.sin(phase) * .42 + math.sin(phase * 2) * .08 + filtered * .12) * env
-        elif kind == 1:
-            # Bright upward attack, short two-note confirmation and a fast whoosh.
-            phase += 2 * math.pi * (660 if t < .10 else 990) / RATE
-            value = (math.sin(phase) + .22 * math.sin(phase * 2)) * .48 * math.exp(-8 * t)
-            value += filtered * .85 * math.exp(-20 * t)
-        else:
-            # Low impact with a short metallic overtone; no long result-music tail.
-            phase += 2 * math.pi * (68 + 120 * math.exp(-30 * t)) / RATE
-            value = math.sin(phase) * .65 * math.exp(-6 * t)
-            value += filtered * .65 * math.exp(-24 * t)
-            value += math.sin(2 * math.pi * 415 * t) * .12 * math.exp(-10 * t)
-        samples.append(value * edge)
+        value = 0.0
+        for start, frequency, length, gain in patterns[kind]:
+            value += gain * bell(t-start, frequency, length)
+            value += .12 * gain * bell(t-start-.065, frequency, length)
+        value *= min(1.0, (duration-t)/.08)
+        samples.append(value)
     peak = max(abs(x) for x in samples)
     samples = [x * .72 / peak for x in samples]
     path = OUT / (name + '.wav')
@@ -54,6 +51,6 @@ def build(name, duration, kind):
     print(name, 'seconds=', duration, 'peak=', round(max(abs(x) for x in samples), 3))
 
 if __name__ == '__main__':
-    build('MatchReady', .85, 0)
-    build('MatchGo', .36, 1)
-    build('MatchFinish', .68, 2)
+    build('MatchReady', 1.05, 0)
+    build('MatchGo', .62, 1)  # Stable cue name for replay compatibility; displayed title is START.
+    build('MatchFinish', 1.25, 2)

@@ -9,19 +9,29 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
 
+[InitializeOnLoad]
 public static class MatchPhaseValidation
 {
+    static MatchPhaseValidation()
+    {
+        EditorApplication.update += () => {
+            const string request = "Logs/match-phase.request";
+            if (!File.Exists(request) || EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlayingOrWillChangePlaymode) return;
+            File.Delete(request); Run();
+        };
+    }
     const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
     static int checks;
     static void Check(bool condition, string message) { if (!condition) throw new Exception(message); checks++; }
     [MenuItem("Tools/Magic Online/Validate Match Phase Motion")]
     public static void Run()
     {
+        checks = 0;
         var fixture = new GameObject("Match phase fixture", typeof(RectTransform), typeof(Canvas));
         try
         {
             fixture.GetComponent<RectTransform>().sizeDelta = new Vector2(1200, 700);
-            foreach (string name in new[] { "ready", "go", "finish" })
+            foreach (string name in new[] { "ready", "start", "finish" })
             {
                 var art = Resources.Load<Texture2D>("Gameplay/match-" + name);
                 Check(art && art.width > 1000 && art.height > 300, "Missing high resolution " + name);
@@ -48,15 +58,19 @@ public static class MatchPhaseValidation
                     break;
                 }
                 if (now < 10.5 + MatchPhaseMotion.OpeningDuration - .001)
-                    Check(completed == 0 && MatchPhaseMotion.BlocksInput, "Clock/input released before GO exit");
+                    Check(completed == 0 && MatchPhaseMotion.BlocksInput, "Clock/input released before START exit");
             }
-            Check(completed == 1 && MatchPhaseMotion.OpeningComplete && !MatchPhaseMotion.BlocksInput, "GO completion callback exactly once");
+            Check(completed == 1 && MatchPhaseMotion.OpeningComplete && !MatchPhaseMotion.BlocksInput, "START completion callback exactly once");
             Check(!fixture.transform.Find("Match Phase Overlay").gameObject.activeSelf, "Opening overlay did not hide");
             var finish = MatchPhaseMotion.Finish(); Check(finish.MoveNext(), "FINISH was skipped");
             Check(!MatchPhaseMotion.Finish().MoveNext(), "FINISH repeated on server status update");
             MatchPhaseMotion.HideFinish();
             MatchPhaseMotion.BeginMatch(fixture);
             Check(MatchPhaseMotion.NeedsFinish && !MatchPhaseMotion.OpeningComplete, "Rematch did not reset presentation");
+            presenter.enabled = false;
+            Check(!MatchPhaseMotion.BlocksInput, "Disabled presenter retained input blocker");
+            presenter.enabled = true;
+            MatchPhaseMotion.BeginMatch(fixture);
             fixture.SetActive(false);
             Check(!MatchPhaseMotion.BlocksInput, "Leaving match retained input blocker");
 

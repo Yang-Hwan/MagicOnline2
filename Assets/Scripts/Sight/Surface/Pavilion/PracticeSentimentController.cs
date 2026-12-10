@@ -102,6 +102,12 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         }
         void StartShot(float angle)
         {
+            // Initialization/scatter is movement, not a cue stroke. Reset any old
+            // tracking without raising ShotStarted or emitting an emotion.
+            if (!physics || !physics.IsCueStroke || MatchPhaseMotion.BlocksInput) {
+                running = false; resolved = true; cue = null; target = null;
+                Hide(); return;
+            }
             shotNumber++;emotionHistory.Clear();
             ShotStarted?.Invoke();
             Hide(); Array.Clear(shown,0,shown.Length); Array.Clear(contacts,0,contacts.Length);
@@ -195,6 +201,9 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         }
         void Update()
         {
+            if (running && (!physics || !physics.IsCueStroke || MatchPhaseMotion.BlocksInput)) {
+                running = false; resolved = true; Hide(); return;
+            }
             Animate();
             if(!running || resolved || !cue || Time.unscaledTime<nextSample) return;
             nextSample=Time.unscaledTime+.1f;

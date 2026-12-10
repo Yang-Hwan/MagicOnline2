@@ -18,6 +18,7 @@ public sealed class MatchReplayAssetBuilder : IPreprocessBuildWithReport
     [MenuItem("Tools/Magic Online/Generate Replay Asset IDs")]
     public static void Generate()
     {
+        GaugeDigitsFontBuilder.Ensure();
         Directory.CreateDirectory(Folder);
         var scenes=EditorBuildSettings.scenes.Where(s=>s.enabled).Select(s=>s.path).ToArray();
         var paths=new HashSet<string>(AssetDatabase.GetDependencies(scenes,true));

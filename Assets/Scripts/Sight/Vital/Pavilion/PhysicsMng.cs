@@ -381,6 +381,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
             }
 
             // 모든 볼들 상태값및 시간처리
+            IsCueStroke = false;
             OnStartShot?.Invoke("InitRandPosFlutter");
         }
 
@@ -435,6 +436,8 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
             if(ringBalls!=null) foreach(var ring in ringBalls) if(ring) ring.SetActive(false);
         }
 
+        public bool IsCueStroke { get; private set; }
+
         public void StartShot(Ball cueBall, Impulse impulse, string info)
         {
             // 시합종료일때는 자신과 상대에게 데이터이동이 없게 한다.
@@ -477,6 +480,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
 
             //Debug.Log($"PhysicsMng.StartShot  myturn : {PoolLogic.controlInNetwork} ... PoolLogic.gameState.gameIsComplete : {PoolLogic.gameState.gameIsComplete}");
             //Debug.Log($"PhysicsMng StartShot ==== ");
+            IsCueStroke = impulse.impulse.sqrMagnitude > .000001f;
             OnStartShot?.Invoke(info);
         }
 
