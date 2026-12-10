@@ -127,7 +127,14 @@ namespace Assets.Scripts.Often
             Vector2 direction=camera.WorldToScreenPoint(cue.position+cue.forward)-camera.WorldToScreenPoint(cue.position);
             if(direction.sqrMagnitude>.0001f)angle=Mathf.Atan2(direction.y,direction.x)*Mathf.Rad2Deg-90;
             var r=face.rectTransform;r.anchorMin=r.anchorMax=Vector2.zero;r.pivot=Vector2.one*.5f;
-            r.anchoredPosition=center;r.sizeDelta=Vector2.one*diameter;r.localRotation=Quaternion.Euler(0,0,angle);
+            // GameplayViewport can switch this canvas from overlay to camera space.
+            // Screen pixels include letterbox offsets; anchoredPosition is canvas-local.
+            var parent=(RectTransform)r.parent;
+            var eventCamera=canvas.renderMode==RenderMode.ScreenSpaceOverlay?null:canvas.worldCamera;
+            if(RectTransformUtility.ScreenPointToLocalPointInRectangle(parent,center,eventCamera,out var localCenter))
+                r.localPosition=new Vector3(localCenter.x,localCenter.y,0);
+            r.sizeDelta=Vector2.one*(diameter/Mathf.Max(.0001f,canvas.scaleFactor));
+            r.localRotation=Quaternion.Euler(0,0,angle);
             face.color=allowed()?Color.white:new Color(.6f,.6f,.6f,1);
         }
         void OnDisable(){Collapse(true);outsideGesture=false;if(canvas)canvas.gameObject.SetActive(false);}

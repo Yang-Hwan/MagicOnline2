@@ -116,6 +116,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         float replayStepBeforeLoad;
         int replayCueBeforeLoad;
         ReplayStroke replayStrokeBeforeLoad;
+        Assets.Scripts.Prack.BackSys.GameData.MatchEquipmentProfile replayCueEquipmentBeforeLoad;
         public bool ReplayLoadMode => replayLoadMode;
         public string ReplaySlotDirectory => string.IsNullOrEmpty(selectedReplayFolder) ? ReplayRootDirectory : Path.Combine(ReplayRootDirectory, "Folders", selectedReplayFolder);
         public string MatchReplaySummary
@@ -199,6 +200,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 if (replayBeforeLoad != null) replayFrames.AddRange(replayBeforeLoad);
                 replayStep = replayStepBeforeLoad; replayCueId = replayCueBeforeLoad;
                 replayStroke = replayStrokeBeforeLoad;
+                replayCueEquipment=replayCueEquipmentBeforeLoad;
                 line.enabled = replayLineBeforeLoad;
                 replayBeforeLoad = null; replayLoadMode = false; ReplayFrameIndex = 0;
             }
@@ -232,6 +234,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             replayBeforeLoad = new List<ReplayFrame>(replayFrames);
             replayStepBeforeLoad = replayStep; replayCueBeforeLoad = replayCueId;
             replayStrokeBeforeLoad = replayStroke;
+            replayCueEquipmentBeforeLoad=replayCueEquipment;
             replayPresentationBeforeLoad=replayPresentation;
             replayPresentation=null;
             replayStroke = default;
@@ -289,7 +292,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 Directory.CreateDirectory(ReplaySlotDirectory);
                 using (var writer = new BinaryWriter(File.Create(temp)))
                 {
-                    writer.Write(0x4D525031); writer.Write(3); writer.Write(ballcs.Length);
+                    writer.Write(0x4D525031); writer.Write(replayCueEquipment!=null?6:3); writer.Write(ballcs.Length);
                     writer.Write(replayCueId); writer.Write(replayStep); writer.Write(replayFrames.Count);
                     writer.Write(replayStroke.available);
                     if (replayStroke.available)
@@ -299,6 +302,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                         var rotation = replayStroke.cueRotation;
                         writer.Write(rotation.x); writer.Write(rotation.y); writer.Write(rotation.z); writer.Write(rotation.w);
                     }
+                    if(replayCueEquipment!=null)Assets.Scripts.Often.ReplayCueSnapshot.Write(writer,replayCueEquipment);
                     foreach (var frame in replayFrames)
                     {
                         writer.Write(frame.time);
@@ -333,10 +337,11 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         void ReadReplay(BinaryReader reader, List<ReplayFrame> frames, out int cue, out float step, out ReplayStroke stroke)
         {
             parsedPresentation=null;
+            parsedReplayCueEquipment=null;
             stroke = default;
             if (reader.ReadInt32() != 0x4D525031) throw new InvalidDataException();
             int version = reader.ReadInt32();
-            if (version < 1 || version > 5) throw new InvalidDataException();
+            if (version < 1 || version > 6) throw new InvalidDataException();
             int recordedBalls = reader.ReadInt32();
             if (recordedBalls != ballcs.Length && !(recordedBalls == 3 && ballcs.Length == 4)) throw new InvalidDataException();
             cue = reader.ReadInt32(); step = ReadReplayFloat(reader); int count = reader.ReadInt32();
@@ -351,6 +356,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 if (stroke.power < 0 || stroke.power > 1 || stroke.follow < 0 || stroke.follow > 1 ||
                     stroke.point.sqrMagnitude > 371f * 371f || norm < .9f || norm > 1.1f) throw new InvalidDataException();
             }
+            if(version==6)parsedReplayCueEquipment=Assets.Scripts.Often.ReplayCueSnapshot.Read(reader);
             if(version==5){
                 if(cue<0||cue>=recordedBalls||step<=0||step>1)throw new InvalidDataException();
                 var times=new List<float>();var motion=new List<Assets.Scripts.Often.MatchBallState[]>();
@@ -364,12 +370,12 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             }
             long motionEnd=reader.BaseStream.Position+count*(4L+52L*recordedBalls+(version>=3?54L:0));
             if (cue < 0 || cue >= recordedBalls || step <= 0 || step > 1 || count < 2 || count > MaxReplayFrames ||
-                (version<4?reader.BaseStream.Length!=motionEnd:reader.BaseStream.Length<motionEnd+8)) throw new InvalidDataException();
+                (version==4?reader.BaseStream.Length<motionEnd+8:reader.BaseStream.Length!=motionEnd)) throw new InvalidDataException();
             for (int f = 0; f < count; f++)
             {
                 var frame = new ReplayFrame { time = ReadReplayFloat(reader), positions = new Vector3[recordedBalls],
                     rotations = new Quaternion[recordedBalls], velocities = new Vector3[recordedBalls], spins = new Vector3[recordedBalls] };
-                if(version<4?Mathf.Abs(frame.time-f*step)>.01f:frame.time<0||frame.time>86400||f>0&&frame.time<=frames[f-1].time)throw new InvalidDataException();
+                if(version!=4?Mathf.Abs(frame.time-f*step)>.01f:frame.time<0||frame.time>86400||f>0&&frame.time<=frames[f-1].time)throw new InvalidDataException();
                 for (int i = 0; i < recordedBalls; i++)
                 {
                     frame.positions[i] = ReadReplayVector(reader);
@@ -408,6 +414,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 StopReplayView(); replayFrames.Clear(); replayFrames.AddRange(frames);
                 replayPresentation=parsedPresentation;
                 replayStroke = stroke;
+                replayCueEquipment=parsedReplayCueEquipment;
                 replayCueId = cue; replayStep = step; selectedReplaySlot = slot; replaySlotMessage = "";
                 ResetPracticeReplay(); return true;
             }

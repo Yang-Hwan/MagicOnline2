@@ -54,6 +54,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             public Quaternion cueRotation;
         }
         ReplayStroke replayStroke;
+        Assets.Scripts.Prack.BackSys.GameData.MatchEquipmentProfile replayCueEquipment,parsedReplayCueEquipment;
         Vector2 replayReturnPoint;
         Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface.BallPointBig replayPointPanel;
         LineRenderer replayTrail;
@@ -166,6 +167,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             var preparation = cuePreparation.ToArray();
             ClearShotReplay();
             if (!IsLocalPractice || scatterPending) return;
+            replayCueEquipment=Assets.Scripts.Often.ReplayCueSnapshot.Copy(Assets.Scripts.Exert.Network.MatchEquipmentRuntime.Shooter);
             replayCueId = shotController.cueBall.id;
             var pointPanel = FindAnyObjectByType<Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface.BallPointBig>(FindObjectsInactive.Include);
             replayStroke = new ReplayStroke {
@@ -206,6 +208,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             recordingShot = false; replayFrames.Clear(); ReplayFrameIndex = 0;
             ClearCuePreparation();
             replayStroke = default;
+            replayCueEquipment=null;
         }
         bool EnterPracticeReplay()
         {

@@ -33,6 +33,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         public async UniTask OpenStage()
         {
             ShotCtrl.canControl=false;
+            Assets.Scripts.Exert.Network.MatchEquipmentRuntime.SetStageCue(null);
             ResetStageShotState();
             await UniTask.Yield(PlayerLoopTiming.LastPostLateUpdate,this.GetCancellationTokenOnDestroy());
             inMove=false;
@@ -46,13 +47,19 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             optionsRect.gameObject.SetActive(false);
             CreateStageBar();
             mission=StageMissions.Get(StageMissions.Current);
-            var source=Resources.Load<TextAsset>(mission.source);
-            if (!source) { SetStagePhase(StagePhase.Error,"시범 기록을 찾을 수 없습니다."); return; }
             replayFrames.Clear();
             try
             {
-                using(var reader=new BinaryReader(new MemoryStream(source.bytes,false)))
+                byte[] source;
+                if(mission.replaySlot>0){
+                    if(mission.replaySlot>100)throw new InvalidDataException();
+                    string path=Path.Combine(Application.persistentDataPath,"PracticeReplays","Folders",StageReplayFolderId,$"slot{mission.replaySlot:00}.bin");
+                    if(File.Exists(path))source=File.ReadAllBytes(path);
+                    else{var shared=Resources.Load<TextAsset>($"StageReplaySeeds/slot{mission.replaySlot:00}");if(!shared)throw new FileNotFoundException();source=shared.bytes;}
+                }else{var resource=Resources.Load<TextAsset>(mission.source);if(!resource)throw new FileNotFoundException();source=resource.bytes;}
+                using(var reader=new BinaryReader(new MemoryStream(source,false)))
                     ReadReplay(reader,replayFrames,out replayCueId,out replayStep,out replayStroke);
+                Assets.Scripts.Exert.Network.MatchEquipmentRuntime.SetStageCue(mission.ResolveCueEquipment(parsedReplayCueEquipment));
                 if(mission.scoreFrame>=replayFrames.Count || mission.first<0 || mission.first>=mission.scoreFrame)
                     throw new InvalidDataException();
                 // Keep the recorded follow-through after scoring for the complete demonstration.
@@ -130,7 +137,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             PlaceStageBalls();
             ResetStageShotState();
             PoolPlayer.SetTurn(replayCueId);
-            PoolCoach.Instance.RestorePracticeTurn(0,30);
+            PoolCoach.Instance.RestorePracticeTurn(0,Assets.Scripts.Exert.Network.MatchEquipmentRuntime.Shooter.TurnSeconds(30));
             shotController.cueVertical.gameObject.SetActive(true);
             SetStagePhase(StagePhase.Aim,"★ "+StageMissions.Stars(6-StageMissions.Spent(StageMissions.Current))+"   "+StageDirections(mission.order),"시범 보기");
         }

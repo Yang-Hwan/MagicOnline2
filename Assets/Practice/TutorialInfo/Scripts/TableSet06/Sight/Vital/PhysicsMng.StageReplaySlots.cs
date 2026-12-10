@@ -70,7 +70,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             {
                 ReplaySlotOrder.Move(ReplaySlotDirectory,from,to,ActiveReplaySlotCount);
                 selectedReplaySlot=to; replayTitleSlot=-1;
-                if(replayLoadMode){replayFrames.Clear();replayStroke=default;ReplayFrameIndex=0;}
+                if(replayLoadMode){replayFrames.Clear();replayStroke=default;replayCueEquipment=null;ReplayFrameIndex=0;}
                 RefreshReplaySlots(); UpdateReplayTitle();
                 replaySlotMessage=$"{from+1}번 → {to+1}번 이동 · 중간 기록의 순서도 변경했습니다";
             }

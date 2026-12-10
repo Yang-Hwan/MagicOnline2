@@ -73,7 +73,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             replayTitleSaved = "";
             if (replayLoadMode)
             {
-                replayFrames.Clear(); replayStroke = default; ReplayFrameIndex = 0;
+                replayFrames.Clear(); replayStroke = default; replayCueEquipment=null; ReplayFrameIndex = 0;
             }
             RefreshReplaySlots();
             replaySlotMessage = replayLoadMode ? "불러올 번호를 선택하세요" : "저장할 번호와 제목을 선택하세요";

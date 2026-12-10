@@ -11,8 +11,11 @@ namespace Assets.Scripts.Often
         {
             public string source, order;
             public int balls, cue, first, scoreFrame;
+            public int replaySlot;
             public bool mirrorX, mirrorZ;
             public Vector2[] layout, route;
+            public Assets.Scripts.Prack.BackSys.GameData.MatchEquipmentProfile cueEquipment;
+            public Assets.Scripts.Prack.BackSys.GameData.MatchEquipmentProfile ResolveCueEquipment(Assets.Scripts.Prack.BackSys.GameData.MatchEquipmentProfile recorded)=>ReplayCueSnapshot.Resolve(cueEquipment,recorded);
         }
         public sealed class Shot
         {

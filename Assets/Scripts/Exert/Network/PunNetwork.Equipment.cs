@@ -96,9 +96,11 @@ namespace Assets.Scripts.Exert.Network
     {
         static readonly MatchEquipmentProfile basic = new MatchEquipmentProfile();
         static MatchEquipmentProfile localProfile,practiceProfile;
+        static MatchEquipmentProfile stageProfile;
+        public static void SetStageCue(MatchEquipmentProfile profile){stageProfile=Assets.Scripts.Often.ReplayCueSnapshot.Copy(profile);stageProfile.CueVisual="";}
         static string profileOwner,practiceRun;
         static int practiceShot;
-        public static void ClearLocal(){localProfile=practiceProfile=null;profileOwner=practiceRun=null;practiceShot=0;}
+        public static void ClearLocal(){localProfile=practiceProfile=stageProfile=null;profileOwner=practiceRun=null;practiceShot=0;}
         public static async Task RefreshLocalAsync()
         {
             var owner=GameApiClient.UserId;if(string.IsNullOrEmpty(owner))return;
@@ -108,6 +110,7 @@ namespace Assets.Scripts.Exert.Network
         }
         public static void BeginPracticeRun()
         {
+            stageProfile=null;
             practiceProfile=CurrentLocal;practiceRun=Guid.NewGuid().ToString("D");practiceShot=0;
         }
         public static void ApplyPracticeCue(){practiceProfile=CurrentLocal;}
@@ -169,6 +172,6 @@ namespace Assets.Scripts.Exert.Network
         public static MatchEquipmentProfile Local => NetworkManager.TryGetExistingNetwork(out var net) && net is PunNetwork pun && pun.HasLegacyMatch ? ForSeat(pun.LegacyLocalSeat) : InPractice ? practiceProfile??CurrentLocal : CurrentLocal;
         public static MatchEquipmentProfile Other => NetworkManager.TryGetExistingNetwork(out var net) && net is PunNetwork pun && pun.HasLegacyMatch ? ForSeat(1 - pun.LegacyLocalSeat) : basic;
         public static MatchEquipmentProfile Shooter => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name=="TableSet07" &&
-            (Assets.Scripts.Often.PracticeSceneFlow.SelectedMode==Assets.Scripts.Often.PracticeSceneFlow.Mode.Stage || Assets.Scripts.Often.PracticeSceneFlow.Configuration.Execution==Assets.Scripts.Often.MatchExecutionMode.Replay) ? basic : InPractice ? (practiceProfile??CurrentLocal) : PoolPlayer.mainPlayer != null && PoolPlayer.turnId != PoolPlayer.mainPlayer.playerId ? Other : Local;
+            Assets.Scripts.Often.PracticeSceneFlow.SelectedMode==Assets.Scripts.Often.PracticeSceneFlow.Mode.Stage ? stageProfile??basic : UnityEngine.SceneManagement.SceneManager.GetActiveScene().name=="TableSet07" && Assets.Scripts.Often.PracticeSceneFlow.Configuration.Execution==Assets.Scripts.Often.MatchExecutionMode.Replay ? basic : InPractice ? (practiceProfile??CurrentLocal) : PoolPlayer.mainPlayer != null && PoolPlayer.turnId != PoolPlayer.mainPlayer.playerId ? Other : Local;
     }
 }

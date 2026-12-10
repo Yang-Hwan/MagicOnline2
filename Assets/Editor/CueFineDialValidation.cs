@@ -16,6 +16,45 @@ public static class CueFineDialValidation
         File.Delete("Logs/CueFineDial/run.request");
         try{Run();}catch(Exception e){File.WriteAllText("Logs/CueFineDial/error.txt",e.ToString());Debug.LogException(e);}
     }
+    static void ValidateViewportPlacement(Action<bool,string> check)
+    {
+        var scene=EditorSceneManager.NewPreviewScene();
+        try
+        {
+            var host=new GameObject("Dial viewport fixture",typeof(RectTransform),typeof(CanvasRenderer),typeof(CueFineDialGraphic));
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(host,scene);
+            var cameraObject=new GameObject("Camera",typeof(Camera));
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(cameraObject,scene);
+            var camera=cameraObject.GetComponent<Camera>();camera.enabled=false;
+            var handle=new GameObject("Handle").transform;handle.SetParent(host.transform,false);
+            var cue=new GameObject("Cue").transform;cue.SetParent(host.transform,false);
+            var view=CueFineDial.Install(host.GetComponent<CueFineDialGraphic>(),handle,cue,()=>camera,()=>true);
+            var canvas=host.GetComponentInChildren<Canvas>();
+            var face=canvas.GetComponentInChildren<CueFineDialGraphic>();
+            foreach(var size in new[]{new Vector2Int(1920,1080),new Vector2Int(1000,800),new Vector2Int(2560,1080)})
+            {
+                var target=new RenderTexture(size.x,size.y,24);
+                try
+                {
+                    camera.targetTexture=target;camera.rect=GameplayViewport.Fit(size.x,size.y);
+                    canvas.renderMode=RenderMode.ScreenSpaceCamera;canvas.worldCamera=camera;canvas.planeDistance=1;
+                    foreach(float scale in new[]{1f,1.5f})
+                    {
+                        canvas.scaleFactor=scale;Canvas.ForceUpdateCanvases();view.Advance(0,0,false);Canvas.ForceUpdateCanvases();
+                        var expected=CueFineDial.Center(camera.pixelRect);
+                        var actual=RectTransformUtility.WorldToScreenPoint(camera,face.rectTransform.position);
+                        check(Vector2.Distance(actual,expected)<1,"Dial screen/canvas coordinates agree "+size+" scale "+scale);
+                        var corners=new Vector3[4];face.rectTransform.GetWorldCorners(corners);
+                        var bottom=camera.WorldToScreenPoint(corners[0]);var top=camera.WorldToScreenPoint(corners[2]);
+                        check(bottom.x>=camera.pixelRect.xMin-1&&top.x<=camera.pixelRect.xMax+1&&bottom.y>=camera.pixelRect.yMin-1&&top.y<=camera.pixelRect.yMax+1,"Whole dial inside viewport "+size);
+                        check(Mathf.Abs(top.x-bottom.x-CueFineDial.Diameter(camera.pixelRect))<1,"Dial pixel size preserved "+size);
+                    }
+                }
+                finally{camera.targetTexture=null;UnityEngine.Object.DestroyImmediate(target);}
+            }
+        }
+        finally{EditorSceneManager.ClosePreviewScene(scene);}
+    }
     public static void Run()
     {
         int checks=0;
@@ -29,6 +68,7 @@ public static class CueFineDialValidation
         Check(CueFineDial.SideAt(Vector2.right,180)==-1,"upside-down screen right is local left");
         Check(CueFineDial.SideAt(Vector2.left,180)==1,"upside-down screen left is local right");
         Check(CueFineDial.StepDegrees==.05f,"existing fine step preserved");
+        ValidateViewportPlacement(Check);
         var scene=EditorSceneManager.NewPreviewScene();
         try
         {

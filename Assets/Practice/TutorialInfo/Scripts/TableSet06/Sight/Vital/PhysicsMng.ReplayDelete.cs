@@ -61,7 +61,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 // Clear title ownership before the input's next end-edit callback can save it again.
                 selectedReplaySlot=-1;replayTitleSlot=-1;replayTitleSaved="";
                 if(replayTitle)replayTitle.SetTextWithoutNotify("");
-                if(replayLoadMode){replayFrames.Clear();replayStroke=default;replayPresentation=null;parsedPresentation=null;ReplayFrameIndex=0;replayPlaying=false;}
+                if(replayLoadMode){replayFrames.Clear();replayStroke=default;replayCueEquipment=null;replayPresentation=null;parsedPresentation=null;ReplayFrameIndex=0;replayPlaying=false;}
                 CloseReplayDeleteDialog();RefreshReplaySlots();UpdateReplayTitle();UpdateReplayDeleteControl();
                 replaySlotMessage=$"{slot+1:00}번 기록과 제목을 삭제했습니다";
             }catch(Exception e) when(e is IOException||e is UnauthorizedAccessException){
