@@ -25,6 +25,10 @@ public static class ReplaySplitControlsValidation
         ((RectTransform)canvas.transform).sizeDelta = new Vector2(1600, 900);
         GameObject innings = null;
         GameObject detachedPanel = null;
+        var savedInputCamera=Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital.InputOutput.usedCamera;
+        var fixtureCamera=new GameObject("Replay UI fixture camera").AddComponent<Camera>();fixtureCamera.enabled=false;
+        var fixtureTarget=new RenderTexture(1600,900,24);fixtureCamera.targetTexture=fixtureTarget;
+        Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital.InputOutput.usedCamera=fixtureCamera;
         try
         {
             mode.SetValue(null, individual ? PracticeSceneFlow.Mode.Replay : PracticeSceneFlow.Mode.MatchReplay);
@@ -38,7 +42,7 @@ public static class ReplaySplitControlsValidation
             EnsureCanvas();
             if(individual)detachedPanel=panel.gameObject;
             var controlCanvas = panel.GetComponent<Canvas>();
-            if(individual)Check(controlCanvas.isRootCanvas && controlCanvas.renderMode==RenderMode.ScreenSpaceOverlay && panel.parent==null,"Individual replay is a camera-independent root overlay");
+            if(individual)Check(controlCanvas.isRootCanvas && panel.parent==null,"Individual replay has an independent root canvas");
             Check(controlCanvas && (controlCanvas.isRootCanvas || controlCanvas.overrideSorting) && controlCanvas.sortingOrder == 32001 && panel.GetComponent<GraphicRaycaster>(), "Missing control canvas/raycaster was not created");
             EnsureCanvas();
             Check(panel.GetComponents<Canvas>().Length == 1 && panel.GetComponent<Canvas>() == controlCanvas, "Repeated replay initialization duplicated canvas");
@@ -106,15 +110,17 @@ public static class ReplaySplitControlsValidation
                 Check(heading.text=="··· 개별 리플레이 ···","Heading indicates dragging");
                 Check(dragHeader.anchoredPosition==heading.rectTransform.anchoredPosition && dragHeader.sizeDelta==heading.rectTransform.sizeDelta && dragHeader.GetComponent<Image>().raycastTarget,"Drag hit area matches heading");
                 var events=host.AddComponent<UnityEngine.EventSystems.EventSystem>();
+                var dragCamera=GameplayViewport.EventCamera(dragHeader);
                 var pointer=new UnityEngine.EventSystems.PointerEventData(events) { button=UnityEngine.EventSystems.PointerEventData.InputButton.Left, pointerId=1,
-                    position=RectTransformUtility.WorldToScreenPoint(null,dragHeader.position) };
+                    pointerPressRaycast=new UnityEngine.EventSystems.RaycastResult { module=panel.GetComponent<GraphicRaycaster>() },
+                    position=RectTransformUtility.WorldToScreenPoint(dragCamera,dragHeader.position) };
                 var drag=dragHeader.GetComponent<Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface.ReplayPanelDrag>();
                 Canvas.ForceUpdateCanvases();
                 drag.Initialize(list,.82f);
                 Vector3 before=list.localPosition;
-                RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)list.parent,pointer.position,null,out var pointerBefore);
+                RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)list.parent,pointer.position,dragCamera,out var pointerBefore);
                 drag.OnBeginDrag(pointer);pointer.position+=new Vector2(-80,-40);
-                RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)list.parent,pointer.position,null,out var pointerAfter);
+                RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)list.parent,pointer.position,dragCamera,out var pointerAfter);
                 drag.OnDrag(pointer);drag.OnEndDrag(pointer);
                 Check(Vector3.Distance(list.localPosition,before+(Vector3)(pointerAfter-pointerBefore))<.1f,"Heading drag moves list with mouse/touch pointer");
                 Vector3 stopped=list.localPosition;pointer.position+=Vector2.left*20;drag.OnDrag(pointer);
@@ -135,11 +141,34 @@ public static class ReplaySplitControlsValidation
             innings.transform.SetParent(canvas.transform,false);((RectTransform)innings.transform).sizeDelta=new Vector2(1600,900);
             typeof(InningScoreView).GetMethod("Update",Private).Invoke(view,null);view.Panel.GetComponent<CanvasGroup>().alpha=1;
             var previewCamera=new GameObject("Preview camera").AddComponent<Camera>();previewCamera.transform.position=new Vector3(0,0,-100);previewCamera.orthographic=true;previewCamera.orthographicSize=450;previewCamera.clearFlags=CameraClearFlags.SolidColor;previewCamera.backgroundColor=new Color(.035f,.055f,.045f);
+            if(individual) {
+                var previousCamera=Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital.InputOutput.usedCamera;
+                try {
+                    Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital.InputOutput.usedCamera=previewCamera;
+                    foreach(var size in new[]{new Vector2Int(1920,1080),new Vector2Int(1000,800),new Vector2Int(2560,1080)}) {
+                        var viewportTarget=new RenderTexture(size.x,size.y,24);
+                        try {
+                            previewCamera.targetTexture=viewportTarget;previewCamera.rect=GameplayViewport.Fit(size.x,size.y);
+                            EnsureCanvas();Canvas.ForceUpdateCanvases();Refresh();Canvas.ForceUpdateCanvases();
+                            var replayCanvas=panel.GetComponent<Canvas>();
+                            Check(replayCanvas.renderMode==RenderMode.ScreenSpaceCamera&&replayCanvas.worldCamera==previewCamera,"Replay controls use gameplay camera "+size);
+                            Check(panel.GetComponent<GraphicRaycaster>().eventCamera==previewCamera,"Replay input uses gameplay camera "+size);
+                            foreach(var button in new[]{Get<Button>("matchReplayOperationsToggle"),Get<Button>("matchReplayListToggle"),Get<Button>("replayExit")}) {
+                                var corners=new Vector3[4];((RectTransform)button.transform).GetWorldCorners(corners);
+                                foreach(var corner in corners) {
+                                    Vector2 screen=previewCamera.WorldToScreenPoint(corner);var bounds=previewCamera.pixelRect;
+                                    Check(screen.x>=bounds.xMin-1&&screen.x<=bounds.xMax+1&&screen.y>=bounds.yMin-1&&screen.y<=bounds.yMax+1,"Replay button inside 16:9 viewport "+button.name+" "+size);
+                                }
+                            }
+                        } finally {previewCamera.targetTexture=null;UnityEngine.Object.DestroyImmediate(viewportTarget);}
+                    }
+                } finally {Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital.InputOutput.usedCamera=previousCamera;previewCamera.rect=new Rect(0,0,1,1);}
+            }
             var target=new RenderTexture(1600,900,24);previewCamera.targetTexture=target;Canvas.ForceUpdateCanvases();foreach(var text in canvas.GetComponentsInChildren<TMP_Text>(true)){text.ForceMeshUpdate(true,true);text.Rebuild(CanvasUpdate.PreRender);}Canvas.ForceUpdateCanvases();previewCamera.Render();
             var previousTarget=RenderTexture.active;RenderTexture.active=target;var picture=new Texture2D(1600,900,TextureFormat.RGB24,false);picture.ReadPixels(new Rect(0,0,1600,900),0,0);picture.Apply();File.WriteAllBytes(individual ? "Logs/replay-individual-preview.png" : "Logs/replay-chrome-preview.png",picture.EncodeToPNG());RenderTexture.active=previousTarget;previewCamera.targetTexture=null;UnityEngine.Object.DestroyImmediate(picture);UnityEngine.Object.DestroyImmediate(target);UnityEngine.Object.DestroyImmediate(previewCamera.gameObject);
             File.WriteAllText(individual ? "Logs/replay-individual-controls-result.txt" : "Logs/replay-split-controls-result.txt", "PASS " + checks + " checks");
         }
         catch (Exception e) { File.WriteAllText(individual ? "Logs/replay-individual-controls-result.txt" : "Logs/replay-split-controls-result.txt", e.ToString()); Debug.LogException(e); }
-        finally { mode.SetValue(null,previous); if(innings)UnityEngine.Object.DestroyImmediate(innings); UnityEngine.Object.DestroyImmediate(host); if(detachedPanel)UnityEngine.Object.DestroyImmediate(detachedPanel); UnityEngine.Object.DestroyImmediate(canvas); }
+        finally { Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital.InputOutput.usedCamera=savedInputCamera;fixtureCamera.targetTexture=null;UnityEngine.Object.DestroyImmediate(fixtureTarget);UnityEngine.Object.DestroyImmediate(fixtureCamera.gameObject);mode.SetValue(null,previous); if(innings)UnityEngine.Object.DestroyImmediate(innings); UnityEngine.Object.DestroyImmediate(host); if(detachedPanel)UnityEngine.Object.DestroyImmediate(detachedPanel); UnityEngine.Object.DestroyImmediate(canvas); }
     }
 }

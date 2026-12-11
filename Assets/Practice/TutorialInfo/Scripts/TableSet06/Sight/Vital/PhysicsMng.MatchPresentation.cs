@@ -280,8 +280,26 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                     scaler.referenceResolution=reference;scaler.matchWidthOrHeight=match;
                     detachedReplayControls=true;
                 }
-                canvas.renderMode=RenderMode.ScreenSpaceOverlay;
-                canvas.worldCamera=null;
+                // Use the same 16:9 viewport as the practice HUD. An overlay
+                // anchors the right-hand buttons to the physical screen, where
+                // GameplayViewport's black margins can cover them in Free Aspect.
+                var view=InputOutput.usedCamera ? InputOutput.usedCamera : Camera.main;
+                var controlScaler=replayPanel.GetComponent<CanvasScaler>();
+                if(view) {
+                    canvas.renderMode=RenderMode.ScreenSpaceCamera;
+                    canvas.worldCamera=view;
+                    canvas.planeDistance=Mathf.Max(view.nearClipPlane+.1f,.5f);
+                    if(controlScaler) {
+                        controlScaler.enabled=false;
+                        controlScaler.screenMatchMode=CanvasScaler.ScreenMatchMode.Expand;
+                        Vector2 reference=controlScaler.referenceResolution;
+                        canvas.scaleFactor=Mathf.Min(view.pixelWidth/Mathf.Max(1,reference.x),view.pixelHeight/Mathf.Max(1,reference.y));
+                    }
+                } else {
+                    canvas.renderMode=RenderMode.ScreenSpaceOverlay;
+                    canvas.worldCamera=null;
+                    if(controlScaler)controlScaler.enabled=true;
+                }
                 canvas.sortingLayerID=0;
             }
             canvas.enabled = true;
