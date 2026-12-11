@@ -54,6 +54,8 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         bool fourBall;
         float foulContactSpeed = -1;
 
+        readonly SentimentTimingTrace timingTrace = new();
+        int presentationGeneration;
         public void Initialize(Transform actorRoot)
         {
             var config = PracticeSceneFlow.Configuration;
@@ -75,11 +77,15 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                     (actor.HasAnimation ? animationGroups[actor.category] : groups[actor.category]).Add(actor);
                 actor.gameObject.SetActive(false);
             }
+            StartCoroutine(SentimentPreparation.Run(Actors));
             canvas = GetComponentInParent<Canvas>().rootCanvas;
             canvasRect = (RectTransform)canvas.transform;
-            var go = new GameObject("PracticeSentimentDisplay",typeof(RectTransform),typeof(RawImage));
+            var go = new GameObject("PracticeSentimentDisplay",typeof(RectTransform),typeof(Canvas),typeof(RawImage));
             go.layer=canvas.gameObject.layer;
             go.transform.SetParent(canvas.transform,false);
+            // Keep animated reaction geometry out of the main HUD's batch rebuild.
+            // Inherit sorting so the authored overlay order remains unchanged.
+            go.GetComponent<Canvas>().overrideSorting=false;
             image=go.GetComponent<RawImage>(); image.raycastTarget=false; image.enabled=false;
             imageRect=(RectTransform)go.transform;
             imageRect.anchorMin=imageRect.anchorMax=new Vector2(.5f,.5f);
@@ -177,6 +183,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         [System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
         public void LogDisplayed(int category,string detail,bool preview=false)
         {
+            if (!SentimentPreparation.VerboseLogging) return;
             string label=category>=0 && category<EmotionNames.Length ? EmotionNames[category] : "알 수 없음";
             if(!preview && running) {
                 if(emotionHistory.Length>0)emotionHistory.Append(" > ");
@@ -188,6 +195,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         [System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
         void LogShotHistory()
         {
+            if (!SentimentPreparation.VerboseLogging) return;
             Debug.Log($"[감정 흐름 · {shotNumber}번째 샷 종료] {(emotionHistory.Length>0 ? emotionHistory.ToString() : "표현 없음")}",this);
         }
         public static int SuccessCategory(bool hasKiss,bool hasPassed) => hasKiss ? 7 : hasPassed ? 8 : 6;
@@ -201,6 +209,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         }
         void Update()
         {
+            timingTrace.Tick();
             if (running && (!physics || !physics.IsCueStroke || MatchPhaseMotion.BlocksInput)) {
                 running = false; resolved = true; Hide(); return;
             }
@@ -290,13 +299,19 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             last[category]=index;
             Play(choices[index],position);
         }
+        static readonly Unity.Profiling.ProfilerMarker PresentationMarker = new("Sentiment.Present");
         public void Play(PracticeSentimentActor actor,Vector3 position,bool preview=false)
         {
+            using var sample = PresentationMarker.Auto();
+            using var timing = timingTrace.Begin(actor);
             Hide(); if(!actor) return;
+            if(!actor.ResourcesPrepared) { StartCoroutine(PlayWhenPrepared(actor,position,preview,presentationGeneration));return; }
             if(actor.HasAnimation) {
                 active=actor;elapsed=0;
                 actor.PlayAnimation(position);
+                timing.VisualReady();
                 GameAudio.Emotion(actor.category, actor.name, actor.gameObject);
+                timing.AudioReady();
                 LogDisplayed(actor.category,$"{actor.name} · {actor.phrase}",preview);
                 return;
             }
@@ -322,7 +337,9 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             imageRect.sizeDelta=size;imageRect.anchoredPosition=origin;imageRect.localScale=Vector3.one;
             image.color=Color.white;
             elapsed=0;earlyFade=-1;nextSafetyCheck=0;image.enabled=true;
+            timing.VisualReady();
             GameAudio.Emotion(actor.category, actor.name, actor.gameObject);
+            timing.AudioReady();
                 LogDisplayed(actor.category,$"{actor.name} · {actor.phrase}",preview);
         }
         bool Project(Vector3 world,out Vector2 point)
@@ -450,11 +467,18 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             if(earlyFade>=0)alpha=Mathf.Min(alpha,1-earlyFade/.18f);
             image.color=new Color(1,1,1,alpha);
         }
+        System.Collections.IEnumerator PlayWhenPrepared(PracticeSentimentActor actor,Vector3 position,bool preview,int generation)
+        {
+            while(actor && !actor.ResourcesPrepared && generation==presentationGeneration && isActiveAndEnabled)yield return null;
+            if(actor && actor.ResourcesPrepared && generation==presentationGeneration && isActiveAndEnabled)Play(actor,position,preview);
+        }
         public void Hide() {
+            presentationGeneration++;
             if(active) { active.StopAnimation(); active.gameObject.SetActive(false); }
             active=null; if(image)image.enabled=false;
         }
-        void OnDisable() { running=false; Hide(); }
+        void OnEnable() { if(Actors!=null)StartCoroutine(SentimentPreparation.Run(Actors)); }
+        void OnDisable() { StopAllCoroutines();running=false; Hide(); timingTrace.Save("practice"); }
         void OnDestroy()
         {
             if(subscribed) {

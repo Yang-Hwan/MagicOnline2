@@ -47,6 +47,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             r.maskInteraction=masked?SpriteMaskInteraction.VisibleInsideMask:SpriteMaskInteraction.None;
             r.enabled=false;return r;
         }
+        public void PrepareResources() { if(!cloth || visuals)return;CreateVisuals();Stop(); }
         void CreateVisuals()
         {
             if(visuals)return;
@@ -61,7 +62,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             var concrete=Resources.Load<Texture2D>(Art+"ConcreteShards");
             if(!concrete)throw new System.InvalidOperationException("s5_10 concrete fragment artwork is missing");
             for(int i=0;i<chipSprites.Length;i++)chipSprites[i]=Sprite.Create(concrete,new Rect((i%3)*concrete.width/3,(1-i/3)*concrete.height/2,concrete.width/3,concrete.height/2),Vector2.one*.5f,concrete.width/3f,0,SpriteMeshType.FullRect);
-            visuals=new GameObject("Practice s5_10 demolition");SceneManager.MoveGameObjectToScene(visuals,gameObject.scene);
+            visuals=new GameObject("Practice s5_10 demolition");SceneManager.MoveGameObjectToScene(visuals,gameObject.scene);visuals.SetActive(false);
             var mask=new GameObject("Cloth clipping",typeof(SpriteMask));mask.layer=cloth.gameObject.layer;mask.transform.SetParent(visuals.transform,false);
             clip=mask.GetComponent<SpriteMask>();clip.sprite=white;clip.isCustomRangeActive=true;
             clip.backSortingOrder=19990;clip.frontSortingOrder=20030;

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using Assets.Scripts.Often;
 using TMPro;
@@ -21,7 +21,8 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             replayDelete.gameObject.SetActive(IsReplayBrowser);
             if(!IsReplayBrowser)return;
             var parent=matchReplayList?matchReplayList:replayPanel;
-            SizeReplayControl(replayDelete,parent,new Vector2(270,-80),new Vector2(124,36));
+            float deleteX=IsMatchReplayBrowser ? 270 : parent.rect.width*.5f-35-62;
+            SizeReplayControl(replayDelete,parent,new Vector2(deleteX,-80),new Vector2(124,36));
             ReplayChrome.Apply(replayDelete.gameObject);
             replayDelete.interactable=ReplaySlotReady&&HasReplaySlotData(selectedReplaySlot);
         }

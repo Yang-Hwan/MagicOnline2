@@ -30,6 +30,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             var r=go.GetComponent<SpriteRenderer>();r.sprite=artwork[sprite];r.sortingOrder=20100+order;
             r.maskInteraction=SpriteMaskInteraction.VisibleInsideMask;return r;
         }
+        public void PrepareResources() { if(!cloth || root)return;Create();Stop(); }
         void Create()
         {
             if(root)return;
@@ -38,7 +39,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             // Equal cells, top-left first, normalized to one world unit per cell.
             for(int i=0;i<9;i++)artwork[i]=Sprite.Create(texture,new Rect(i%3*(texture.width/3), (2-i/3)*(texture.height/3),texture.width/3,texture.height/3),Vector2.one*.5f,texture.width/3f,0,SpriteMeshType.FullRect);
             // Standalone effects must retain the Sentiment identity used by replay discovery.
-            root=new GameObject("Sentiment s1_4 explosion");SceneManager.MoveGameObjectToScene(root,gameObject.scene);
+            root=new GameObject("Sentiment s1_4 explosion");SceneManager.MoveGameObjectToScene(root,gameObject.scene);root.SetActive(false);
             for(int index=0;index<bursts.Length;index++){
                 var b=bursts[index];string suffix=index==0?"":" (2)";
                 b.bomb=Layer("Falling bomb"+suffix,0,30);b.shadow=Layer("Bomb shadow"+suffix,0,0);

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Collections.Generic;
 using UnityEngine;
@@ -9,9 +9,10 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
 {
     public partial class PhysicsMng
     {
-        public const int ReplaySlotCount = 20;
+        public const int ReplaySlotCount = 30;
+        const int MatchReplaySlotCount = 20;
         const int MaximumReplaySlots = 100;
-        public int ActiveReplaySlotCount => !IsMatchReplayLayout && selectedReplayFolder == StageReplayFolderId ? MaximumReplaySlots : ReplaySlotCount;
+        public int ActiveReplaySlotCount => IsMatchReplayLayout ? MatchReplaySlotCount : selectedReplayFolder == StageReplayFolderId ? MaximumReplaySlots : ReplaySlotCount;
         const int ReplaySlotsPerRow = 10;
         bool replayLoadMode, replayLineBeforeLoad, replaySavePanelOpen;
         int selectedReplaySlot;

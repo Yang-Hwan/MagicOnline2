@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -8,6 +8,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
     // Capture the authored sprite masks and snow together, above all gameplay HUD.
     public sealed class PracticeFrostOverlay : MonoBehaviour
     {
+        static readonly Unity.Profiling.ProfilerMarker CaptureMarker = new("Sentiment.FrostCapture");
         const int EffectLayer = 31;
         Camera capture;
         RenderTexture texture;
@@ -35,16 +36,22 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             capture = cameraObject.GetComponent<Camera>(); capture.enabled = false;
             foreach (var renderer in renderers) renderer.forceRenderingOff = true;
         }
-        void LateUpdate()
+        public void PrepareResources()
         {
-            var source = Camera.main;
-            if (!source || !capture) return;
+            if (!image || !capture) return;
             int width = Mathf.Max(1, Screen.width), height = Mathf.Max(1, Screen.height);
             if (!texture || texture.width != width || texture.height != height) {
                 if (texture) { texture.Release(); Destroy(texture); }
                 texture = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
                 texture.Create(); image.texture = texture;
             }
+        }
+        void LateUpdate()
+        {
+            using var sample = CaptureMarker.Auto();
+            var source = Camera.main;
+            if (!source || !capture) return;
+            PrepareResources();
             capture.CopyFrom(source); capture.enabled = false;
             capture.transform.SetPositionAndRotation(source.transform.position, source.transform.rotation);
             capture.targetTexture = texture; capture.rect = new Rect(0, 0, 1, 1);

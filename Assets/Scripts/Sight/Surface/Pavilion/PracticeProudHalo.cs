@@ -31,13 +31,14 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             var go=new GameObject(name,typeof(RectTransform),typeof(CanvasRenderer),typeof(Image));go.layer=cloth.gameObject.layer;go.transform.SetParent(screen,false);
             var image=go.GetComponent<Image>();image.sprite=art[index];image.raycastTarget=false;image.enabled=false;return image;
         }
+        public void PrepareResources() { if(!cloth || root)return;Create();Stop(); }
         void Create()
         {
             if(root)return;
             var texture=Resources.Load<Texture2D>("Gameplay/Sentiments/ProudHalo/PrideAtlas");
             if(!texture)throw new System.InvalidOperationException("s8_5 proud halo artwork is missing");
             for(int i=0;i<4;i++)art[i]=Sprite.Create(texture,new Rect(i%2*(texture.width/2),(1-i/2)*(texture.height/2),texture.width/2,texture.height/2),Vector2.one*.5f,texture.width/2f,0,SpriteMeshType.FullRect);
-            root=new GameObject("Sentiment s8_5 proud halo");SceneManager.MoveGameObjectToScene(root,gameObject.scene);
+            root=new GameObject("Sentiment s8_5 proud halo");SceneManager.MoveGameObjectToScene(root,gameObject.scene);root.SetActive(false);
             var go=new GameObject("Proud halo above HUD",typeof(RectTransform),typeof(Canvas));go.layer=cloth.gameObject.layer;go.transform.SetParent(root.transform,false);
             overlay=go.GetComponent<Canvas>();overlay.renderMode=RenderMode.ScreenSpaceOverlay;overlay.overrideSorting=true;overlay.sortingOrder=32767;screen=(RectTransform)go.transform;
             rays=Layer("Golden halo rays",0);

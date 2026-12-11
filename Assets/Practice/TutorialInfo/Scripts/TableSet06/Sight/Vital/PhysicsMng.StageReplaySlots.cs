@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 using Assets.Scripts.Often;
 
@@ -45,7 +45,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             var view = (RectTransform)stageReplayScroll.transform;
             var parent = IsReplayBrowser && matchReplayList ? matchReplayList : replayPanel;
             if (view.parent != parent) view.SetParent(parent,false);
-            view.anchoredPosition = new Vector2(0,-4); view.sizeDelta = new Vector2(680,90);
+            view.anchoredPosition = new Vector2(0,-4); view.sizeDelta = new Vector2(1020,90);
             if (!stageReplayHint)
             {
                 stageReplayHint = CreateReplayControlLabel("",new Vector2(-100,-80),new Vector2(450,32));
@@ -53,7 +53,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             }
             if(stageReplayHint.transform.parent!=parent)stageReplayHint.transform.SetParent(parent,false);
             stageReplayHint.text=(selectedReplayFolder==StageReplayFolderId ? "100칸 · " : "") + "좌우 스크롤 / 기록을 길게 눌러 순서 이동";
-            stageReplayScroll.content.sizeDelta = new Vector2(Mathf.Max(680,ActiveReplaySlotCount/2*68),84);
+            stageReplayScroll.content.sizeDelta = new Vector2(Mathf.Max(1020,((ActiveReplaySlotCount+1)/2)*68),84);
             for(int i=0;i<replaySlotButtons.Length;i++)
             {
                 var rect=(RectTransform)replaySlotButtons[i].transform;

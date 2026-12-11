@@ -1,4 +1,4 @@
-using Assets.Scripts.Often;
+﻿using Assets.Scripts.Often;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -81,6 +81,9 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         void UpdateMatchReplayControls()
         {
             if (!IsReplayBrowser || !replayPanel) return;
+            // Individual replays do not enter BeginRecordedPresentation. Their
+            // controls still need to render and receive input above gameplay HUD.
+            EnsureReplayControlCanvas();
             if (!matchReplayOperations)
             {
                 // Keep the root alive even when every optional panel is closed.
@@ -91,7 +94,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 matchReplayOperations = ReplaySection("Match Replay Operations", new Vector2(1200, 76));
                 matchReplayOperations.anchorMin = matchReplayOperations.anchorMax = new Vector2(.5f, 0);
                 matchReplayOperations.anchoredPosition = new Vector2(0, 48);
-                matchReplayList = ReplaySection("Match Replay List", new Vector2(730, 224));
+                matchReplayList = ReplaySection("Match Replay List", new Vector2(IsMatchReplayBrowser ? 730 : 1070, 224));
                 matchReplayList.anchorMin = matchReplayList.anchorMax = new Vector2(1, 1);
                 matchReplayList.pivot = new Vector2(1, 1);
                 matchReplayList.anchoredPosition = new Vector2(-140, -178);
@@ -122,6 +125,20 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 matchReplayTitleLabel.gameObject.SetActive(false);
                 PlaceReplayControl(replayTitle.transform,matchReplayList,new Vector2(-173,44),new Vector2(300,32));
                 PlaceReplayControl(replayInfo.transform,matchReplayList,new Vector2(165,44),new Vector2(340,32));
+                if(!IsMatchReplayBrowser) {
+                    PlaceReplayControl(matchReplayHeading.transform,matchReplayList,new Vector2(-390,88),new Vector2(220,38));
+                    PlaceReplayControl(replayFolderScroll.transform,matchReplayList,new Vector2(-2.5f,88),new Vector2(525,32));
+                    PlaceReplayControl(replayFolderAdd.transform,matchReplayList,new Vector2(305,88),new Vector2(70,32));
+                    PlaceReplayControl(replayFolderDelete.transform,matchReplayList,new Vector2(385,88),new Vector2(70,32));
+                    replayFolderAdd.GetComponentInChildren<TMPro.TMP_Text>(true).text="추가";
+                    if(replayFolderRename) {
+                        PlaceReplayControl(replayFolderRename.transform,matchReplayList,new Vector2(465,88),new Vector2(70,32));
+                        replayFolderRename.GetComponentInChildren<TMPro.TMP_Text>(true).text="변경";
+                        ReplayChrome.Apply(replayFolderRename.gameObject);
+                    }
+                    PlaceReplayControl(replayTitle.transform,matchReplayList,new Vector2(-285,44),new Vector2(440,32));
+                    PlaceReplayControl(replayInfo.transform,matchReplayList,new Vector2(220,44),new Vector2(550,32));
+                }
                 replayInfo.color=new Color(.8f,.8f,.73f);
                 replayTitle.targetGraphic=ReplayChrome.Apply(replayTitle.gameObject);
                 if(replayTitle.textComponent)replayTitle.textComponent.color=new Color(.96f,.94f,.84f);
@@ -136,6 +153,20 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 replaySpeedText.color=new Color(.96f,.94f,.84f);
                 matchReplayProgressLabel.color=new Color(.96f,.94f,.84f);matchReplayProgressLabel.fontSize=20;
 
+                if(!IsMatchReplayBrowser) {
+                    // The list layout replaces the old left-edge handle. Make the
+                    // visible heading itself the hit area, separate from folder controls.
+                    matchReplayHeading.text="··· 개별 리플레이 ···";
+                    matchReplayHeading.enableAutoSizing=true;
+                    matchReplayHeading.fontSizeMin=16;matchReplayHeading.fontSizeMax=24;
+                    matchReplayHeading.alignment=TMPro.TextAlignmentOptions.Center;
+                    matchReplayHeading.raycastTarget=false;
+                    PlaceReplayControl(replayDragHeader,matchReplayList,
+                        matchReplayHeading.rectTransform.anchoredPosition,matchReplayHeading.rectTransform.sizeDelta);
+                    replayDragHeader.GetComponent<Image>().raycastTarget=true;
+                    replayDragHeader.GetComponentInChildren<TMPro.TMP_Text>(true).text="";
+                    replayDragHeader.SetAsLastSibling();
+                }
                 replayDragHeader.GetComponent<Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface.ReplayPanelDrag>().Initialize(matchReplayList,.82f);
                 replayExit.onClick.RemoveAllListeners();
                 replayExit.onClick.AddListener(() => { ExitPracticeReplay(); Assets.Scripts.Often.PracticeSceneFlow.ReturnToMenu(); });
@@ -228,6 +259,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             // Screen-space root has its own raycaster and viewport; toolbar movement cannot clip it.
             replayInningView.RefreshReplaySelection();
         }
+        bool detachedReplayControls;
         void EnsureReplayControlCanvas()
         {
             if (!replayPanel) return;
@@ -235,6 +267,23 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             // Use Unity object validity rather than ?? before accessing native properties.
             var canvas = replayPanel.GetComponent<Canvas>();
             if (!canvas) canvas = replayPanel.gameObject.AddComponent<Canvas>();
+            if(IsReplayBrowser && !IsMatchReplayBrowser) {
+                if(!detachedReplayControls) {
+                    var inheritedScaler=replayPanel.GetComponentInParent<CanvasScaler>();
+                    Vector2 reference=inheritedScaler ? inheritedScaler.referenceResolution : new Vector2(1600,900);
+                    float match=inheritedScaler ? inheritedScaler.matchWidthOrHeight : .5f;
+                    replayPanel.SetParent(null,false);
+                    replayPanel.localRotation=Quaternion.identity;replayPanel.localScale=Vector3.one;
+                    var scaler=replayPanel.GetComponent<CanvasScaler>();
+                    if(!scaler)scaler=replayPanel.gameObject.AddComponent<CanvasScaler>();
+                    scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                    scaler.referenceResolution=reference;scaler.matchWidthOrHeight=match;
+                    detachedReplayControls=true;
+                }
+                canvas.renderMode=RenderMode.ScreenSpaceOverlay;
+                canvas.worldCamera=null;
+                canvas.sortingLayerID=0;
+            }
             canvas.enabled = true;
             canvas.overrideSorting = true;
             canvas.sortingOrder = 32001;

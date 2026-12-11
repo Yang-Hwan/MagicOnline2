@@ -15,6 +15,10 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         RawImage brush,title,grandTitle;
         TechniqueSparkGraphic sparks;
         Material brushMaterial,titleMaterial,grandTitleMaterial;
+        Texture2D backArtwork,horizontalArtwork,oneBankArtwork,titlesArtwork,extraArtwork;
+        readonly SentimentTimingTrace timingTrace = new();
+        static readonly int[] NormalEdges={16,248,480,692,909,1122,1320,1540,1774};
+        static readonly int[] ExtraEdges={24,294,550,806,1060,1300,1536};
         Behaviour owner;
         Transform cloth;
         float elapsed=Duration;
@@ -27,7 +31,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
 
         public static ThreeCushionTechniqueMotion Install(RectTransform canvas,Behaviour panel,Transform clothSpace=null)
         {
-            var go=new GameObject("Three Cushion Technique",typeof(RectTransform),typeof(CanvasGroup),typeof(ThreeCushionTechniqueMotion));
+            var go=new GameObject("Three Cushion Technique",typeof(RectTransform),typeof(Canvas),typeof(CanvasGroup),typeof(ThreeCushionTechniqueMotion));
             go.layer=canvas.gameObject.layer;go.transform.SetParent(canvas,false);
             var v=go.GetComponent<ThreeCushionTechniqueMotion>();
             v.rect=go.GetComponent<RectTransform>();v.rect.anchorMin=v.rect.anchorMax=Vector2.one*.5f;
@@ -42,7 +46,27 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             var fx=new GameObject("Impact embers",typeof(RectTransform),typeof(CanvasRenderer),typeof(TechniqueSparkGraphic));fx.layer=go.layer;fx.transform.SetParent(go.transform,false);
             v.sparks=fx.GetComponent<TechniqueSparkGraphic>();v.sparks.raycastTarget=false;
             v.brushMaterial=v.brush.material;v.titleMaterial=v.title.material;
+            v.backArtwork=(Texture2D)v.title.texture;
+            v.titlesArtwork=(Texture2D)v.grandTitle.texture;
+            v.horizontalArtwork=Resources.Load<Texture2D>("Gameplay/Techniques/HorizontalHit");
+            v.oneBankArtwork=Resources.Load<Texture2D>("Gameplay/Techniques/OneBank");
+            v.extraArtwork=Resources.Load<Texture2D>("Gameplay/Techniques/ExtraTitles");
+            if(Application.isPlaying)v.StartCoroutine(v.PreparePresentation());
             current=v;return v;
+        }
+        System.Collections.IEnumerator PreparePresentation()
+        {
+            yield return null;
+            yield return GameAudio.PrepareMatchPresentation();
+            foreach(var artwork in new[]{backArtwork,horizontalArtwork,oneBankArtwork,titlesArtwork,extraArtwork,(Texture2D)brush.texture}) {
+                if(artwork) {
+                    var previous=RenderTexture.active;
+                    var target=RenderTexture.GetTemporary(8,8,0,RenderTextureFormat.ARGB32);
+                    try { Graphics.Blit(artwork,target,titleMaterial); }
+                    finally { RenderTexture.active=previous;RenderTexture.ReleaseTemporary(target); }
+                }
+                yield return null;
+            }
         }
         RawImage Art(string name,Texture texture)
         {
@@ -58,6 +82,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         }
         public bool Play(ThreeCushionTechnique kind)
         {
+            using var timing=timingTrace.Begin("technique:"+kind,true);
             if(MatchResultPresentation.EffectsBlocked)return false;
             if(kind<ThreeCushionTechnique.Side || kind>ThreeCushionTechnique.ThreeBankReturn)return false;
             Technique=kind;
@@ -74,23 +99,23 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                 grandTitleMaterial.SetVector("_UVBounds",new Vector4(suffixUV.xMin,suffixUV.yMin,suffixUV.xMax,suffixUV.yMax));
             }
             Rect uv=new Rect(0,0,1,1);
-            if(kind==ThreeCushionTechnique.Back)title.texture=Resources.Load<Texture2D>("Gameplay/Techniques/Back");
-            else if(kind==ThreeCushionTechnique.HorizontalHit)title.texture=Resources.Load<Texture2D>("Gameplay/Techniques/HorizontalHit");
-            else if(kind==ThreeCushionTechnique.OneBank)title.texture=Resources.Load<Texture2D>("Gameplay/Techniques/OneBank");
+            if(kind==ThreeCushionTechnique.Back)title.texture=backArtwork;
+            else if(kind==ThreeCushionTechnique.HorizontalHit)title.texture=horizontalArtwork;
+            else if(kind==ThreeCushionTechnique.OneBank)title.texture=oneBankArtwork;
             else
             {
                 bool extra=kind>=ThreeCushionTechnique.Cut;
-                title.texture=Resources.Load<Texture2D>(extra?"Gameplay/Techniques/ExtraTitles":"Gameplay/Techniques/Titles");
+                title.texture=extra?extraArtwork:titlesArtwork;
                 int row=extra?(int)kind-(int)ThreeCushionTechnique.Cut:
                     kind==ThreeCushionTechnique.Side?0:(int)kind-2;
                 // Actual authored row boundaries (top origin), including transparent guard bands.
-                int[] edges=extra?new[]{24,294,550,806,1060,1300,1536}:new[]{16,248,480,692,909,1122,1320,1540,1774};
+                int[] edges=extra?ExtraEdges:NormalEdges;
                 float h=extra?1536:1774;
                 uv=new Rect(0,1-edges[row+1]/h,1,(edges[row+1]-edges[row])/h);
             }
             if(!title.texture || !brush.texture)return false;
             title.uvRect=uv;titleMaterial.SetVector("_UVBounds",new Vector4(uv.xMin,uv.yMin,uv.xMax,uv.yMax));
-            Layout();elapsed=0;AdvanceVisual(0);return true;
+            Layout();elapsed=0;AdvanceVisual(0);timing.VisualReady();return true;
         }
         void Layout()
         {
@@ -158,6 +183,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         }
         void Update()
         {
+            timingTrace.Tick();
             if(!owner || !owner.isActiveAndEnabled){HideLocal();return;}
             if(elapsed>=Duration)return;
             Layout();AdvanceVisual(elapsed+Time.unscaledDeltaTime);
@@ -166,7 +192,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         public static bool BeginResultFade(){if(!current||current.elapsed>=Duration)return false;current.AdvanceVisual(Mathf.Max(current.elapsed,1.8f));return true;}
         public static void Hide(){if(current)current.HideLocal();}
         void HideLocal(){elapsed=Duration;if(opacity)opacity.alpha=0;}
-        void OnDisable()=>HideLocal();
+        void OnDisable(){HideLocal();timingTrace.Save("technique");}
         void OnDestroy(){if(current==this)current=null;if(brushMaterial)Destroy(brushMaterial);if(titleMaterial)Destroy(titleMaterial);if(grandTitleMaterial)Destroy(grandTitleMaterial);}
     }
 

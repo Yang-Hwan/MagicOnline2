@@ -34,13 +34,14 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             var go=new GameObject(name,typeof(RectTransform),typeof(CanvasRenderer),typeof(Image));go.layer=cloth.gameObject.layer;go.transform.SetParent(overlayRect,false);
             var r=go.GetComponent<Image>();r.sprite=art[index];r.raycastTarget=false;r.enabled=false;layers.Add(new KeyValuePair<Image,int>(r,order));return r;
         }
+        public void PrepareResources() { if(!cloth || root)return;Create();Stop(); }
         void Create()
         {
             if(root)return;
             var texture=Resources.Load<Texture2D>("Gameplay/Sentiments/SkullCurse/SkullAtlas");
             if(!texture)throw new System.InvalidOperationException("s5_9 skull curse artwork is missing");
             for(int i=0;i<6;i++)art[i]=Sprite.Create(texture,new Rect(i%3*(texture.width/3),(1-i/3)*(texture.height/2),texture.width/3,texture.height/2),Vector2.one*.5f,texture.width/3f,0,SpriteMeshType.FullRect);
-            root=new GameObject("Practice s5_9 skull curse");SceneManager.MoveGameObjectToScene(root,gameObject.scene);
+            root=new GameObject("Practice s5_9 skull curse");SceneManager.MoveGameObjectToScene(root,gameObject.scene);root.SetActive(false);
             var screen=new GameObject("Skull curse above HUD",typeof(RectTransform),typeof(Canvas));screen.layer=cloth.gameObject.layer;screen.transform.SetParent(root.transform,false);
             overlay=screen.GetComponent<Canvas>();overlay.renderMode=RenderMode.ScreenSpaceOverlay;overlay.overrideSorting=true;overlay.sortingOrder=32767;overlayRect=(RectTransform)screen.transform;
             for(int i=0;i<mist.Length;i++)mist[i]=Layer("Curse mist "+i,4,1,false);

@@ -1,4 +1,4 @@
-using GameAudio = Assets.Scripts.Often.GameAudio;
+﻿using GameAudio = Assets.Scripts.Often.GameAudio;
 using SoundCue = Assets.Scripts.Often.SoundCue;
 using Assets.TutorialInfo.Scripts.TableSet06.Excert.Match;
 using Assets.TutorialInfo.Scripts.TableSet06.Often;
@@ -886,6 +886,10 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         {
             StopComputerOpponent();
             StopRecordedPresentation();
+            if(detachedReplayControls && replayPanel) {
+                if(Application.isPlaying)Destroy(replayPanel.gameObject);
+                else DestroyImmediate(replayPanel.gameObject);
+            }
             PoolCoach.Release(this);
             DisposeClothPhysics();
             if (IsBallPlacement) { Time.timeScale = placementTimeScale; ShotCtrl.canControl = placementControl; }

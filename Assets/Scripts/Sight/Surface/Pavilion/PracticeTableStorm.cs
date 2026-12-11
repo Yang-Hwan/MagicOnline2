@@ -30,6 +30,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             var go=new GameObject(name,typeof(SpriteRenderer));go.layer=cloth.gameObject.layer;go.transform.SetParent(root.transform,false);
             var r=go.GetComponent<SpriteRenderer>();r.sprite=sprite;r.sortingOrder=20200+order;r.maskInteraction=SpriteMaskInteraction.VisibleInsideMask;r.enabled=false;return r;
         }
+        public void PrepareResources() { if(!cloth || root)return;width=cloth.TransformVector(Vector3.right).magnitude;depth=cloth.TransformVector(Vector3.forward).magnitude;Create();Stop(); }
         void Create()
         {
             if(root)return;
@@ -37,7 +38,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             if(!texture)throw new System.InvalidOperationException("s5_8 storm artwork is missing");
             for(int i=0;i<4;i++)art[i]=Sprite.Create(texture,new Rect(i%2*(texture.width/2),(1-i/2)*(texture.height/2),texture.width/2,texture.height/2),Vector2.one*.5f,texture.width/2f,0,SpriteMeshType.FullRect);
             white=Sprite.Create(Texture2D.whiteTexture,new Rect(0,0,1,1),Vector2.one*.5f,1);
-            root=new GameObject("Practice s5_8 thunderstorm");SceneManager.MoveGameObjectToScene(root,gameObject.scene);
+            root=new GameObject("Practice s5_8 thunderstorm");SceneManager.MoveGameObjectToScene(root,gameObject.scene);root.SetActive(false);
             var screen=new GameObject("Fullscreen weather above HUD",typeof(RectTransform),typeof(Canvas));screen.layer=cloth.gameObject.layer;screen.transform.SetParent(root.transform,false);
             weatherCanvas=screen.GetComponent<Canvas>();weatherCanvas.renderMode=RenderMode.ScreenSpaceOverlay;weatherCanvas.overrideSorting=true;weatherCanvas.sortingOrder=32767;
             weatherRect=(RectTransform)screen.transform;

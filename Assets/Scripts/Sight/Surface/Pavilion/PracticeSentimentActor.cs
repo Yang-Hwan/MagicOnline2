@@ -27,6 +27,39 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         PracticeSkullCurse skullCurse;
         PracticeTearFountain tearFountain;
         PracticeProudHalo proudHalo;
+        static readonly Unity.Profiling.ProfilerMarker PlayMarker = new("Sentiment.PlayAnimation");
+        public bool ResourcesPrepared { get; private set; }
+        public string[] PreparationPaths => name switch {
+            "s1_4" => new[]{"Gameplay/Sentiments/Bomb/ExplosionAtlas"},
+            "s5_8" => new[]{"Gameplay/Sentiments/Storm/StormAtlas"},
+            "s5_9" => new[]{"Gameplay/Sentiments/SkullCurse/SkullAtlas"},
+            "s5_10" => new[]{"Gameplay/Sentiments/Demolition/HammerAngles","Gameplay/Sentiments/Demolition/CrackStages","Gameplay/Sentiments/Demolition/ConcreteShards"},
+            "s5_11" => new[]{"Gameplay/Sentiments/TearFountain/TearAtlas","Gameplay/Sentiments/TearFountain/FountainLoop"},
+            "s8_5" => new[]{"Gameplay/Sentiments/ProudHalo/PrideAtlas","Gameplay/Sentiments/ProudHalo/HaloMask"},
+            _ => System.Array.Empty<string>()
+        };
+        public void PrepareResources()
+        {
+            if(ResourcesPrepared)return;
+            PrepareAnimation();
+            if(explosion)explosion.PrepareResources();
+            if(storm)storm.PrepareResources();
+            if(skullCurse)skullCurse.PrepareResources();
+            if(demolition)demolition.PrepareResources();
+            if(tearFountain)tearFountain.PrepareResources();
+            if(proudHalo)proudHalo.PrepareResources();
+            Assets.Scripts.Often.SentimentAudioPlayer.Prepare(gameObject);
+            // Awake on scene-authored animations binds children and builds tweens.
+            // Run it during preparation, without yielding an active/rendered frame.
+            if (Application.isPlaying && !gameObject.activeSelf && transform.parent && transform.parent.gameObject.activeInHierarchy) {
+                gameObject.SetActive(true);
+                try {
+                    var frost = GetComponent<PracticeFrostOverlay>();
+                    if (frost) frost.PrepareResources();
+                } finally { gameObject.SetActive(false); }
+            }
+            ResourcesPrepared=true;
+        }
         public bool HasAnimation=>animation||demolition||explosion||storm||skullCurse||tearFountain||proudHalo;
 
         // Category 9 is appended so existing scene and replay category IDs stay stable.
@@ -101,6 +134,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         }
         public void PlayAnimation(Vector3 worldPoint)
         {
+            using var sample = PlayMarker.Auto();
             PrepareAnimation();
             gameObject.SetActive(true); // Original Awake binds child objects once.
             if(proudHalo){if(animation)animation.ReleaseSequence();proudHalo.Play(worldPoint);return;}

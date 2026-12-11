@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -393,7 +393,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 replayPanel.SetParent(undoButton.transform.parent, false);
                 replayPanel.anchorMin = replayPanel.anchorMax = new Vector2(.5f, 0);
                 replayPanel.anchoredPosition = new Vector2(0, 150);
-                replayPanel.sizeDelta = new Vector2(730, 224);
+                replayPanel.sizeDelta = new Vector2(IsMatchReplayLayout ? 730 : 1070, 224);
                 var background = replayPanel.gameObject.AddComponent<Image>();
                 background.color = new Color(.025f, .07f, .085f, .94f);
                 replayBackdrop=Assets.Scripts.Often.ModalBackdrop.Create(replayPanel,CloseReplayPanel);

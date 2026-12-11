@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.EventSystems;
@@ -104,8 +104,12 @@ namespace Assets.Scripts.Often
 
         static bool IsGame(SoundCue cue) => (cue >= SoundCue.Strike && cue <= SoundCue.Foul) || cue == SoundCue.ScoreCoin || cue >= SoundCue.MatchReady;
 
+        readonly Assets.Scripts.Sight.Surface.Pavilion.SentimentTimingTrace presentationAudioTrace = new();
         void PlayCue(SoundCue cue, float strength, float pitch)
         {
+            bool measured=cue==SoundCue.Score || cue==SoundCue.Combo || cue==SoundCue.Foul || cue==SoundCue.ScoreCoin || cue==SoundCue.Victory || cue==SoundCue.Defeat || cue==SoundCue.Draw;
+            using var timing=measured ? presentationAudioTrace.Begin("audio:"+cue,true) : default;
+            timing.VisualReady();
             float now = Time.unscaledTime;
             bool impact = cue == SoundCue.Ball || cue == SoundCue.Cushion;
             float interval = impact ? .025f : (cue == SoundCue.Count || cue == SoundCue.ScoreCoin) ? .07f : cue == SoundCue.Coin ? .09f : .12f;
@@ -113,6 +117,11 @@ namespace Assets.Scripts.Often
             string key = cue.ToString();
             if (impact || (cue >= SoundCue.Anger && cue <= SoundCue.Relief)) key += "_" + random.Next(1, 4);
             if (!clips.TryGetValue(key, out var clip)) return;
+            // Do not make an on-screen reaction wait for a synchronous data load.
+            if(((cue>=SoundCue.Anger && cue<=SoundCue.Relief) || measured) && clip.loadState!=AudioDataLoadState.Loaded) {
+                if(clip.loadState==AudioDataLoadState.Unloaded)clip.LoadAudioData();
+                return;
+            }
             lastPlayed[cue] = now;
             AudioSource voice = null;
             for (int i = 0; i < voices.Length; i++)
@@ -132,6 +141,7 @@ namespace Assets.Scripts.Often
             if (cue >= SoundCue.Anger && cue <= SoundCue.Relief && lastPlayed.TryGetValue(SoundCue.Score, out float scored) && now - scored < .5f)
                 voice.volume *= .5f;
             voice.Play();
+            timing.AudioReady();
             if (cue == SoundCue.Victory || cue == SoundCue.Defeat || cue == SoundCue.Draw || cue == SoundCue.LevelUp)
                 duckUntil = now + clip.length;
         }
@@ -153,6 +163,51 @@ namespace Assets.Scripts.Often
             // Both balls receive the same collision callback.
             if (ball.gameObject.GetEntityId() > collision.collider.gameObject.GetEntityId()) return;
             Play(SoundCue.Ball, Mathf.Clamp(speed / 5f, .08f, .85f));
+        }
+
+        readonly HashSet<AudioClip> preparedEmotionClips = new HashSet<AudioClip>();
+        AudioSource emotionWarmVoice;
+
+        // Loading an AudioClip alone does not exercise the native first-play path.
+        // Use a separate, permanently silent voice; never consume gameplay voices,
+        // emotion cooldowns, random choices or the crow's repeat counter.
+        public static System.Collections.IEnumerator PrepareEmotion(int category, string code)
+        {
+            var owner=instance;
+            if(!owner || category<1 || category>8)yield break;
+            bool dedicated=SentimentAudioPlayer.Supports(code) && owner.clips.ContainsKey(code);
+            for(int variant=1;variant<=(dedicated ? 1 : 3);variant++) {
+                string key=dedicated ? code : ((SoundCue)((int)SoundCue.Anger+category-1))+"_"+variant;
+                yield return owner.PreparePresentationClip(key);
+            }
+        }
+        public static readonly string[] MatchPresentationSounds = { "Score", "Combo", "Foul", "ScoreCoin", "Victory", "Defeat", "Draw" };
+        public static System.Collections.IEnumerator PrepareMatchPresentation()
+        {
+            var owner=instance;
+            if(!owner)yield break;
+            foreach(string key in MatchPresentationSounds) {
+                if(!owner)yield break;
+                yield return owner.PreparePresentationClip(key);
+            }
+        }
+        System.Collections.IEnumerator PreparePresentationClip(string key)
+        {
+            if(!clips.TryGetValue(key,out var clip) || preparedEmotionClips.Contains(clip))yield break;
+            try {
+                if(clip.loadState==AudioDataLoadState.Unloaded)clip.LoadAudioData();
+                while(clip.loadState==AudioDataLoadState.Loading)yield return null;
+                if(clip.loadState!=AudioDataLoadState.Loaded)yield break;
+                if(!emotionWarmVoice) {
+                    emotionWarmVoice=Source(false);emotionWarmVoice.mute=true;emotionWarmVoice.volume=0;
+                }
+                emotionWarmVoice.clip=clip;emotionWarmVoice.Play();
+                yield return null;
+                preparedEmotionClips.Add(clip);
+            } finally {
+                if(emotionWarmVoice) { emotionWarmVoice.Stop();emotionWarmVoice.clip=null; }
+            }
+            yield return null;
         }
 
         public static void Emotion(int category, string actorCode = null, GameObject actor = null)
@@ -194,6 +249,7 @@ namespace Assets.Scripts.Often
 
         void SceneChanged(Scene previous, Scene current)
         {
+            presentationAudioTrace.Save("score-audio");
             StopEffects();
             pressed = null;
             nextEmotion = 0;
@@ -209,6 +265,7 @@ namespace Assets.Scripts.Often
 
         void Update()
         {
+            presentationAudioTrace.Tick();
             if (saveAt >= 0 && Time.unscaledTime >= saveAt) { PlayerPrefs.Save(); saveAt = -1; }
             float target = Muted || !focused ? 0 : MusicVolume * (Time.unscaledTime < duckUntil ? .25f : 1);
             musicGain = Mathf.MoveTowards(musicGain, target, Time.unscaledDeltaTime * .7f);
@@ -251,6 +308,6 @@ namespace Assets.Scripts.Often
             if (instance == this) instance = null;
         }
 
-        void OnApplicationQuit() { if (saveAt >= 0) PlayerPrefs.Save(); }
+        void OnApplicationQuit() { presentationAudioTrace.Save("score-audio"); if (saveAt >= 0) PlayerPrefs.Save(); }
     }
 }

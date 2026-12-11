@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -19,11 +19,24 @@ namespace Assets.Scripts.Often
         public static bool Supports(string code) => code != null && Array.IndexOf(Codes, code) >= 0;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reset() => active.Clear();
+        static void ResetActivePlayers() => active.Clear();
 
+        public static void Prepare(GameObject actor)
+        {
+            if(!actor || !Supports(actor.name))return;
+            var player=actor.GetComponent<SentimentAudioPlayer>()??actor.AddComponent<SentimentAudioPlayer>();
+            if(player.voice)return;
+            player.voice=actor.AddComponent<AudioSource>();
+            player.voice.playOnAwake=false;player.voice.loop=false;
+            player.voice.spatialBlend=0;player.voice.priority=160;
+        }
         public static void Play(GameObject actor, AudioClip clip)
         {
             if (!actor || !actor.activeInHierarchy || !clip) return;
+            if(clip.loadState!=AudioDataLoadState.Loaded) {
+                if(clip.loadState==AudioDataLoadState.Unloaded)clip.LoadAudioData();
+                return;
+            }
             var player = actor.GetComponent<SentimentAudioPlayer>();
             if (!player) player = actor.AddComponent<SentimentAudioPlayer>();
             if (!player.voice)

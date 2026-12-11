@@ -31,6 +31,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             var go=new GameObject(name,typeof(RectTransform),typeof(CanvasRenderer),typeof(Image));go.layer=cloth.gameObject.layer;go.transform.SetParent(screen,false);
             var image=go.GetComponent<Image>();image.sprite=art[index];image.raycastTarget=false;image.enabled=false;return image;
         }
+        public void PrepareResources() { if(!cloth || root)return;Create();Stop(); }
         void Create()
         {
             if(root)return;
@@ -40,7 +41,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             var fountain=Resources.Load<Texture2D>("Gameplay/Sentiments/TearFountain/FountainLoop");
             if(!fountain)throw new System.InvalidOperationException("s5_11 connected fountain artwork is missing");
             for(int i=0;i<4;i++)fountainFrames[i]=Sprite.Create(fountain,new Rect(i%2*(fountain.width/2),(1-i/2)*(fountain.height/2),fountain.width/2,fountain.height/2),Vector2.one*.5f,fountain.width/2f,0,SpriteMeshType.FullRect);
-            root=new GameObject("Sentiment s5_11 tear fountain");SceneManager.MoveGameObjectToScene(root,gameObject.scene);
+            root=new GameObject("Sentiment s5_11 tear fountain");SceneManager.MoveGameObjectToScene(root,gameObject.scene);root.SetActive(false);
             var go=new GameObject("Tear fountain above HUD",typeof(RectTransform),typeof(Canvas));go.layer=cloth.gameObject.layer;go.transform.SetParent(root.transform,false);
             overlay=go.GetComponent<Canvas>();overlay.renderMode=RenderMode.ScreenSpaceOverlay;overlay.overrideSorting=true;overlay.sortingOrder=32767;screen=(RectTransform)go.transform;
             for(int i=0;i<2;i++)splashes[i]=Layer("Tear splash "+i,4);
