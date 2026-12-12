@@ -71,6 +71,26 @@ static class Program
     static void Main() { ScoreCoins(); Console.WriteLine($"{passed} score coin checks passed"); }
     static void ScoreCoins()
     {
+        foreach (int mission in new[] { 0, 1 })
+        {
+            var store = new TestStore();
+            store.Users["A"].Coin = store.Users["B"].Coin = 100000;
+            var service = new SettlementService(store, new TestClock());
+            var id = Guid.NewGuid().ToString("N");
+            var rules = new MatchRulesContract { Version=MatchRulesContract.CurrentVersion, Runtime=MatchRulesContract.Pavilion,
+                Ball=4, TargetScore=5, FinishMission=mission, EntryCoin=1000, CoinPolicy=2 };
+            service.Register(Registration(id,4) with { Rules=rules, EntryCoin=1000, CoinPolicy=CoinPolicy.ScoreTransfer });
+            service.Ready(id,"A",rules);
+            service.Ready(id,"B",rules);
+            var result = new ResultReport(5,5,0,"2,1,1,1;3,1,2,1;4,1,3,1,0,8200,30000;5,1,4,1;6,1,5,1,0,8510,30000;8,0,1,1,0,5430,39000;9,0,2,1;10,0,3,1,0,9580,39000;11,0,4,1,0,8620,39000;12,0,5,1,0,10720,39000;");
+            if (mission==0) {
+                Throws<ArgumentException>(()=>service.ConfirmResult(id,"A",result),"ordinary tie cannot declare a winner");
+                continue;
+            }
+            Throws<ArgumentException>(()=>service.ConfirmResult(id,"A",result with { ScoreA=4, ScoreB=4 }),"no finish before target");
+            Check(service.ConfirmResult(id,"A",result)==null,"finish requires both reports");
+            Check(service.ConfirmResult(id,"B",result)?.WinnerUserId=="A","4-ball finish decides a 5-5 match");
+        }
         var ledger = new ScoreCoinLedger(10000, 1800, 1000, 5);
         var expected = new long[,] { {9200,600,200}, {9000,800,0}, {8600,1200,-400}, {8800,1000,-200}, {9200,600,200}, {9800,0,800} };
         int[] seats = {0,1,1,0,0,0}, streaks = {1,1,2,1,2,3};

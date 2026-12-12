@@ -80,6 +80,13 @@ public sealed class SettlementService
             report.ScoreA > 100000 || report.ScoreB > 100000 || report.WinnerSeat is < -1 or > 1)
             throw new ArgumentException("Invalid result report.");
         int expectedWinner = report.ScoreA == report.ScoreB ? -1 : report.ScoreA > report.ScoreB ? 0 : 1;
+        // Pavilion caps the displayed 4-ball score at the target. The finishing
+        // shot determines the winner without adding a displayed point or coins.
+        var rules = c.Match.Registration.Rules;
+        if (c.Match.Registration.Ball == 4 && rules != null && rules.Runtime == MatchRulesContract.Pavilion &&
+            rules.FinishMission is >= 1 and <= 3 && rules.TargetScore > 0 &&
+            report.ScoreA == rules.TargetScore && report.ScoreB == rules.TargetScore)
+            expectedWinner = report.WinnerSeat;
         if (c.Match.Registration.CoinPolicy == CoinPolicy.ScoreTransfer) {
             var coins = ReadCoins(c.Match, report.CoinEvents);
             if (coins.BustWinner >= 0) expectedWinner = coins.BustWinner;
