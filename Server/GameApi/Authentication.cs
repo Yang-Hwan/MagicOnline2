@@ -44,6 +44,7 @@ public sealed class Accounts(Database db)
             await using (var cmd = Database.Command(c, "INSERT INTO users(id,login_id,normalized_login,password_hash,nickname) VALUES($1,$2,$3,$4,$2)", id, login, Normalize(login), hash))
                 await cmd.ExecuteNonQueryAsync();
             await RegistrationReward.CreateWallet(c, id);
+            await GrantSignupEquipment(c, id);
             await using (var stats = Database.Command(c, "INSERT INTO user_stats(user_id) VALUES($1)", id))
                 await stats.ExecuteNonQueryAsync();
             MemberRewards.Load(c).Send(c,id,"가입","Signup");
@@ -52,6 +53,31 @@ public sealed class Accounts(Database db)
         }
         catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation)
         { throw new ApiFault(409, "LoginIdTaken"); }
+    }
+
+    static async Task GrantSignupEquipment(NpgsqlConnection c, Guid user)
+    {
+        // Inventory insertion also snapshots the cue's starting abilities.
+        await using var grant = Database.Command(c, """
+            WITH owned AS (
+                INSERT INTO shop_user_inventory(user_id,product_id)
+                SELECT $1,product_id FROM shop_signup_equipment
+                RETURNING user_id,product_id
+            ), equipped AS (
+                INSERT INTO shop_user_equipment(user_id,slot,product_id)
+                SELECT user_id,slot,product_id FROM owned JOIN shop_signup_equipment USING(product_id)
+                WHERE slot IN ('Character','Cue')
+                RETURNING product_id
+            ), selected AS (
+                INSERT INTO shop_user_selected_message_packs(user_id,product_id)
+                SELECT user_id,product_id FROM owned JOIN shop_signup_equipment USING(product_id)
+                WHERE slot='MessagePack'
+                RETURNING product_id
+            )
+            SELECT (SELECT count(*) FROM equipped) + (SELECT count(*) FROM selected)
+            """, user);
+        if ((long)(await grant.ExecuteScalarAsync())! != 3)
+            throw new ApiFault(500, "SignupEquipmentMissing");
     }
 
     public async Task<AuthReply> Login(Credentials input)

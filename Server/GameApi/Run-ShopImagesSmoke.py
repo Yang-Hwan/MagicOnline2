@@ -92,6 +92,26 @@ try:
         else:
             raise AssertionError('Test server did not start')
         db.execute(sql.SQL('SET search_path TO {}').format(sql.Identifier(schema)))
+        credentials = {'LoginId': 'kit_' + run, 'Password': 'Test-' + uuid.uuid4().hex}
+        account = requests.post(base + '/api/auth/register', json=credentials, timeout=20)
+        account.raise_for_status()
+        headers = {'Authorization': 'Bearer ' + account.json()['AccessToken']}
+        inventory = requests.get(base + '/api/me/inventory', headers=headers, timeout=10).json()['Products']
+        gear = {p['Kind']: p for p in inventory}
+        check(len(inventory) == 3 and all(p['Owned'] and p['Equipped'] for p in inventory), 'Three starter products owned and equipped')
+        check(any(e['Code'] == '기본' and e['Asset'].endswith('/Student/Neutral') for e in gear['Character']['Emotions']), 'Student avatar')
+        check(gear['MessagePack']['Name'] == '기본형' and gear['MessagePack']['Messages'], 'Basic chat pack')
+        check(gear['Cue']['Visual'].endswith('/WalnutHeritage') and gear['Cue']['CueAbility'], 'Walnut Heritage cue')
+        check(not db.execute('SELECT 1 FROM shop_purchases WHERE user_id=%s', (account.json()['UserId'],)).fetchone(), 'No starter purchase charged')
+        for slot, item in gear.items():
+            response = requests.post(base + '/api/me/equipment', headers=headers, timeout=10,
+                                     json={'Slot': slot, 'ProductId': item['Id'], 'Equipped': False})
+            response.raise_for_status()
+        login_reply = requests.post(base + '/api/auth/login', json=credentials, timeout=20)
+        login_reply.raise_for_status()
+        headers = {'Authorization': 'Bearer ' + login_reply.json()['AccessToken']}
+        items = requests.get(base + '/api/me/inventory', headers=headers, timeout=10).json()['Products']
+        check(len(items) == 3 and not any(p['Equipped'] for p in items), 'Login respects unequipped starter items')
         owner = login('image_test_owner')
         msg_route = '/admin/charts/shop/edit?kind=MessagePack'
         _, _, msg = form(owner, msg_route)
