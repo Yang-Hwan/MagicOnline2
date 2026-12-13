@@ -12,6 +12,7 @@ namespace MagicOnline.GameApi;
 
 public sealed record Credentials(string LoginId, string Password);
 public sealed record GuestInput(string Secret, bool Create);
+public sealed record GuestLink(string Secret, string LoginId, string Password);
 public sealed record TokenInput(string RefreshToken);
 public sealed record AuthReply(string UserId, string AccessToken, string RefreshToken, DateTimeOffset AccessExpiresAt);
 public sealed class ApiFault(int status, string code) : Exception(code)
@@ -73,13 +74,14 @@ public sealed class Accounts(Database db)
             await gate.ExecuteNonQueryAsync();
         Guid id;
         await using (var lookup = Database.Command(c, """
-            SELECT u.id,u.disabled FROM account_identities a JOIN users u ON u.id=a.user_id
+            SELECT u.id,u.disabled,u.password_hash<>'' FROM account_identities a JOIN users u ON u.id=a.user_id
             WHERE a.provider='guest' AND a.subject=$1 FOR UPDATE OF u
             """, subject))
         await using (var row = await lookup.ExecuteReaderAsync())
         {
             if (!await row.ReadAsync()) id = Guid.Empty;
             else if (row.GetBoolean(1)) throw new ApiFault(403, "GuestUnavailable");
+            else if (row.GetBoolean(2)) throw new ApiFault(409, "GuestLinked");
             else id = row.GetGuid(0);
         }
         if (id == Guid.Empty)
@@ -101,6 +103,34 @@ public sealed class Accounts(Database db)
         var reply = await Issue(c, id);
         await tx.CommitAsync();
         return reply;
+    }
+
+    public async Task<object> LinkGuest(Guid user, Guid session, GuestLink input)
+    {
+        Validate(new Credentials(input.LoginId, input.Password));
+        if (input.Secret is not { Length: 64 } || !input.Secret.All(Uri.IsHexDigit))
+            throw new ApiFault(400, "InvalidGuestKey");
+        var subject = Hash("guest:" + input.Secret.ToUpperInvariant());
+        await using var c = await db.Source.OpenConnectionAsync();
+        await using var tx = await c.BeginTransactionAsync();
+        // Keep the original identity reserved so a delayed Create cannot grant another starter kit.
+        await using var update = Database.Command(c, """
+            UPDATE users u SET login_id=$2, normalized_login=$3, password_hash=$4, password_linked_at=now()
+            WHERE u.id=$1 AND NOT u.disabled AND u.signup_method='guest' AND u.password_hash=''
+              AND EXISTS (SELECT 1 FROM account_identities WHERE user_id=u.id AND provider='guest' AND subject=$5)
+            """, user, input.LoginId.Trim(), Normalize(input.LoginId),
+            hasher.HashPassword(user.ToString(), input.Password), subject);
+        try
+        {
+            if (await update.ExecuteNonQueryAsync() != 1) throw new ApiFault(403, "GuestLinkUnavailable");
+            await using var revoke = Database.Command(c,
+                "UPDATE auth_sessions SET revoked=true WHERE user_id=$1 AND id<>$2 AND NOT revoked", user, session);
+            await revoke.ExecuteNonQueryAsync();
+            await tx.CommitAsync();
+            return new { UserId = user.ToString() };
+        }
+        catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation)
+        { throw new ApiFault(409, "LoginIdTaken"); }
     }
 
     static async Task GrantSignupEquipment(NpgsqlConnection c, Guid user)

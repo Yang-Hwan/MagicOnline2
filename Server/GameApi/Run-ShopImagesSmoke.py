@@ -139,6 +139,30 @@ try:
         row = db.execute('SELECT signup_method,nickname,subject FROM users JOIN account_identities ON user_id=id WHERE id=%s', (guest_id,)).fetchone()
         check(row[0] == 'guest' and row[1].startswith('당구초보') and row[2].lower() != secret, 'Guest identity stored separately')
         check(db.execute('SELECT signup_method FROM users WHERE id=%s', (account.json()['UserId'],)).fetchone()[0] == 'password', 'Password login retained')
+        db.execute('UPDATE wallets SET coin=123456,jem=42 WHERE user_id=%s', (guest_id,))
+        db.execute('UPDATE user_stats SET ball_3_win=9,ball_4_lose=3 WHERE user_id=%s', (guest_id,))
+        def sync(entries, auth):
+            res = requests.post(base + '/api/me/stages/sync', headers=auth, json={'Entries':entries,'Full':True},timeout=10)
+            res.raise_for_status()
+            return sorted(res.json()['Entries'], key=lambda e:e['Key'])
+        stages = sync([dict(Key=k,Best=b,Spent=s,Revision=0) for k,b,s in
+                       [('Normal.stage-reference-slot01',5,0),('Training.test-slot01',0,4)]],headers)
+        check(len(stages)==2 and not sync([],{'Authorization':'Bearer '+rotated.json()['AccessToken']}),'Progress isolated by player')
+        def link(data):
+            return requests.post(base + '/api/auth/guest/link', headers=headers, json=data,timeout=10)
+        direct = dict(credentials,LoginId='linked_'+run)
+        check(link(dict(credentials,Secret=secret)).status_code==409 and
+              link(dict(direct,Secret='0'*64)).status_code==403, 'Duplicate login and wrong guest secret rejected')
+        linked = link(dict(direct,Secret=secret))
+        linked.raise_for_status()
+        check(linked.json()['UserId']==guest_id and guest(True).status_code==409,'Link preserves user and retires guest secret')
+        restored = requests.post(base + '/api/auth/login',json=direct,timeout=10).json()
+        device = {'Authorization':'Bearer '+restored['AccessToken']}
+        check(restored['UserId']==guest_id and sync([],device)==stages,'Fresh device restores both courses')
+        check(sync([dict(stages[1],Spent=5)],device)[1]['Spent']==5 and sync(stages,headers)[1]['Spent']==5,'Stale progress ignored')
+        check(db.execute('SELECT nickname,coin,jem,ball_3_win,ball_4_lose FROM users JOIN wallets ON users.id=wallets.user_id JOIN user_stats ON users.id=user_stats.user_id WHERE users.id=%s',(guest_id,)).fetchone()==(row[1],123456,42,9,3)
+              and requests.get(base+'/api/me/inventory',headers=device,timeout=10).json()['Products']==guest_items,
+              'Link retained nickname, wallet, match stats and equipment')
         db.execute('UPDATE users SET disabled=true WHERE id=%s', (guest_id,))
         check(guest(True).status_code == 403, 'Blocked guest cannot register again with the same key')
         owner = login('image_test_owner')
