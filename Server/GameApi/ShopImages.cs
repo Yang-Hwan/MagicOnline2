@@ -10,14 +10,29 @@ public sealed class ShopImages(IConfiguration configuration, IWebHostEnvironment
     public const long MaxBytes = 8 * 1024 * 1024;
     const string UploadPrefix = "/shop-images/uploads/";
     static readonly Regex HashName = new("^[a-f0-9]{64}\\.png$", RegexOptions.CultureInvariant);
-    readonly string builtins = Path.GetFullPath(configuration["ShopImages:BuiltinDirectory"]
-        ?? Path.Combine(AppContext.BaseDirectory, "ShopImages", "Builtin"));
+    static readonly string Packaged = Path.Combine(AppContext.BaseDirectory, "ShopImages", "Builtin");
+    readonly string builtins = Path.GetFullPath(configuration["ShopImages:BuiltinDirectory"] ?? Packaged);
     readonly string uploads = Path.GetFullPath(configuration["ShopImages:UploadDirectory"]
         ?? Path.Combine(environment.ContentRootPath, "App_Data", "shop-images"));
 
     public record ImageOption(string Key, string Label, string PreviewUrl, string Group);
     public record UploadedImage(string Key, string Hash, int Width, int Height);
     static readonly string ArenaDirectory=Path.Combine(AppContext.BaseDirectory,"ArenaImages");
+
+    // The persistent catalog takes priority. New portraits ship with the server image.
+    IEnumerable<(string Key, string Path)> BuiltinFiles()
+    {
+        if (Directory.Exists(builtins))
+            foreach (var path in Directory.EnumerateFiles(builtins, "*.png", SearchOption.AllDirectories))
+                yield return (AssetKey(builtins, path), path);
+        var portraits = Path.Combine(Packaged, "Gameplay", "ShopCharacters");
+        if (builtins != Packaged && Directory.Exists(portraits))
+            foreach (var path in Directory.EnumerateFiles(portraits, "Neutral.png", SearchOption.AllDirectories))
+                yield return (AssetKey(Packaged, path), path);
+    }
+
+    static string AssetKey(string root, string path) =>
+        Path.ChangeExtension(Path.GetRelativePath(root, path), null).Replace('\\', '/');
 
     public IReadOnlyList<ImageOption> List()
     {
@@ -27,23 +42,21 @@ public sealed class ShopImages(IConfiguration configuration, IWebHostEnvironment
             string file=$"{tier}-2.png",key="/arena-images/"+file;
             if(File.Exists(Path.Combine(ArenaDirectory,file)))result.Add(new(key,arenaTiers[tier]+" · 입구 2",key,"경기장 입구"));
         }
-        if (Directory.Exists(builtins))
-            foreach (var path in Directory.EnumerateFiles(builtins, "*.png", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+        foreach (var (key, path) in BuiltinFiles().DistinctBy(f => f.Key).OrderBy(f => f.Key, StringComparer.Ordinal))
+        {
+            string name = Path.GetFileNameWithoutExtension(path);
+            if (key.StartsWith("Gameplay/ShopCharacters/", StringComparison.Ordinal))
             {
-                string key = Path.ChangeExtension(Path.GetRelativePath(builtins, path), null).Replace('\\', '/');
-                string name = Path.GetFileNameWithoutExtension(path);
-                if (key.StartsWith("Gameplay/ShopCharacters/", StringComparison.Ordinal))
-                {
-                    result.Add(new(key, key.Split('/')[2], BuiltinUrl(key), "캐릭터"));
-                    continue;
-                }
-                string group = name.StartsWith("GemPack", StringComparison.Ordinal) ? "보석 팩" :
-                    name.StartsWith("CoinPack", StringComparison.Ordinal) ? "코인 팩" : "기존 상품";
-                string[] tiers = ["소량", "소형", "중형", "대형", "최대"];
-                string label = group != "기존 상품" && int.TryParse(name[^2..], out int tier) && tier is >= 1 and <= 5
-                    ? $"{group} {tier} · {tiers[tier - 1]}" : name;
-                result.Add(new(key, label, BuiltinUrl(key), group));
+                result.Add(new(key, key.Split('/')[2], BuiltinUrl(key), "캐릭터"));
+                continue;
             }
+            string group = name.StartsWith("GemPack", StringComparison.Ordinal) ? "보석 팩" :
+                name.StartsWith("CoinPack", StringComparison.Ordinal) ? "코인 팩" : "기존 상품";
+            string[] tiers = ["소량", "소형", "중형", "대형", "최대"];
+            string label = group != "기존 상품" && int.TryParse(name[^2..], out int tier) && tier is >= 1 and <= 5
+                ? $"{group} {tier} · {tiers[tier - 1]}" : name;
+            result.Add(new(key, label, BuiltinUrl(key), group));
+        }
         if (Directory.Exists(uploads))
             foreach (var path in Directory.EnumerateFiles(uploads, "*.png").OrderDescending(StringComparer.Ordinal))
                 if (HashName.IsMatch(Path.GetFileName(path)))
@@ -146,9 +159,8 @@ public sealed class ShopImages(IConfiguration configuration, IWebHostEnvironment
         app.MapGet("/shop-images/builtin/{**key}", (string key, ShopImages images) =>
         {
             // Resolve through the packaged allowlist, never an arbitrary request path.
-            var option = images.List().FirstOrDefault(image => image.Group != "업로드 이미지" && image.Key == key);
-            return option == null ? Results.NotFound() : Results.File(
-                Path.Combine(images.builtins, key.Replace('/', Path.DirectorySeparatorChar) + ".png"), "image/png");
+            var path = images.BuiltinFiles().FirstOrDefault(image => image.Key == key).Path;
+            return path == null ? Results.NotFound() : Results.File(path, "image/png");
         });
         app.MapGet("/shop-images/uploads/{name}", (string name, ShopImages images, HttpContext context) =>
         {
