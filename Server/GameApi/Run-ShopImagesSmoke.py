@@ -4,6 +4,8 @@ Uses only the existing local DB credentials. Never changes live shop/member data
 Run after building: python Server/GameApi/Run-ShopImagesSmoke.py
 """
 import hashlib
+from concurrent.futures import ThreadPoolExecutor
+import secrets as random_secrets
 import json
 import os
 from pathlib import Path
@@ -112,6 +114,33 @@ try:
         headers = {'Authorization': 'Bearer ' + login_reply.json()['AccessToken']}
         items = requests.get(base + '/api/me/inventory', headers=headers, timeout=10).json()['Products']
         check(len(items) == 3 and not any(p['Equipped'] for p in items), 'Login respects unequipped starter items')
+        refresh = login_reply.json()['RefreshToken']
+        for _ in range(2):
+            rotated = requests.post(base + '/api/auth/refresh', json={'RefreshToken': refresh}, timeout=10)
+            rotated.raise_for_status()
+            check(rotated.json()['UserId'] == account.json()['UserId'] and rotated.json()['RefreshToken'] != refresh,
+                  'Auto-login rotates session without changing player')
+            refresh = rotated.json()['RefreshToken']
+        secret = random_secrets.token_hex(32)
+        def guest(create):
+            return requests.post(base + '/api/auth/guest', json={'Secret': secret, 'Create': create}, timeout=20)
+        check(guest(False).status_code == 401, 'Resume never creates an unknown guest')
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            replies = list(pool.map(guest, [True, True]))
+        for reply in replies:
+            reply.raise_for_status()
+        guest_id = replies[0].json()['UserId']
+        check(guest_id == replies[1].json()['UserId'] != account.json()['UserId'], 'Concurrent guest requests reuse one user')
+        resumed = guest(False).json()
+        check(resumed['UserId'] == guest_id, 'Resume the same guest')
+        headers = {'Authorization': 'Bearer ' + resumed['AccessToken']}
+        guest_items = requests.get(base + '/api/me/inventory', headers=headers, timeout=10).json()['Products']
+        check(len(guest_items) == 3 and all(p['Equipped'] and p['Id'] == gear[p['Kind']]['Id'] for p in guest_items), 'Same starter kit for guest')
+        row = db.execute('SELECT signup_method,nickname,subject FROM users JOIN account_identities ON user_id=id WHERE id=%s', (guest_id,)).fetchone()
+        check(row[0] == 'guest' and row[1].startswith('당구초보') and row[2].lower() != secret, 'Guest identity stored separately')
+        check(db.execute('SELECT signup_method FROM users WHERE id=%s', (account.json()['UserId'],)).fetchone()[0] == 'password', 'Password login retained')
+        db.execute('UPDATE users SET disabled=true WHERE id=%s', (guest_id,))
+        check(guest(True).status_code == 403, 'Blocked guest cannot register again with the same key')
         owner = login('image_test_owner')
         msg_route = '/admin/charts/shop/edit?kind=MessagePack'
         _, _, msg = form(owner, msg_route)

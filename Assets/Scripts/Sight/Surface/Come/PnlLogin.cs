@@ -29,15 +29,32 @@ namespace Assets.Scripts.Sight.Surface.Come
             btnEntry.onClick.AddListener(() => Authenticate(true));
             ConfigureTestLogin(btnLoginTemp, "로그인1", "user01");
             ConfigureTestLogin(btnLoginTemp2, "로그인2", "user02");
-            btnGuest.gameObject.SetActive(false); btnHashKey.gameObject.SetActive(false);
+            btnGuest.gameObject.SetActive(true); btnHashKey.gameObject.SetActive(false);
+            btnGuest.onClick.AddListener(BtnGuest_Click);
             if (StarryLoginView.Apply(this, inpId, inpPw, btnLogin, btnEntry, txtMsg))
             {
                 fieldNormalColor = Color.clear;
                 fieldErrorColor = new Color(1, .2f, .3f, .25f);
             }
         }
+        void Start()
+        {
+            try
+            {
+                if (GameApiClient.HasGuest)
+                    btnGuest.GetComponentInChildren<TMP_Text>(true).text = "게스트 이어하기  ›";
+            }
+            catch (Exception)
+            {
+                SetMessage("기기에서 게스트 정보를 읽지 못했습니다. 앱을 다시 열어 주세요.");
+                return;
+            }
+            Authenticate(false, restore:true);
+        }
+
         void ConfigureTestLogin(Button button, string label, string loginId)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             button.GetComponentInChildren<TMP_Text>(true).text = label;
             button.gameObject.SetActive(true);
             button.onClick.AddListener(() =>
@@ -45,28 +62,49 @@ namespace Assets.Scripts.Sight.Surface.Come
                 if (busy) return;
                 inpId.text = loginId;
                 inpPw.text = "11111111";
-                Authenticate(false);
+                Authenticate(false, test:true);
             });
+#else
+            button.gameObject.SetActive(false);
+#endif
         }
 
         void SetLoginButtonsInteractable(bool interactable)
         {
-            btnLogin.interactable = btnEntry.interactable = interactable;
+            btnGuest.interactable = btnLogin.interactable = btnEntry.interactable = interactable;
+            inpId.interactable = inpPw.interactable = interactable;
             btnLoginTemp.interactable = btnLoginTemp2.interactable = interactable;
         }
 
-        public void BtnGuest_Click() => SetMessage("아이디와 비밀번호로 가입 또는 로그인해 주세요.");
-        async void Authenticate(bool register)
+        public void BtnGuest_Click() => Authenticate(false, guest:true);
+        async void Authenticate(bool register, bool guest=false, bool restore=false, bool test=false)
         {
             if (busy) return;
             ResetUI(imgId,imgPw);
-            if (IsFieldDataEmpty(imgId,inpId.text,"아이디") || IsFieldDataEmpty(imgPw,inpPw.text,"비밀번호")) return;
+            if (!guest && !restore && (IsFieldDataEmpty(imgId,inpId.text,"아이디") || IsFieldDataEmpty(imgPw,inpPw.text,"비밀번호"))) return;
             busy = true; SetLoginButtonsInteractable(false);
-            SetMessage(register ? "가입 중입니다. 비밀번호는 8자 이상이어야 합니다." : "로그인 중입니다.");
-            string step = register ? "회원 가입" : "로그인";
+            string step = restore ? "자동 로그인" : guest ? "게스트 로그인" : register ? "회원 가입" : "로그인";
+            SetMessage(step + " 중입니다.");
             try
             {
-                await GameApiClient.Login(inpId.text,inpPw.text,register);
+                if (restore)
+                {
+                    if (!await GameApiClient.RestoreLogin())
+                    {
+                        SetMessage("게스트 기록은 앱을 삭제하면 복구하기 어려울 수 있습니다.");
+                        return;
+                    }
+                }
+                else
+                {
+                    if (guest) await GameApiClient.GuestLogin();
+                    else await GameApiClient.Login(inpId.text,inpPw.text,register);
+                    if (!test)
+                    {
+                        try { GameApiClient.SetAutoLogin(true); }
+                        catch (Exception) { Debug.LogWarning("이 기기에 자동 로그인 정보를 저장할 수 없습니다."); }
+                    }
+                }
                 step = "차트 불러오기";
                 await BackendChart.LoadAllAsync();
                 step = "출석 정보 불러오기";
@@ -91,6 +129,8 @@ namespace Assets.Scripts.Sight.Surface.Come
             if (error is GameApiException api)
             {
                 if (api.Message == "MatchProtocolMismatch") return api.UserMessage;
+                if (api.Message == "GuestUnavailable") return "기존 게스트 계정에 접속할 수 없습니다. 관리자에게 문의해 주세요.";
+                if (api.Message == "InvalidToken") return "자동 로그인이 만료됐습니다. 다시 로그인해 주세요.";
                 if (api.Status == 0)
                     return "게임 서버에 연결할 수 없습니다. 서버가 실행 중인지 확인한 후 다시 시도해 주세요.";
                 if (api.Message == "InvalidLogin")

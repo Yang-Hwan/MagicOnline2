@@ -1,4 +1,5 @@
 using Assets.Scripts.Often;
+using Assets.Scripts.Exert.BackSys;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -18,6 +19,17 @@ namespace Assets.Scripts.Sight.Surface.Consist
             ModalBackdrop.Attach(shade,panel,CloseModal);
             shade.color=new Color(0,0,0,.72f);
             Text("Title",panel,"설정",180,39,200,72,48,Color.black,TextAlignmentOptions.MidlineLeft);
+            if (!string.IsNullOrEmpty(GameApiClient.UserId))
+            {
+                string Label() => (GameApiClient.IsGuest ? "게스트 · " : "") +
+                    (GameApiClient.AutoLoginEnabled ? "자동 로그인 켜짐" : "자동 로그인 꺼짐");
+                Box("LoginSetting", panel, 635, 50, 350, 55, new Color(.03f,.05f,.11f,.94f));
+                var label = Text("LoginState", panel, Label(), 635, 50, 350, 55, 25, Yellow);
+                Hit("ToggleAutoLogin",panel,635,50,350,55,() => {
+                    try { GameApiClient.SetAutoLogin(!GameApiClient.AutoLoginEnabled); label.text = Label(); }
+                    catch (System.Exception) { label.text = "로그인 설정 저장 실패"; }
+                });
+            }
             AudioVolumeRow(panel,"배경음악","Music",155,GameAudio.MusicVolume);
             AudioVolumeRow(panel,"경기 효과음","Game",253,GameAudio.GameVolume);
             AudioVolumeRow(panel,"UI · 연출음","Ui",355,GameAudio.UiVolume);

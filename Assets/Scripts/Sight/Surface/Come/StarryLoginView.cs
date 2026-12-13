@@ -36,10 +36,19 @@ namespace Assets.Scripts.Sight.Surface.Come
             id.characterLimit = 32; password.characterLimit = 128;
             Action(login, 600, 605, 473, 73, "로그인  ›", new Color(.03f, .04f, .08f), 38);
             Action(register, 600, 694, 473, 58, "회원가입", new Color(.65f, .74f, 1), 29);
-            // Temporary shortcuts retain PnlLogin's existing user01/user02 handlers
-            // and its shared busy-state protection.
-            TestAction(root.Find("BtnLoginTemp").GetComponent<Button>(), 600, "테스트로그인1\nuser01");
-            TestAction(root.Find("BtnLoginTemp2").GetComponent<Button>(), 845, "테스트로그인2\nuser02");
+            var guest = root.Find("BtnGuest").GetComponent<Button>();
+            Action(guest, 600, 787, 473, 65, "바로 시작하기  ›", Color.white, 31);
+            var tint = guest.colors;
+            tint.normalColor = new Color(.06f,.28f,.64f,.98f);
+            tint.highlightedColor = tint.selectedColor = new Color(.12f,.41f,.85f);
+            tint.pressedColor = new Color(.04f,.16f,.4f);
+            tint.fadeDuration = 0;
+            guest.colors = tint;
+            guest.GetComponent<Image>().canvasRenderer.SetColor(tint.normalColor);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            TestAction(root.Find("BtnLoginTemp").GetComponent<Button>(), 330, "테스트로그인1\nuser01");
+            TestAction(root.Find("BtnLoginTemp2").GetComponent<Button>(), 1114, "테스트로그인2\nuser02");
+#endif
             var heading = new GameObject("LoginHeading", typeof(RectTransform), typeof(TextMeshProUGUI));
             heading.transform.SetParent(root, false);
             var title = heading.GetComponent<TextMeshProUGUI>(); title.font = id.textComponent.font;
@@ -56,7 +65,8 @@ namespace Assets.Scripts.Sight.Surface.Come
             navigation.selectOnDown = password; id.navigation = navigation;
             navigation.selectOnUp = id; navigation.selectOnDown = login; password.navigation = navigation;
             navigation.selectOnUp = password; navigation.selectOnDown = register; login.navigation = navigation;
-            navigation.selectOnUp = login; navigation.selectOnDown = id; register.navigation = navigation;
+            navigation.selectOnUp = login; navigation.selectOnDown = guest; register.navigation = navigation;
+            navigation.selectOnUp = register; navigation.selectOnDown = id; guest.navigation = navigation;
             view.Resize();
             return true;
         }
@@ -135,6 +145,7 @@ namespace Assets.Scripts.Sight.Surface.Come
             if (id.isFocused) password.Select();
             else if (password.isFocused) login.Select();
             else if (UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject == login.gameObject) register.Select();
+            else if (UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject == register.gameObject) register.navigation.selectOnDown.Select();
             else id.Select();
         }
         static bool InputKeyTab() => UnityEngine.Input.GetKeyDown(KeyCode.Tab);

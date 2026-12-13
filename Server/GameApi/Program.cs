@@ -108,6 +108,7 @@ app.MapGet("/health", async (Database db) => {
 });
 app.MapGet("/api/match-protocol", () => new { Version = MatchRulesContract.CurrentVersion }).RequireAuthorization();
 app.MapPost("/api/auth/register", (Credentials input, Accounts accounts) => accounts.Register(input)).RequireRateLimiting("auth");
+app.MapPost("/api/auth/guest", (GuestInput input, Accounts accounts) => accounts.Guest(input)).RequireRateLimiting("auth");
 app.MapPost("/api/auth/login", (Credentials input, Accounts accounts) => accounts.Login(input)).RequireRateLimiting("auth");
 app.MapPost("/api/auth/refresh", (TokenInput input, Accounts accounts) => accounts.Refresh(input.RefreshToken)).RequireRateLimiting("auth");
 app.MapPost("/api/auth/logout", async (ClaimsPrincipal user, Accounts accounts) => { await accounts.Logout(Guid.Parse(user.FindFirstValue("session")!)); return Results.NoContent(); }).RequireAuthorization();

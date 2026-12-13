@@ -41,7 +41,8 @@ public static class StarryLoginValidation
             var register = panel.transform.Find("BtnEntry").GetComponent<Button>();
             var msg = roots.SelectMany(r => r.GetComponentsInChildren<TextMeshProUGUI>(true)).Single(t => t.name == "TxtRetMsg");
             Require(StarryLoginView.Apply(panel, id, pw, login, register, msg), "View apply failed");
-            panel.transform.Find("BtnGuest").gameObject.SetActive(false);
+            var guest = panel.transform.Find("BtnGuest").GetComponent<Button>();
+            Require(guest.gameObject.activeSelf && guest.GetComponentInChildren<TMP_Text>().text.Contains("바로 시작하기"), "Guest button missing");
             panel.transform.Find("BtnHashKey").gameObject.SetActive(false);
             void Set(Type type, string name, object value) => type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(panel, value);
             Set(typeof(PnlLogin), "inpId", id); Set(typeof(PnlLogin), "inpPw", pw);
@@ -54,9 +55,9 @@ public static class StarryLoginValidation
             Require(panel.transform.Find("BtnLoginTemp2").GetComponentInChildren<TMP_Text>().text.Contains("user02"), "Test login 2 label");
             Require(pw.contentType == TMP_InputField.ContentType.Password, "Password is not masked");
             var authenticate = typeof(PnlLogin).GetMethod("Authenticate", BindingFlags.Instance | BindingFlags.NonPublic);
-            id.text = ""; pw.text = ""; authenticate.Invoke(panel, new object[]{false});
+            id.text = ""; pw.text = ""; authenticate.Invoke(panel, new object[]{false,false,false,false});
             Require(msg.text.Contains("아이디"), "Empty login validation failed");
-            id.text = "preview_user"; authenticate.Invoke(panel, new object[]{true});
+            id.text = "preview_user"; authenticate.Invoke(panel, new object[]{true,false,false,false});
             Require(msg.text.Contains("비밀번호"), "Empty registration validation failed");
             id.text = ""; pw.text = ""; msg.text = "";
             id.GetComponent<Image>().color = Color.clear; pw.GetComponent<Image>().color = Color.clear;

@@ -11,6 +11,7 @@ using Npgsql;
 namespace MagicOnline.GameApi;
 
 public sealed record Credentials(string LoginId, string Password);
+public sealed record GuestInput(string Secret, bool Create);
 public sealed record TokenInput(string RefreshToken);
 public sealed record AuthReply(string UserId, string AccessToken, string RefreshToken, DateTimeOffset AccessExpiresAt);
 public sealed class ApiFault(int status, string code) : Exception(code)
@@ -43,16 +44,63 @@ public sealed class Accounts(Database db)
         {
             await using (var cmd = Database.Command(c, "INSERT INTO users(id,login_id,normalized_login,password_hash,nickname) VALUES($1,$2,$3,$4,$2)", id, login, Normalize(login), hash))
                 await cmd.ExecuteNonQueryAsync();
-            await RegistrationReward.CreateWallet(c, id);
-            await GrantSignupEquipment(c, id);
-            await using (var stats = Database.Command(c, "INSERT INTO user_stats(user_id) VALUES($1)", id))
-                await stats.ExecuteNonQueryAsync();
-            MemberRewards.Load(c).Send(c,id,"가입","Signup");
+            await InitializePlayer(c, id);
             var reply = await Issue(c, id);
             await tx.CommitAsync(); return reply;
         }
         catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation)
         { throw new ApiFault(409, "LoginIdTaken"); }
+    }
+
+    static async Task InitializePlayer(NpgsqlConnection c, Guid id)
+    {
+        await RegistrationReward.CreateWallet(c, id);
+        await GrantSignupEquipment(c, id);
+        await using var stats = Database.Command(c, "INSERT INTO user_stats(user_id) VALUES($1)", id);
+        await stats.ExecuteNonQueryAsync();
+        MemberRewards.Load(c).Send(c,id,"가입","Signup");
+    }
+
+    public async Task<AuthReply> Guest(GuestInput input)
+    {
+        if (input.Secret is not { Length: 64 } || !input.Secret.All(Uri.IsHexDigit))
+            throw new ApiFault(400, "InvalidGuestKey");
+        var subject = Hash("guest:" + input.Secret.ToUpperInvariant());
+        await using var c = await db.Source.OpenConnectionAsync();
+        await using var tx = await c.BeginTransactionAsync();
+        // A retried first request (lost response or concurrent taps) must reuse the same player.
+        await using (var gate = Database.Command(c, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", subject))
+            await gate.ExecuteNonQueryAsync();
+        Guid id;
+        await using (var lookup = Database.Command(c, """
+            SELECT u.id,u.disabled FROM account_identities a JOIN users u ON u.id=a.user_id
+            WHERE a.provider='guest' AND a.subject=$1 FOR UPDATE OF u
+            """, subject))
+        await using (var row = await lookup.ExecuteReaderAsync())
+        {
+            if (!await row.ReadAsync()) id = Guid.Empty;
+            else if (row.GetBoolean(1)) throw new ApiFault(403, "GuestUnavailable");
+            else id = row.GetGuid(0);
+        }
+        if (id == Guid.Empty)
+        {
+            if (!input.Create) throw new ApiFault(401, "GuestUnavailable");
+            id = Guid.NewGuid();
+            // ':' is outside the password login alphabet. No usable password for a guest.
+            var login = "guest:" + id.ToString("N");
+            await using var create = Database.Command(c, """
+                INSERT INTO users(id,login_id,normalized_login,password_hash,nickname,signup_method)
+                VALUES($1,$2,$3,'',$4,'guest')
+                """, id, login, Normalize(login), "당구초보" + id.ToString("N")[..6]);
+            await create.ExecuteNonQueryAsync();
+            await using var link = Database.Command(c,
+                "INSERT INTO account_identities(provider,subject,user_id) VALUES('guest',$1,$2)", subject, id);
+            await link.ExecuteNonQueryAsync();
+            await InitializePlayer(c, id);
+        }
+        var reply = await Issue(c, id);
+        await tx.CommitAsync();
+        return reply;
     }
 
     static async Task GrantSignupEquipment(NpgsqlConnection c, Guid user)

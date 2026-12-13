@@ -21,6 +21,8 @@ namespace Assets.Scripts.Exert.BackSys
         [Serializable] public sealed class Credentials { public string LoginId, Password; }
         [Serializable] public sealed class Tokens { public string UserId, AccessToken, RefreshToken, AccessExpiresAt; }
         [Serializable] sealed class TokenInput { public string RefreshToken; }
+        [Serializable] sealed class GuestInput { public string Secret; public bool Create; }
+        [Serializable] sealed class SavedLogin { public string Login, Refresh, User; public bool Guest; }
         [Serializable] sealed class Error { public string Code; }
         static readonly SemaphoreSlim refreshing = new SemaphoreSlim(1, 1);
         static Tokens tokens;
@@ -74,11 +76,84 @@ namespace Assets.Scripts.Exert.BackSys
             if (started != generation) throw new InvalidOperationException("AccountChanged");
             tokens = reply; LoginId = login;
         }
-        public static void Clear() { generation++; tokens = null; LoginId = ""; Assets.Scripts.Exert.Network.MatchEquipmentRuntime.ClearLocal(); }
+        static bool remember;
+        public static bool IsGuest { get; private set; }
+        public static bool AutoLoginEnabled => remember;
+        public static bool HasGuest => !string.IsNullOrEmpty(LoginVault.Read("guest"));
+
+        public static void SetAutoLogin(bool enabled)
+        {
+            if (enabled && tokens == null) return;
+            LoginVault.Save("session", enabled ? JsonUtility.ToJson(new SavedLogin {
+                Login = LoginId, User = UserId, Guest = IsGuest,
+                Refresh = IsGuest ? "" : tokens.RefreshToken
+            }) : "");
+            remember = enabled;
+        }
+
+        public static async Task GuestLogin()
+        {
+            Clear();
+            int started = generation;
+            var key = LoginVault.Read("guest");
+            if (string.IsNullOrEmpty(key))
+            {
+                var bytes = new byte[32];
+                using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create()) rng.GetBytes(bytes);
+                key = BitConverter.ToString(bytes).Replace("-", "");
+                // Persist before sending. A lost first response must not mint another player.
+                LoginVault.Save("guest", key);
+            }
+            var owner = LoginVault.Read("guest-owner");
+            var reply = await Send<Tokens>("/api/auth/guest", "POST",
+                new GuestInput { Secret = key, Create = string.IsNullOrEmpty(owner) }, null);
+            if (started != generation) throw new InvalidOperationException("AccountChanged");
+            if (!string.IsNullOrEmpty(owner) && owner != reply.UserId) throw new InvalidOperationException("AccountChanged");
+            if (string.IsNullOrEmpty(owner)) LoginVault.Save("guest-owner", reply.UserId);
+            tokens = reply;
+            LoginId = "guest:" + reply.UserId.Replace("-", "");
+            IsGuest = true;
+        }
+
+        public static async Task<bool> RestoreLogin()
+        {
+            var json = LoginVault.Read("session");
+            if (string.IsNullOrEmpty(json)) return false;
+            var saved = JsonUtility.FromJson<SavedLogin>(json);
+            if (saved.Guest)
+            {
+                if (!HasGuest || LoginVault.Read("guest-owner") != saved.User)
+                    throw new InvalidOperationException("게스트 정보를 확인할 수 없습니다.");
+                await GuestLogin();
+            }
+            else
+            {
+                Clear();
+                int started = generation;
+                Tokens reply;
+                try { reply = await Send<Tokens>("/api/auth/refresh", "POST", new TokenInput { RefreshToken = saved.Refresh }, null); }
+                catch (GameApiException e) when (e.Status == 401 && started == generation)
+                {
+                    SetAutoLogin(false);
+                    throw;
+                }
+                if (started != generation || reply.UserId != saved.User) throw new InvalidOperationException("AccountChanged");
+                tokens = reply;
+                LoginId = saved.Login;
+            }
+            SetAutoLogin(true);
+            return true;
+        }
+
+        public static void Clear() { generation++; tokens = null; LoginId = ""; IsGuest = remember = false; Assets.Scripts.Exert.Network.MatchEquipmentRuntime.ClearLocal(); }
         public static async Task Logout()
         {
             try { if (tokens != null) await Request<object>("/api/auth/logout", "POST"); }
-            finally { Clear(); }
+            finally
+            {
+                try { if (remember) SetAutoLogin(false); }
+                finally { Clear(); }
+            }
         }
         public static async Task<T> Request<T>(string path, string method = "GET", object body = null, bool authenticated = true)
         {
@@ -101,6 +176,7 @@ namespace Assets.Scripts.Exert.BackSys
                         var rotated = await Send<Tokens>("/api/auth/refresh", "POST", new TokenInput { RefreshToken = tokens.RefreshToken }, null);
                         if (started != generation) throw new InvalidOperationException("AccountChanged");
                         tokens = rotated;
+                        if (remember && !IsGuest) SetAutoLogin(true);
                     }
                 }
                 finally { refreshing.Release(); }
