@@ -10,6 +10,7 @@ using Assets.Scripts.Prack.BackSys.GameData;
 using MagicOnline.GameApi.Admin;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddSingleton<SocialAuth>();
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true);
 if (!builder.Environment.IsDevelopment() && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("PORT")))
     throw new InvalidOperationException("Local server requires ASPNETCORE_ENVIRONMENT=Development. Configure PORT for deployment.");
@@ -92,6 +93,7 @@ app.Use(async (context, next) => {
 app.UseStaticFiles();
 app.UseRateLimiter(); app.UseAuthentication(); app.UseAuthorization();
 AdminSecurity.Map(app);
+SocialAuth.Map(app);
 Friends.Map(app);
 Guilds.Map(app);
 GuildLeague.Map(app);

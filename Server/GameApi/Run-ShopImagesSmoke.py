@@ -76,6 +76,8 @@ def login(name):
 try:
     db.execute(sql.SQL('CREATE SCHEMA {}').format(sql.Identifier(schema)))
     env = os.environ.copy()
+    env.update(Social__Origin=base, Social__google__ClientId='local-fixture',
+               Social__google__ClientSecret='fixture-only', Social__naver__ClientId='')
     env.update(ASPNETCORE_ENVIRONMENT='Development', ConnectionStrings__GameDb=connection.rstrip(';') + ';Search Path=' + schema,
                ShopImages__UploadDirectory=str(out / 'uploads'))
     shutil.copytree(ROOT / 'Server/GameApi/wwwroot', out / 'wwwroot')
@@ -94,6 +96,16 @@ try:
         else:
             raise AssertionError('Test server did not start')
         db.execute(sql.SQL('SET search_path TO {}').format(sql.Identifier(schema)))
+        check(requests.get(base+'/api/social/providers',timeout=5).json()=={'Google':True,'Naver':False},
+              'Only configured providers visible')
+        check(requests.post(base+'/api/me/social/google/begin',timeout=5).status_code==401,
+              'Linking requires a player session')
+        check(requests.post(base+'/api/social/naver/begin',timeout=5).status_code==503,
+              'Unconfigured login blocked')
+        check(requests.post(base+'/api/social/finish',json={'Ticket':'unknown','Code':'12345678'},timeout=5).status_code==400,
+              'Unknown verification rejected')
+        check(requests.get(base+'/api/social/google/callback?state=invalid&code=unused',timeout=5).status_code==400,
+              'Unknown browser state rejected')
         credentials = {'LoginId': 'kit_' + run, 'Password': 'Test-' + uuid.uuid4().hex}
         account = requests.post(base + '/api/auth/register', json=credentials, timeout=20)
         account.raise_for_status()

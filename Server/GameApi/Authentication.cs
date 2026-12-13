@@ -20,7 +20,7 @@ public sealed class ApiFault(int status, string code) : Exception(code)
     public int Status { get; } = status;
 }
 
-public sealed class Accounts(Database db)
+public sealed partial class Accounts(Database db)
 {
     readonly PasswordHasher<string> hasher = new();
     readonly string dummyHash = new PasswordHasher<string>().HashPassword("dummy", "not-a-real-password");
@@ -74,7 +74,8 @@ public sealed class Accounts(Database db)
             await gate.ExecuteNonQueryAsync();
         Guid id;
         await using (var lookup = Database.Command(c, """
-            SELECT u.id,u.disabled,u.password_hash<>'' FROM account_identities a JOIN users u ON u.id=a.user_id
+            SELECT u.id,u.disabled,u.login_id NOT LIKE 'guest:%'
+            FROM account_identities a JOIN users u ON u.id=a.user_id
             WHERE a.provider='guest' AND a.subject=$1 FOR UPDATE OF u
             """, subject))
         await using (var row = await lookup.ExecuteReaderAsync())
@@ -118,6 +119,7 @@ public sealed class Accounts(Database db)
             UPDATE users u SET login_id=$2, normalized_login=$3, password_hash=$4, password_linked_at=now()
             WHERE u.id=$1 AND NOT u.disabled AND u.signup_method='guest' AND u.password_hash=''
               AND EXISTS (SELECT 1 FROM account_identities WHERE user_id=u.id AND provider='guest' AND subject=$5)
+              AND u.login_id LIKE 'guest:%'
             """, user, input.LoginId.Trim(), Normalize(input.LoginId),
             hasher.HashPassword(user.ToString(), input.Password), subject);
         try
