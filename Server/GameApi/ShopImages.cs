@@ -32,6 +32,11 @@ public sealed class ShopImages(IConfiguration configuration, IWebHostEnvironment
             {
                 string key = Path.ChangeExtension(Path.GetRelativePath(builtins, path), null).Replace('\\', '/');
                 string name = Path.GetFileNameWithoutExtension(path);
+                if (key.StartsWith("Gameplay/ShopCharacters/", StringComparison.Ordinal))
+                {
+                    result.Add(new(key, key.Split('/')[2], BuiltinUrl(key), "캐릭터"));
+                    continue;
+                }
                 string group = name.StartsWith("GemPack", StringComparison.Ordinal) ? "보석 팩" :
                     name.StartsWith("CoinPack", StringComparison.Ordinal) ? "코인 팩" : "기존 상품";
                 string[] tiers = ["소량", "소형", "중형", "대형", "최대"];

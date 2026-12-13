@@ -98,15 +98,20 @@ public static class CharacterShopValidation
                 UnityEngine.Object.DestroyImmediate(image); RenderTexture.active = previous;
             }
             menu.SelectPage(4); Set("shopFilter", 3); Call("Shop");
-            var keys = new[] { "Wanderer", "MartialArtist", "Gangster", "Gentleman", "Mint", "Plum", "Brick", "Builder", "Hitman", "JobSeeker", "Student" };
-            var names = new[] { "베테랑", "무림인", "강철", "신사", "민트", "매화", "브릭", "빌더", "히트맨", "취준생", "학생" };
+            var keys = new[] { "Wanderer", "MartialArtist", "Gangster", "Gentleman", "Mint", "Plum", "Brick", "Builder", "Hitman", "JobSeeker", "Student",
+                "Soldier", "Officer", "Architect", "Writer", "Trendsetter", "Wushu", "Director", "Astronaut", "Alien", "Outlaw" };
+            var names = new[] { "베테랑", "무림인", "강철", "신사", "민트", "매화", "브릭", "빌더", "히트맨", "취준생", "학생",
+                "군인", "경찰", "건축가", "작가", "멋쟁이", "무술가", "영화감독", "우주인", "외계인", "범죄자" };
             var emotionKeys = new[] { "Neutral", "Smile", "Joy", "Angry", "Annoyed", "Sad", "Frustrated", "Thanks", "Sorry" };
-            var labels = new[] { "기본", "미소", "환희", "분노", "짜증", "슬픔", "좌절", "감사", "사과" };
+            var labels = new[] { "기본", "미소", "환희", "분노", "짜증", "우울", "좌절", "감사", "미안" };
             var products = keys.Select((key, i) => new ShopProductData { Id = 100 + i, Kind = "Character", Name = names[i], Owned = i == 0,
                 PriceGem = 100, Purchasable = true, Emotions = emotionKeys.Select((e, j) => new ShopEmotionData { Code = labels[j], Asset = "Gameplay/ShopCharacters/" + key + "/" + e }).ToArray() }).ToArray();
             Set("shopProducts", products); Call("DrawShopCards"); Prepare();
             var characters = Find("CharacterViewport").GetComponent<ScrollRect>();
-            Check(characters.horizontal && !characters.vertical && characters.content.childCount == 11, "All characters in horizontal list");
+            Check(characters.horizontal && !characters.vertical && characters.content.childCount == products.Length, "All characters in horizontal list");
+            foreach (var product in products)
+                foreach (var pose in product.Emotions)
+                    Check(Resources.Load<Texture2D>(pose.Asset) != null, "Missing portrait " + pose.Asset);
             Check(Mathf.Abs(characters.viewport.rect.width - (354 * 4 + 18 * 3)) < .01f, "Exactly four full cards fit");
             Tap("SelectCharacter101");
             Check(!Find("Modal"), "Selecting character must not open purchase");
