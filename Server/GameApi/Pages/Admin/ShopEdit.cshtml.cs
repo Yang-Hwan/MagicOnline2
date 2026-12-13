@@ -121,11 +121,25 @@ public class ShopEditModel(Database db, ShopImages images) : PageModel
             catch (ApiFault failure) { ModelState.AddModelError("", failure.Message); return Page(); }
         }
         ModelState.Remove("Input.Thumbnail");
-        // A server-relative upload key must resolve in this server's shared image storage.
-        if (p.Thumbnail?.StartsWith("/shop-images/", StringComparison.Ordinal) == true && images.Preview(p.Thumbnail) == null)
-        { ModelState.AddModelError("", "이미지 파일을 찾을 수 없습니다. 새 PNG를 올리거나 목록에서 다시 선택해 주세요."); return Page(); }
         await using var c=await db.Source.OpenConnectionAsync();
         await using var tx=await c.BeginTransactionAsync();
+        p.Thumbnail = p.Thumbnail?.Trim();
+        if (p.Thumbnail?.StartsWith("/shop-images/", StringComparison.Ordinal) == true && images.Preview(p.Thumbnail) == null)
+        {
+            // Message packs have bundled fallback artwork. Only retain the exact stored key.
+            bool unchanged = false;
+            if (p.Kind == "MessagePack" && id.HasValue && ImageFile == null && string.IsNullOrWhiteSpace(SelectedImage))
+            {
+                await using var original = Database.Command(c,
+                    "SELECT thumbnail FROM shop_products WHERE id=$1 AND kind='MessagePack' FOR UPDATE", id.Value);
+                unchanged = await original.ExecuteScalarAsync() is string key && key == p.Thumbnail;
+            }
+            if (!unchanged)
+            {
+                ModelState.AddModelError("", "이미지 파일을 찾을 수 없습니다. 새 PNG를 올리거나 목록에서 다시 선택해 주세요.");
+                return Page();
+            }
+        }
         async Task Run(string sql,params object[] args){
             await using var command=Database.Command(c,sql,args);
             await command.ExecuteNonQueryAsync();

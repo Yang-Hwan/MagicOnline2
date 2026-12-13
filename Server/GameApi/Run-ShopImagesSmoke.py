@@ -93,6 +93,21 @@ try:
             raise AssertionError('Test server did not start')
         db.execute(sql.SQL('SET search_path TO {}').format(sql.Identifier(schema)))
         owner = login('image_test_owner')
+        msg_route = '/admin/charts/shop/edit?kind=MessagePack'
+        _, _, msg = form(owner, msg_route)
+        msg.update({'Input.Name': '테스트 묶음', 'Input.Personality': '기본형', 'Input.Price': '1', 'Input.Messages': '기존 문구'})
+        check(owner.post(base + msg_route, data=msg, allow_redirects=False).status_code == 302, 'Create message pack')
+        missing = '/shop-images/uploads/' + 'a' * 64 + '.png'
+        db.execute('INSERT INTO shop_content_assets(asset_key) VALUES(%s)', (missing,))
+        mid = db.execute("UPDATE shop_products SET thumbnail=%s WHERE kind='MessagePack' AND name='테스트 묶음' RETURNING id", (missing,)).fetchone()[0]
+        msg_edit = f'/admin/charts/shop/edit/{mid}'
+        _, _, msg = form(owner, msg_edit)
+        msg['Input.Messages'] = '수정 문구'
+        invalid = {**msg, 'Input.Thumbnail': missing.replace('a' * 64, 'b' * 64)}
+        rejected_msg = BeautifulSoup(owner.post(base + msg_edit, data=invalid).text, 'html.parser')
+        check('이미지 파일을 찾을 수 없습니다' in rejected_msg.get_text(), 'Reject changed missing image')
+        check(owner.post(base + msg_edit, data=msg, allow_redirects=False).status_code == 302, 'Allow edits with unchanged missing image')
+        check(db.execute('SELECT thumbnail,message FROM shop_products JOIN shop_messages ON product_id=id WHERE id=%s', (mid,)).fetchone() == (missing, '수정 문구'), 'Preserve original image key and update text')
         # Development-only fixture roles stay inside the disposable schema.
         for name, role in [('image_test_operator', 'Operator'), ('image_test_viewer', 'Viewer')]:
             db.execute('INSERT INTO admin_users(id,login_id,normalized_login,password_hash,role,development_only) VALUES(%s,%s,%s,\'\',%s,true)', (uuid.uuid4(), name, name.upper(), role))
