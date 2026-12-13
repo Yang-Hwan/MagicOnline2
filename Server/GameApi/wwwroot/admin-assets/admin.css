@@ -42,3 +42,12 @@
 .arena-image-gallery{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.arena-image-option{margin:0}.arena-image-preview{width:180px;aspect-ratio:3/2;object-fit:cover;border-radius:12px}.arena-image-option figcaption{margin-top:4px}
 
 .shop-product-thumb.cue-diagonal{width:180px;max-width:180px;height:85px;object-fit:contain;margin:10px 8px}.shop-image-preview img.cue-diagonal{max-width:94%;object-fit:contain}
+.access-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:18px 24px;margin-top:16px;overflow-wrap:anywhere}
+.access-grid small{display:block;color:var(--muted);margin-bottom:5px;font-size:13px}
+.access-device{border-top:1px solid var(--line);padding:14px 0;overflow-wrap:anywhere}
+.access-device summary{cursor:pointer;color:var(--muted)}
+.access-device summary>*{display:inline-block;margin:3px 16px 3px 0}
+.access-device summary strong{color:var(--ink)}
+.access-device .access-grid{background:var(--canvas);padding:16px;border-radius:6px}
+.badge.access-live{background:#ddf6ec;color:#11694a}
+.badge.access-warn{background:#fff1cd;color:#865107;white-space:normal}

@@ -110,13 +110,17 @@ app.MapGet("/health", async (Database db) => {
 });
 app.MapGet("/api/match-protocol", () => new { Version = MatchRulesContract.CurrentVersion }).RequireAuthorization();
 app.MapPost("/api/auth/register", (Credentials input, Accounts accounts) => accounts.Register(input)).RequireRateLimiting("auth");
-app.MapPost("/api/auth/guest", (GuestInput input, Accounts accounts) => accounts.Guest(input)).RequireRateLimiting("auth");
+app.MapPost("/api/auth/guest", (GuestInput input, Accounts accounts, HttpRequest request) =>
+    accounts.Guest(input,request.Headers["X-Game-Restore"]=="1")).RequireRateLimiting("auth");
 app.MapPost("/api/auth/guest/link", (ClaimsPrincipal user, GuestLink input, Accounts accounts) =>
     accounts.LinkGuest(UserId(user), Guid.Parse(user.FindFirstValue("session")!), input)).RequireAuthorization().RequireRateLimiting("auth");
 app.MapPost("/api/me/stages/sync", (ClaimsPrincipal user, StageChanges input, Database db) =>
     StageProgress.Sync(db, UserId(user), input)).RequireAuthorization();
 app.MapPost("/api/auth/login", (Credentials input, Accounts accounts) => accounts.Login(input)).RequireRateLimiting("auth");
-app.MapPost("/api/auth/refresh", (TokenInput input, Accounts accounts) => accounts.Refresh(input.RefreshToken)).RequireRateLimiting("auth");
+app.MapPost("/api/auth/refresh", (TokenInput input, Accounts accounts, HttpRequest request) =>
+    accounts.Refresh(input.RefreshToken,request.Headers["X-Game-Restore"]=="1")).RequireRateLimiting("auth");
+app.MapPost("/api/me/device", (ClaimsPrincipal user, DeviceReport report, Database db) =>
+    report.Record(db,UserId(user),Guid.Parse(user.FindFirstValue("session")!))).RequireAuthorization();
 app.MapPost("/api/auth/logout", async (ClaimsPrincipal user, Accounts accounts) => { await accounts.Logout(Guid.Parse(user.FindFirstValue("session")!)); return Results.NoContent(); }).RequireAuthorization();
 app.MapGet("/api/me", (ClaimsPrincipal user, GameData data) => data.Profile(UserId(user))).RequireAuthorization();
 app.MapPost("/api/me/bust-support", async (ClaimsPrincipal user, BustSupport support, GameData data) => { var id = UserId(user); var result = await support.CheckResult(id); return new { result.Granted, result.Remaining, Profile = await data.Profile(id) }; }).RequireAuthorization();

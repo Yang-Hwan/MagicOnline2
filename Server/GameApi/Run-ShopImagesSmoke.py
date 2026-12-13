@@ -146,6 +146,12 @@ try:
         resumed = guest(False).json()
         check(resumed['UserId'] == guest_id, 'Resume the same guest')
         headers = {'Authorization': 'Bearer ' + resumed['AccessToken']}
+        report = dict(Installation=uuid.uuid4().hex,Platform='Android',Manufacturer='Samsung',Model='SM-M205N',
+                      OS='Android 10',Version='0.1.66',Build='1',Width=2340,Height=1080,Memory=4096,GPU='Mali',Graphics='OpenGL ES 3')
+        def pulse(auth, payload=report):
+            return requests.post(base+'/api/me/device',headers=auth,json=payload,timeout=10).status_code
+        check(pulse({})==401 and pulse(headers,dict(report,Installation='bad'))==400,'Device data requires login and valid fields')
+        check(pulse(headers)==204 and pulse(headers)==204,'Repeated device ping')
         guest_items = requests.get(base + '/api/me/inventory', headers=headers, timeout=10).json()['Products']
         check(len(guest_items) == 3 and all(p['Equipped'] and p['Id'] == gear[p['Kind']]['Id'] for p in guest_items), 'Same starter kit for guest')
         row = db.execute('SELECT signup_method,nickname,subject FROM users JOIN account_identities ON user_id=id WHERE id=%s', (guest_id,)).fetchone()
@@ -171,13 +177,40 @@ try:
         restored = requests.post(base + '/api/auth/login',json=direct,timeout=10).json()
         device = {'Authorization':'Bearer '+restored['AccessToken']}
         check(restored['UserId']==guest_id and sync([],device)==stages,'Fresh device restores both courses')
+        check(pulse(device,dict(report,Installation=uuid.uuid4().hex,Model='Tab'))==204,'Second installation')
         check(sync([dict(stages[1],Spent=5)],device)[1]['Spent']==5 and sync(stages,headers)[1]['Spent']==5,'Stale progress ignored')
         check(db.execute('SELECT nickname,coin,jem,ball_3_win,ball_4_lose FROM users JOIN wallets ON users.id=wallets.user_id JOIN user_stats ON users.id=user_stats.user_id WHERE users.id=%s',(guest_id,)).fetchone()==(row[1],123456,42,9,3)
               and requests.get(base+'/api/me/inventory',headers=device,timeout=10).json()['Products']==guest_items,
               'Link retained nickname, wallet, match stats and equipment')
+        check(db.execute('SELECT count(*) FROM member_access WHERE user_id=%s',(account.json()['UserId'],)).fetchone()[0]==2,
+              'Transparent token rotations do not create visits')
+        resumed_login=requests.post(base+'/api/auth/refresh',headers={'X-Game-Restore':'1'},json={'RefreshToken':restored['RefreshToken']},timeout=10).json()
+        active={'Authorization':'Bearer '+resumed_login['AccessToken']}
+        check(pulse(active)==204,'Automatic login reports the original installation')
+        owner = login('image_test_owner')
+        def member_tab(tab):
+            response=owner.get(base+'/admin/members/'+guest_id+'?tab='+tab,timeout=10)
+            response.raise_for_status()
+            check(secret not in response.text and report['Installation'] not in response.text,'No private keys in '+tab)
+            return BeautifulSoup(response.text,'html.parser')
+        summary=member_tab('profile')
+        check('자동 로그인' in summary.text and 'SM-M205N' in summary.text and '접속 중' in summary.text,'Member summary shows recent device')
+        links=member_tab('links')
+        check('사용 종료' in links.text and '직접 입력 연동' in links.text and '게스트 가입' in links.text,'Guest account conversion history')
+        logged=member_tab('access')
+        check(len(logged.select('details.access-device'))==2 and '2340 × 1080 (13:6)' in logged.text and 'OpenGL ES 3' in logged.text,'Two devices grouped with specs')
+        check('자동 로그인' in logged.text and '기기 미확인' in logged.text,'Login history includes automatic and legacy sessions')
+        db.execute("UPDATE member_access SET last_seen=last_seen-interval '151 seconds',started_at=started_at-interval '151 seconds' WHERE user_id=%s",(guest_id,))
+        check(not member_tab('access').select('details .access-live'),'Stale heartbeat expires')
+        check(pulse(active)==204 and len(member_tab('access').select('details .access-live'))==1,'Heartbeat restores online state')
+        requests.post(base+'/api/auth/logout',headers=active,timeout=10).raise_for_status()
+        check(not member_tab('access').select('details .access-live'),'Revocation clears online status')
+        db.execute("""INSERT INTO member_access(user_id,session_id,method,automatic)
+                      SELECT %s,gen_random_uuid(),'password',false FROM generate_series(1,30)""",(guest_id,))
+        check(len(member_tab('access').select('tbody tr'))==30 and '자동 로그인' in member_tab('access&page=2').text,
+              'Login history paginates after 30 sessions')
         db.execute('UPDATE users SET disabled=true WHERE id=%s', (guest_id,))
         check(guest(True).status_code == 403, 'Blocked guest cannot register again with the same key')
-        owner = login('image_test_owner')
         msg_route = '/admin/charts/shop/edit?kind=MessagePack'
         _, _, msg = form(owner, msg_route)
         msg.update({'Input.Name': '테스트 묶음', 'Input.Personality': '기본형', 'Input.Price': '1', 'Input.Messages': '기존 문구'})

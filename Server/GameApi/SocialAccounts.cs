@@ -71,7 +71,7 @@ public sealed partial class Accounts
                 provider,subject,id);
             if (await bind.ExecuteNonQueryAsync()!=1) throw new ApiFault(409,"SocialAlreadyTaken");
         }
-        var tokens = owner.HasValue ? null : await Issue(c,id);
+        var tokens = owner.HasValue ? null : await Issue(c,id,provider);
         await tx.CommitAsync();
         return new {UserId=id.ToString(),LoginId=login,Tokens=tokens};
     }

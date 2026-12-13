@@ -37,6 +37,7 @@ public class MemberModel(AdminReadService read, AdminMemberService members, Data
     public Guid Id { get; set; }
     public string Tab { get; set; } = "profile";
     public AdminMember Data { get; set; } = null!;
+    public MemberAccess Access { get; private set; } = null!;
     public AdminTable Balance { get; set; } = null!;
     public AdminTable MemberMail { get; set; } = null!;
     public AdminTable AttendanceHistory { get; set; } = null!;
@@ -81,11 +82,12 @@ public class MemberModel(AdminReadService read, AdminMemberService members, Data
             return await OnGetAsync(id, "wallet");
         }
     }
-    public async Task<IActionResult> OnGetAsync(Guid id, string? tab, int page = 1)
+    public async Task<IActionResult> OnGetAsync(Guid id, string? tab, [FromQuery(Name="page")] int page = 1)
     {
-        Id=id; Tab=tab is "cues" or "mail" or "attendance" or "bust" or "games" or "wallet" or "payments" or "access" or "notes" ? tab : "profile";
+        Id=id; Tab=tab is "cues" or "mail" or "attendance" or "bust" or "games" or "wallet" or "payments" or "access" or "links" or "sanctions" or "notes" ? tab : "profile";
         try { Data=await read.Member(id); Balance=await read.WalletCheck(id); if(Tab=="cues") await LoadCues(id); if(Tab=="mail") MemberMail=await read.MemberMail(id,page); if(Tab=="bust") BustHistory=await read.BustHistory(id,page); if(Tab=="attendance") AttendanceHistory=await read.AttendanceHistory(id,page); }
         catch(ApiFault e) when(e.Status==404){return NotFound();}
+        if (Tab is "profile" or "access" or "links") Access=await read.Access(id,Tab,page);
         EditNickname=OriginalNickname=Data.Profile.Rows[0][2];
         ViewData["Title"]="회원 상세"; return Page();
     }
@@ -104,6 +106,7 @@ public class MemberModel(AdminReadService read, AdminMemberService members, Data
             if(error.Status==403)return Forbid(AdminSecurity.Scheme);
             Id=id; Tab="profile"; EditError=error.Message;
             Data=await read.Member(id); Balance=await read.WalletCheck(id);
+            Access=await read.Access(id,Tab,1);
             OriginalNickname=Data.Profile.Rows[0][2];
             ModelState.Remove(nameof(OriginalNickname));
             ViewData["Title"]="회원 상세";

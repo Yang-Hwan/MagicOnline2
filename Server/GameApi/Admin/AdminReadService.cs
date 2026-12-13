@@ -12,7 +12,7 @@ public sealed record AdminMember(AdminTable Profile, AdminTable Stats, AdminTabl
 public sealed record AdminMatch(AdminTable Summary, AdminTable Ledger);
 public sealed record AdminDashboard(long Members, long NewMembers, long Playing, long Disputed, long Receipts, string DatabaseTime);
 
-public sealed class AdminReadService(Database db)
+public sealed partial class AdminReadService(Database db)
 {
     const int Size = 30;
     static int Page(int page) => Math.Clamp(page, 1, 10000);

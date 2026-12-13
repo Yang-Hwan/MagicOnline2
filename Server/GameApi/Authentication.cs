@@ -62,7 +62,7 @@ public sealed partial class Accounts(Database db)
         MemberRewards.Load(c).Send(c,id,"가입","Signup");
     }
 
-    public async Task<AuthReply> Guest(GuestInput input)
+    public async Task<AuthReply> Guest(GuestInput input, bool automatic=false)
     {
         if (input.Secret is not { Length: 64 } || !input.Secret.All(Uri.IsHexDigit))
             throw new ApiFault(400, "InvalidGuestKey");
@@ -101,7 +101,7 @@ public sealed partial class Accounts(Database db)
             await link.ExecuteNonQueryAsync();
             await InitializePlayer(c, id);
         }
-        var reply = await Issue(c, id);
+        var reply = await Issue(c, id, "guest", automatic);
         await tx.CommitAsync();
         return reply;
     }
@@ -190,15 +190,22 @@ public sealed partial class Accounts(Database db)
         await tx.CommitAsync(); return reply;
     }
 
-    static async Task<AuthReply> Issue(NpgsqlConnection c, Guid user)
+    static async Task<AuthReply> Issue(NpgsqlConnection c, Guid user, string method="password", bool automatic=false)
     {
         string access = NewToken(), refresh = NewToken();
         var expires = DateTimeOffset.UtcNow.AddMinutes(15);
-        await using var cmd = Database.Command(c, "INSERT INTO auth_sessions(id,user_id,access_hash,refresh_hash,access_expires,refresh_expires) VALUES($1,$2,$3,$4,$5,$6)", Guid.NewGuid(), user, Hash(access), Hash(refresh), expires, DateTimeOffset.UtcNow.AddDays(14));
+        await using var cmd = Database.Command(c, """
+            WITH issued AS (
+                INSERT INTO auth_sessions(id,user_id,access_hash,refresh_hash,access_expires,refresh_expires)
+                VALUES($1,$2,$3,$4,$5,$6) RETURNING id,user_id
+            )
+            INSERT INTO member_access(session_id,user_id,method,automatic)
+            SELECT id,user_id,$7,$8 FROM issued
+            """, Guid.NewGuid(), user, Hash(access), Hash(refresh), expires, DateTimeOffset.UtcNow.AddDays(14),method,automatic);
         await cmd.ExecuteNonQueryAsync(); return new(user.ToString(), access, refresh, expires);
     }
 
-    public async Task<AuthReply> Refresh(string token)
+    public async Task<AuthReply> Refresh(string token, bool restore=false)
     {
         if (string.IsNullOrEmpty(token) || token.Length != 64) throw new ApiFault(401, "InvalidToken");
         await using var c = await db.Source.OpenConnectionAsync();
@@ -218,6 +225,14 @@ public sealed partial class Accounts(Database db)
         string access = NewToken(), refresh = NewToken(); var expires = DateTimeOffset.UtcNow.AddMinutes(15);
         await using (var used = Database.Command(c, "INSERT INTO auth_refresh_uses(token_hash,session_id) VALUES($1,$2)", tokenHash, session)) await used.ExecuteNonQueryAsync();
         await using (var update = Database.Command(c, "UPDATE auth_sessions SET access_hash=$2,refresh_hash=$3,access_expires=$4 WHERE id=$1", session, Hash(access), Hash(refresh), expires)) await update.ExecuteNonQueryAsync();
+        if (restore)
+        {
+            await using var visit=Database.Command(c, """
+                INSERT INTO member_access(session_id,user_id,method,automatic)
+                VALUES ($1,$2,COALESCE((SELECT method FROM member_access WHERE session_id=$1 ORDER BY id DESC LIMIT 1),'unknown'),true)
+                """,session,user);
+            await visit.ExecuteNonQueryAsync();
+        }
         await tx.CommitAsync(); return new(user.ToString(), access, refresh, expires);
     }
 

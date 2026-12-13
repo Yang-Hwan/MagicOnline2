@@ -1,0 +1,71 @@
+@model MagicOnline.GameApi.Pages.Admin.MemberModel
+@using MagicOnline.GameApi.Admin
+@{
+    var access=Model.Access;
+    var guestOnly=access.Enabled.SequenceEqual(new[]{"게스트"});
+    string Value(string s)=>string.IsNullOrWhiteSpace(s) ? "—" : s;
+}
+@if(Model.Tab=="profile"){
+    var recent=access.Latest.Rows.FirstOrDefault();
+    <section class="panel">
+        <div class="panel-head"><h2>계정과 최근 접속</h2>
+            <span class="badge @(recent?[5]=="접속 중" ? "access-live" : "")">@(recent?[5] ?? "접속 기록 없음")</span>
+        </div>
+        <div class="access-grid">
+            <div><small>최초 가입 방식</small><strong>@access.Signup</strong></div>
+            <div><small><a href="?tab=links">계정 연동</a></small>
+                @if(guestOnly){<span class="badge access-warn">게스트 · 미연동</span>}
+                else {<strong>@string.Join(" · ",access.Enabled)</strong>}
+            </div>
+            <div><small>최근 로그인 방식</small><strong>@(recent?[0] ?? "—")</strong></div>
+            <div><small><a href="?tab=access">최근 접속 기기</a></small><strong>@(recent?[1] ?? "—")</strong></div>
+            <div><small>플랫폼 · 앱 버전</small><strong>@(recent?[2] ?? "—") · @(recent?[3] ?? "—")</strong></div>
+            <div><small>최근 접속 (KST)</small><strong>@(recent?[4] ?? "—")</strong></div>
+        </div>
+    </section>
+}
+else if(Model.Tab=="links"){
+    <section class="panel">
+        <div class="panel-head"><h2>로그인 수단</h2><span class="badge">최초 가입 · @access.Signup</span></div>
+        @if(guestOnly){<p class="access-warn badge">미연동 게스트 · 앱 삭제 또는 기기 변경 시 복구가 어려울 수 있습니다.</p>}
+        <div class="table-scroll"><table><thead><tr>@foreach(var col in access.Links.Columns){<th>@col</th>}</tr></thead>
+        <tbody>@foreach(var row in access.Links.Rows){
+            <tr><td>@row[0]</td><td><span class="badge @(row[1] is "연동됨" or "사용 중" ? "access-live" : "")">@row[1]</span></td><td>@row[2]</td><td>@row[3]</td></tr>
+        }</tbody></table></div>
+        <p class="hint">소셜 계정의 이메일과 인증 정보는 표시하지 않습니다.</p>
+    </section>
+    <section class="panel"><h2>가입·연동 이력</h2><partial name="_AdminTable" model="access.Changes" /></section>
+}
+else {
+    var history=access.History;
+    <section class="panel">
+        <div class="panel-head"><h2>접속 기기 · @access.Devices.Rows.Count 개</h2><a href="?tab=access">새로고침</a></div>
+        <p class="hint">앱 설치 단위로 구분합니다. 기기를 펼치면 화면과 그래픽 정보를 볼 수 있습니다. 최근 2분 30초 이내에 신호가 도착한 유효한 세션을 접속 중으로 표시합니다.</p>
+        @if(access.Devices.Rows.Count==0){<div class="empty">아직 기기 정보를 보낸 앱이 없습니다.</div>}
+        @foreach(var row in access.Devices.Rows){
+            <details class="access-device">
+                <summary><span class="badge @(row[0]=="접속 중" ? "access-live" : "")">@row[0]</span>
+                    <strong>@row[2] @row[3]</strong> <span>@row[1] · @row[4]</span>
+                    <span>앱 @row[5]</span> <span>최근 @row[13] KST</span></summary>
+                <div class="access-grid">
+                    <div><small>화면 해상도 · 비율</small>@MemberAccess.Ratio(row[7],row[8])</div>
+                    <div><small>메모리</small>@(row[9]=="0" ? "—" : row[9]+" MB")</div>
+                    <div><small>빌드 번호</small>@Value(row[6])</div>
+                    <div><small>그래픽 장치</small>@Value(row[10])</div>
+                    <div><small>그래픽 API</small>@Value(row[11])</div>
+                    <div><small>최초 접속 (KST) · 로그인 횟수</small>@row[12] · @row[14] 회</div>
+                </div>
+            </details>
+        }
+    </section>
+    <section class="panel">
+        <h2>접속 이력</h2>
+        <p class="hint">로그인 성공 건만 표시합니다. 접속 시간은 로그인부터 마지막 신호까지의 경과 시간입니다. 기기 정보 전송 전에는 기기 미확인으로 표시합니다.</p>
+        <partial name="_AdminTable" model="history" />
+        <nav class="pager">
+            @if(history.Page>1){<a class="button" href="?tab=access&amp;page=@(history.Page-1)">이전</a>}
+            <span>@history.Page 페이지</span>
+            @if(history.HasNext){<a class="button" href="?tab=access&amp;page=@(history.Page+1)">다음</a>}
+        </nav>
+    </section>
+}
