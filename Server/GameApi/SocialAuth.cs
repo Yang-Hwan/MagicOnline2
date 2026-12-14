@@ -74,6 +74,7 @@ public sealed class SocialAuth(IConfiguration config, IWebHostEnvironment enviro
     async Task<IResult> CallbackPage(string provider,HttpContext ctx)
     {
         ctx.Response.Headers["Referrer-Policy"]="no-referrer";
+        ctx.Response.Headers.ContentSecurityPolicy="default-src 'none'; frame-ancestors 'none'";
         var state=ctx.Request.Query["state"].ToString();
         var code=ctx.Request.Query["code"].ToString();
         Flow flow;
@@ -95,7 +96,7 @@ public sealed class SocialAuth(IConfiguration config, IWebHostEnvironment enviro
             Put("verified:"+flow.Ticket,new Verified(flow,subject,completion),flow.Expires);
             if(legacy)return Results.Content($"""
                 <!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-                <title>매직쿠션 인증</title><h2>매직쿠션 인증</h2><h1>{completion}</h1>
+                <title>매직쿠션 인증</title><h2>매직쿠션 · {(flow.Owner.HasValue?"기존 선수 계정 연동":"게임 로그인 및 신규 가입")}</h2><h1>{completion}</h1>
                 <p>게임으로 돌아가 인증번호를 입력해 주세요. 직접 요청한 경우에만 입력하세요.</p></html>
                 ""","text/html; charset=utf-8");
             return ReturnPage(flow,ctx,completion,null);

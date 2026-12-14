@@ -121,6 +121,7 @@ foreach(var legacyOwner in new Guid?[]{null,Guid.NewGuid()}){
     var request=new HttpRequestMessage(HttpMethod.Get,"/api/social/google/callback?state="+state+"&code=legacy-code");
     request.Headers.Add("Cookie",launch.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
     var page=await client.SendAsync(request);string html=await page.Content.ReadAsStringAsync();
+    Check(page.Headers.Contains("Content-Security-Policy")&&html.Contains(legacyOwner.HasValue?"기존 선수 계정 연동":"게임 로그인 및 신규 가입"),"Existing app browser protections and purpose are preserved");
     string pin=Regex.Match(html,"<h1>([0-9]{8})</h1>").Groups[1].Value;
     Check(pin.Length==8,"Existing app browser PIN flow is preserved");
     Check((await Post(prefix+"finish-auto",new SocialProof(ticket,pin,SocialAuthProtocol.Secret(),""),legacyOwner)).StatusCode==HttpStatusCode.BadRequest,"Legacy result cannot cross into automatic completion");
