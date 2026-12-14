@@ -15,6 +15,7 @@ namespace Assets.Scripts.Exert.Match
     {
         public readonly InningScoreHistory InningScores = new InningScoreHistory();
         bool inningScoresStarted;
+        readonly TurnChangeGate turnFeedback = new TurnChangeGate();
         public event System.Action<int> OnAvatarShotStarted;
 
         // 
@@ -204,6 +205,7 @@ namespace Assets.Scripts.Exert.Match
             PoolPlayer.ResetMatch(finishMission != FinishMission.None ? FinishStep.Task : FinishStep.None, checkCushion);
             PoolPlayer.ResetOneMore();
             PoolPlayer.SetTurn(PoolPlayer.turnId);
+            turnFeedback.Reset(PoolPlayer.turnId);
             InningScores.Reset(PoolPlayer.turnId);
             inningScoresStarted=false;
             OnSetPlayer?.Invoke(PoolPlayer.mainPlayer);
@@ -219,6 +221,8 @@ namespace Assets.Scripts.Exert.Match
         // 턴 변경직후 선수 활성화 
         public void ActivePlayer()
         {
+            if(turnFeedback.Observe(PoolPlayer.turnId,isMatchTimePlay&&!isMatchTimeEnd&&!PoolLogic.gameState.gameIsComplete)&&PoolPlayer.mainPlayer!=null)
+                TurnFeedback.Notify(PoolPlayer.turnId==PoolPlayer.mainPlayer.playerId,true);
             if(!inningScoresStarted){InningScores.Reset(PoolPlayer.turnId);inningScoresStarted=true;}
             else InningScores.Activate(PoolPlayer.turnId);
 

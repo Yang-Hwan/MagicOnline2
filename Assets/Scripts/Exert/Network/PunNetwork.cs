@@ -95,6 +95,11 @@ namespace Assets.Scripts.Exert.Network
 
             if (view && reachable)
             {
+                if (PhotonNetwork.InLobby && PhotonNetwork.LocalPlayer?.UserId == NetworkManager.uuid)
+                {
+                    CallNetworkState(NetworkState.Connected);
+                    return;
+                }
                 if (!PhotonNetwork.IsConnected)
                 {
                     // New matches load only after both peers accept the setup protocol.
@@ -156,7 +161,7 @@ namespace Assets.Scripts.Exert.Network
         {
             Debug.Log("... OnConnected state : " + state);
             //if (state == NetworkState.ResultRoom) return;  ..................... 언제 쓰이지???
-            CallNetworkState(NetworkState.Connected);
+            // A transport connection alone is not a usable authenticated lobby.
         }
 
         // 포톤연결후 OnConnected 
@@ -173,9 +178,12 @@ namespace Assets.Scripts.Exert.Network
         public override void OnJoinedLobby()
         {
             LogMatchContext("JoinedLobby");
-            Debug.Log("### PunNetwork OnJoinedLobby userName : " + NetworkManager.mainPlayer.uuid);
-
-            PhotonNetwork.LocalPlayer.NickName = GameApiClient.UserId;
+            // Photon can join before LoadMainPlayer's deferred profile initialization.
+            // Lobby identity comes from the authenticated session, not the profile cache.
+            var localPlayer=PhotonNetwork.LocalPlayer;
+            var userId=GameApiClient.UserId;
+            if(localPlayer!=null&&!string.IsNullOrEmpty(userId))localPlayer.NickName=userId;
+            CallNetworkState(NetworkState.Connected);
         }
 
 

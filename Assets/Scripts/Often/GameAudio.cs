@@ -13,7 +13,7 @@ namespace Assets.Scripts.Often
         Score, Combo, Foul, Victory, Defeat, Draw, Count, CountDone, Coin,
         LevelUp, Reward, Attendance, Equip, Spark, Pulse, Flame,
         Anger, Encourage, Disappoint, Grumble, Despair, Joy, Thanks, Relief, ScoreCoin,
-        MatchReady, MatchGo, MatchFinish
+        MatchReady, MatchGo, MatchFinish, TurnLocal, TurnOther
     }
 
     // All sounds are local presentation. Never consume Unity's gameplay random state.

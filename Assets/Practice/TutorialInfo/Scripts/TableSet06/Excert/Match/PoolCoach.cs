@@ -9,8 +9,10 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Excert.Match
     public class PoolCoach
     {
         public readonly Assets.Scripts.Often.InningScoreHistory InningScores = new Assets.Scripts.Often.InningScoreHistory();
+        readonly Assets.Scripts.Often.TurnChangeGate turnFeedback = new Assets.Scripts.Often.TurnChangeGate();
         public void RestorePracticeTurn(float savedPlayTime, float savedMaxTime)
         {
+            turnFeedback.Reset(PoolPlayer.turnId);
             isMatchTimePlay = true;
             playTime = savedPlayTime;
             maxPlayTime = savedMaxTime;
@@ -247,6 +249,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Excert.Match
             PoolPlayer.inning = 0;
             PoolPlayer.ResetMatch();
             PoolPlayer.SetTurn(configuration.FirstSeat);
+            turnFeedback.Reset(configuration.FirstSeat);
             InningScores.Reset(configuration.FirstSeat);
             // Online input stays locked until the session/authority handshake is implemented.
             ShotCtrl.canControl = configuration.AllowsPracticeTools;
@@ -283,6 +286,10 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Excert.Match
         // 턴이 변경된후 처리 
         public void TurnChanged()
         {
+            bool live=Configuration.Execution==Assets.Scripts.Often.MatchExecutionMode.LocalPractice&&isMatchTimePlay&&
+                _physicsMng&&!_physicsMng.IsPracticeReplay&&!_physicsMng.IsStage&&!PoolLogic.gameState.gameIsComplete;
+            if(turnFeedback.Observe(PoolPlayer.turnId,live))
+                Assets.Scripts.Often.TurnFeedback.Notify(PoolPlayer.turnId==Configuration.LocalSeat,false);
             InningScores.Activate(PoolPlayer.turnId);
 
             PoolPlayer.TurnHitReset( PoolPlayer.currentPlayer.playerId );  // 자신의 턴일때마다 초기화

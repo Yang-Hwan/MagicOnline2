@@ -162,48 +162,107 @@ namespace Assets.Scripts.Sight.Surface.Consist
             GameAudio.Play(SoundCue.Open,.4f);CloseModal();
             modal=Node("Modal",design,0,0,Width,Height);
             var shade=Box("Shade",modal,0,0,Width,Height,Color.black);
-            var panel=Node("SettingsPanel",modal,306,loggedIn?110:173,1060,loggedIn?721:596);
-            // Preserve the approved brushwork, icon shapes and border in one unstretched-ratio plate.
-            Art("SettingsArtwork",panel,Resources.Load<Texture2D>("Menu/Settings/Panel"),0,0,1060,596);
-            ModalBackdrop.Attach(shade,panel,CloseModal);
-            shade.color=new Color(0,0,0,.72f);
-            Text("Title",panel,"설정",180,39,200,72,48,Color.black,TextAlignmentOptions.MidlineLeft);
-            if (loggedIn)
-            {
-                var actions=Node("AccountActions",panel,48,600,964,121);
-                PlayerPanel("Frame",actions,0,0,964,121);
-                PlayerButton("Account",actions,"계정 관리",27,23,292,75,GuestAccount);
-                PlayerButton("SwitchAccount",actions,"계정 전환",336,23,292,75,()=>ConfirmAccountExit(true,guest,displayName),false);
-                PlayerButton("Logout",actions,"로그아웃",645,23,292,75,()=>ConfirmAccountExit(false,guest,displayName),false);
-                Box("LoginSetting", panel, 376, 50, 610, 55, new Color(.03f,.05f,.11f,.94f));
-                Text("CurrentAccount",panel,(guest ? "게스트 · " : "")+displayName,
-                    393,50,332,55,24,Color.white,TextAlignmentOptions.MidlineLeft,true);
-                Box("LoginDivider",panel,742,61,1,33,new Color(1,1,1,.35f));
-                string Label() => GameApiClient.AutoLoginEnabled ? "자동 로그인 켜짐" : "자동 로그인 꺼짐";
-                var label = Text("LoginState", panel, Label(), 744, 50, 242, 55, 24, Yellow);
-                Hit("ToggleAutoLogin",panel,744,50,242,55,() => {
-                    try { GameApiClient.ChooseAutoLogin(!GameApiClient.AutoLoginEnabled); label.text = Label(); }
-                    catch (System.Exception) { label.text = "로그인 설정 저장 실패"; }
-                });
-            }
-            AudioVolumeRow(panel,"배경음악","Music",155,GameAudio.MusicVolume);
-            AudioVolumeRow(panel,"경기 효과음","Game",253,GameAudio.GameVolume);
-            AudioVolumeRow(panel,"UI · 연출음","Ui",355,GameAudio.UiVolume);
-            Text("SoundLabel",panel,"전체 소리",180,463,174,55,29,Color.white,TextAlignmentOptions.MidlineLeft);
-            var switchRect=Node("SoundToggle",panel,365,472,98,42);
-            var track=SettingsArt("Track",switchRect,0,0,98,42,SettingsGraphic.Shape.Capsule,Yellow);
-            var knob=SettingsArt("Knob",switchRect,59,4,34,34,SettingsGraphic.Shape.Thumb,Color.white);
-            var state=Text("SoundState",panel,"",481,463,90,55,28,Yellow,TextAlignmentOptions.MidlineLeft);
-            var toggle=switchRect.gameObject.AddComponent<Button>();track.raycastTarget=true;toggle.targetGraphic=track;
-            void RefreshSound() {
-                bool on=!GameAudio.Muted;track.color=on?Yellow:new Color(.28f,.28f,.28f);
-                knob.rectTransform.anchoredPosition=new Vector2(on?59:5,-4);
-                state.text=on?"켜짐":"꺼짐";state.color=on?Yellow:new Color(.65f,.65f,.65f);
-            }
-            toggle.onClick.AddListener(()=>{GameAudio.SetMuted(!GameAudio.Muted);RefreshSound();});RefreshSound();
-            Box("FooterDivider",panel,580,472,1,40,new Color(1,1,1,.4f));
-            MusicChoiceControl.Build(Node("MusicChoice",panel,605,465,398,54),state.font);
+            var panel=Node("SettingsPanel",modal,0,0,Width,Height);
+            Art("SettingsArtwork",panel,Resources.Load<Texture2D>("Menu/Settings/AccountPanel"),0,0,Width,Height);
+            var card=Node("SettingsCard",panel,146,55,1380,837);
+            bool busy=false;
+            void Done(){if(!busy && !LeavingAccount)CloseModal();}
+            ModalBackdrop.Attach(shade,card,Done);shade.color=new Color(0,0,0,.72f);
+            Text("Title",panel,"설정",770,75,140,70,53,Color.white);
+            Text("Subtitle",panel,"계정과 게임 환경을 관리하세요",600,145,490,38,25,new Color(.8f,.83f,.94f));
+            Text("AccountHeading",panel,"계정 관리",250,205,180,52,34,Color.white);
+            Text("AudioHeading",panel,"소리 설정",915,205,180,52,34,Color.white);
+            string loginId=GameApiClient.LoginId??"";
+            bool social=loginId.Contains(":");
+            Text("CurrentAccount",panel,loggedIn?displayName:"로그인 전",370,291,200,42,28,Color.white,TextAlignmentOptions.MidlineLeft,true);
+            Text("AccountType",panel,!loggedIn?"미접속":guest?"게스트":social?"간편 로그인":"아이디 계정",582,296,120,31,20,Color.black,autoSize:true);
+            Text("AccountId",panel,!loggedIn?"로그인하면 계정을 관리할 수 있습니다.":guest?"기기 저장 · 계정 연동하기 ›":social?"연동된 서비스로 기록을 복구할 수 있습니다.":"아이디 : "+loginId,
+                373,339,400,41,23,new Color(.78f,.82f,.94f),TextAlignmentOptions.MidlineLeft,true);
+            var account=Hit("Account",panel,196,268,608,128,()=>{if(!busy)GuestAccount();});account.interactable=loggedIn;
+            var notice=Text("SettingsStatus",panel,"",196,898,1280,35,20,Yellow,autoSize:true);
+            Text("AutoLoginLabel",panel,"자동 로그인",223,416,300,48,29,Color.white,TextAlignmentOptions.MidlineLeft);
+            SettingsSwitch(panel,"ToggleAutoLogin",655,421,()=>GameApiClient.AutoLoginEnabled,()=>{
+                if(!loggedIn||busy)return;
+                try{GameApiClient.ChooseAutoLogin(!GameApiClient.AutoLoginEnabled);notice.text="";}
+                catch(System.Exception){notice.text="자동 로그인 설정을 저장하지 못했습니다.";}
+            }).interactable=loggedIn;
+            Text("ProviderHeading",panel,"로그인 계정 연동",240,477,233,44,29,Color.white);
+            Text("NaverName",panel,"네이버",304,531,240,49,26,Color.white,TextAlignmentOptions.MidlineLeft);
+            Text("GoogleName",panel,"Google",304,600,240,49,26,Color.white,TextAlignmentOptions.MidlineLeft);
+            var naverStatus=Text("NaverStatus",panel,loggedIn?"확인 중":"로그인 필요",630,531,162,49,23,Color.white,autoSize:true);
+            var googleStatus=Text("GoogleStatus",panel,loggedIn?"확인 중":"로그인 필요",630,600,162,49,23,Color.white,autoSize:true);
+            var naver=Hit("NaverLink",panel,196,526,608,60,()=>{});naver.interactable=false;
+            var google=Hit("GoogleLink",panel,196,595,608,60,()=>{});google.interactable=false;
+            Text("ProviderHelp",panel,"연동한 계정으로 다른 기기에서도 기록을 이어가세요",204,665,595,34,20,new Color(.78f,.82f,.94f),autoSize:true);
+            var sync=Hit("Sync",panel,196,707,610,66,()=>{});
+            Text("SyncLabel",panel,"스테이지 동기화",436,714,304,50,29,Color.white);
+            var syncStatus=notice;
+            sync.interactable=loggedIn;
+            sync.onClick.AddListener(async ()=>{
+                if(busy||LeavingAccount)return;
+                busy=true;sync.interactable=false;syncStatus.text="스테이지 기록을 동기화하고 있습니다.";
+                try{await StageSync.Sync();if(syncStatus)syncStatus.text="훈련과 일반 스테이지 기록을 동기화했습니다.";}
+                catch(System.Exception){if(syncStatus)syncStatus.text="동기화하지 못했습니다. 네트워크를 확인해 주세요.";}
+                finally{busy=false;if(sync)sync.interactable=loggedIn;}
+            });
+            var actions=Node("AccountActions",panel,196,793,610,60);
+            Text("SwitchLabel",actions,"계정 전환",8,0,283,60,27,Color.white);
+            Text("LogoutLabel",actions,"로그아웃",327,0,275,60,27,new Color(1,.52f,.55f));
+            Hit("SwitchAccount",actions,0,0,299,60,()=>{if(!busy)ConfirmAccountExit(true,guest,displayName);}).interactable=loggedIn;
+            Hit("Logout",actions,319,0,291,60,()=>{if(!busy)ConfirmAccountExit(false,guest,displayName);}).interactable=loggedIn;
+            if(loggedIn && !string.IsNullOrEmpty(GameApiClient.UserId))
+                SettingsProviders(panel,naver,google,naverStatus,googleStatus,()=>!busy&&!LeavingAccount);
+            AudioVolumeRow(panel,"배경음악","Music",278,GameAudio.MusicVolume);
+            AudioVolumeRow(panel,"경기 효과음","Game",364,GameAudio.GameVolume);
+            AudioVolumeRow(panel,"UI · 연출음","Ui",450,GameAudio.UiVolume);
+            Text("SoundLabel",panel,"전체 소리",889,548,300,49,29,Color.white,TextAlignmentOptions.MidlineLeft);
+            SettingsSwitch(panel,"SoundToggle",1325,554,()=>!GameAudio.Muted,()=>GameAudio.SetMuted(!GameAudio.Muted));
+            Text("MusicChoiceLabel",panel,"배경음악 선택",889,639,202,50,27,Color.white,TextAlignmentOptions.MidlineLeft);
+            MusicChoiceControl.BuildDropdown(Node("MusicChoice",panel,1090,638,378,52),font);
+            SettingsArt("HapticRowBorder",panel,862,709,628,44,SettingsGraphic.Shape.Capsule,new Color(.47f,.51f,.78f));
+            SettingsArt("HapticRowFill",panel,864,711,624,40,SettingsGraphic.Shape.Capsule,new Color(.045f,.065f,.15f));
+            Text("TurnVibrationLabel",panel,"멀티 내 턴 진동",889,709,360,44,25,Color.white,TextAlignmentOptions.MidlineLeft);
+            SettingsSwitch(panel,"TurnVibration",1325,712,()=>TurnFeedback.VibrationEnabled,()=>TurnFeedback.VibrationEnabled=!TurnFeedback.VibrationEnabled);
+            Hit("Done",panel,866,763,618,88,Done);
+            Text("DoneLabel",panel,"확인",881,766,588,81,46,Color.black);
         }
+
+        async void SettingsProviders(RectTransform panel,Button naver,Button google,TMP_Text naverStatus,TMP_Text googleStatus,System.Func<bool> idle)
+        {
+            string owner=GameApiClient.UserId;
+            try{
+                var options=await GameApiClient.SocialProviders();
+                var linked=await GameApiClient.Request<GameApiClient.SocialLinks>("/api/me/social");
+                if(!panel||GameApiClient.UserId!=owner)return;
+                ConfigureSettingsProvider(panel,naver,naverStatus,"naver","네이버",options.Naver,
+                    linked.Providers!=null&&System.Array.IndexOf(linked.Providers,"naver")>=0,idle);
+                ConfigureSettingsProvider(panel,google,googleStatus,"google","구글",options.Google,
+                    linked.Providers!=null&&System.Array.IndexOf(linked.Providers,"google")>=0,idle);
+            }catch(System.Exception){
+                if(!panel)return;
+                naverStatus.text=googleStatus.text="확인 실패";
+                naver.interactable=google.interactable=false;
+            }
+        }
+
+        void ConfigureSettingsProvider(RectTransform panel,Button button,TMP_Text status,string provider,string name,bool available,bool connected,System.Func<bool> idle)
+        {
+            status.text=connected?"연동됨":available?"연동하기":"준비 중";
+            status.color=connected?new Color(.1f,.88f,.45f):Color.white;
+            button.interactable=available&&!connected;
+            SocialPanel.BindAccount(button,panel,font,provider,name,idle,Settings);
+        }
+
+        Button SettingsSwitch(RectTransform parent,string name,float x,float y,System.Func<bool> isOn,UnityEngine.Events.UnityAction change)
+        {
+            var root=Node(name,parent,x,y,132,38);
+            var track=SettingsArt("Track",root,0,0,76,38,SettingsGraphic.Shape.Capsule,Yellow);
+            var knob=SettingsArt("Knob",root,42,4,30,30,SettingsGraphic.Shape.Thumb,Color.white);
+            var label=Text("State",root,"",83,0,49,38,22,Color.white,autoSize:true);
+            void Refresh(){bool on=isOn();track.color=on?Yellow:new Color(.25f,.28f,.42f);knob.rectTransform.anchoredPosition=new Vector2(on?42:4,-4);label.text=on?"켜짐":"꺼짐";}
+            var hit=Hit("Hit",root,0,0,132,38,()=>{change();Refresh();});Refresh();return hit;
+        }
+
         SettingsGraphic SettingsArt(string name,Transform parent,float x,float y,float w,float h,SettingsGraphic.Shape shape,Color tint)
         {
             var graphic=Node(name,parent,x,y,w,h).gameObject.AddComponent<SettingsGraphic>();
@@ -211,25 +270,22 @@ namespace Assets.Scripts.Sight.Surface.Consist
         }
         void AudioVolumeRow(RectTransform parent,string title,string channel,float y,float value)
         {
-            Text(channel+"Label",parent,title,180,y,220,64,32,Color.white,TextAlignmentOptions.MidlineLeft);
-            var number=Text(channel+"Percent",parent,"",924,y,100,64,34,Yellow);
-            var root=Node(channel+"Volume",parent,407,y,466,64);
+            Text(channel+"Label",parent,title,887,y+4,162,60,26,Color.white,TextAlignmentOptions.MidlineLeft,true);
+            var number=Text(channel+"Percent",parent,"",1402,y+4,77,60,28,Color.white);
+            var root=Node(channel+"Volume",parent,1048,y+16,346,38);
             var hit=root.gameObject.AddComponent<Image>();hit.color=Color.clear;hit.raycastTarget=true;
-            SettingsArt("Track",root,0,20,466,24,SettingsGraphic.Shape.Capsule,new Color(.27f,.27f,.27f));
-            // Both handle and fill use the same zero-offset travel interval.
-            var fillArea=Node("FillArea",root,0,20,466,24);
-            var fill=SettingsArt("Fill",fillArea,0,0,0,24,SettingsGraphic.Shape.Capsule,Yellow);
+            SettingsArt("Track",root,0,11,346,16,SettingsGraphic.Shape.Capsule,new Color(.25f,.29f,.47f));
+            var fillArea=Node("FillArea",root,0,11,346,16);
+            var fill=SettingsArt("Fill",fillArea,0,0,0,16,SettingsGraphic.Shape.Capsule,Yellow);
             fill.rectTransform.anchorMin=Vector2.zero;fill.rectTransform.anchorMax=Vector2.one;
             fill.rectTransform.offsetMin=fill.rectTransform.offsetMax=Vector2.zero;
-            var handleArea=Node("HandleArea",root,0,32,466,0);
-            var handle=SettingsArt("Handle",handleArea,0,0,48,48,SettingsGraphic.Shape.Thumb,Color.white);
-            handle.rectTransform.pivot=Vector2.one*.5f;
-            handle.rectTransform.anchoredPosition=Vector2.zero;handle.raycastTarget=true;
+            var handleArea=Node("HandleArea",root,0,19,346,0);
+            var handle=SettingsArt("Handle",handleArea,0,0,30,30,SettingsGraphic.Shape.Thumb,Color.white);
+            handle.rectTransform.pivot=Vector2.one*.5f;handle.rectTransform.anchoredPosition=Vector2.zero;handle.raycastTarget=true;
             var slider=root.gameObject.AddComponent<Slider>();slider.direction=Slider.Direction.LeftToRight;
             slider.fillRect=fill.rectTransform;slider.handleRect=handle.rectTransform;slider.targetGraphic=handle;
             slider.SetValueWithoutNotify(value);number.text=Mathf.RoundToInt(value*100)+"%";
             slider.onValueChanged.AddListener(level=>{GameAudio.SetVolume(channel,level);number.text=Mathf.RoundToInt(level*100)+"%";});
-            Box(channel+"Divider",parent,42,y+87,976,1.5f,new Color(1,1,1,.65f));
         }
     }
 }

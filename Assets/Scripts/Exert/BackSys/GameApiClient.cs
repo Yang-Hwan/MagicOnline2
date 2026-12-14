@@ -108,22 +108,32 @@ namespace Assets.Scripts.Exert.BackSys
             }
             catch (Exception) { return false; } // Server already committed. Direct login still works.
         }
-        [Serializable] public sealed class SocialOptions { public bool Google,Naver; }
+        [Serializable] public sealed class SocialOptions { public bool Google,Naver; public int Protocol; }
         [Serializable] public sealed class SocialLinks { public string[] Providers; }
-        [Serializable] public sealed class SocialStart { public string Url,Ticket; }
-        [Serializable] sealed class SocialProof { public string Ticket,Code,GuestKey; }
+        [Serializable] public sealed class SocialStart { public string Url,Ticket; public int Protocol; [NonSerialized] public int Generation; }
+        [Serializable] sealed class SocialBegin { public string CodeChallenge,ReturnUrl,ClientState; }
+        [Serializable] sealed class SocialProof { public string Ticket,Code,Verifier,GuestKey; }
         [Serializable] sealed class SocialReply { public string UserId,LoginId; public Tokens Tokens; }
         public static Task<SocialOptions> SocialProviders() =>
             Request<SocialOptions>("/api/social/providers",authenticated:false);
-        public static Task<SocialStart> BeginSocial(string provider,bool link) =>
-            Request<SocialStart>((link?"/api/me/social/":"/api/social/")+provider+"/begin","POST",null,link);
-        public static async Task FinishSocial(string ticket,string code,bool link)
+        public static async Task<SocialStart> BeginSocial(string provider,bool link,SocialAuthSession session)
         {
             int started=generation;
+            var result=await Request<SocialStart>((link?"/api/me/social/":"/api/social/")+provider+"/begin-auto","POST",
+                new SocialBegin { CodeChallenge=session.Challenge,ReturnUrl=session.ReturnUrl,ClientState=session.State },link);
+            if (started!=generation) throw new InvalidOperationException("AccountChanged");
+            if (result==null || result.Protocol!=SocialAuthProtocol.Version) throw new InvalidOperationException("SocialUpdateRequired");
+            result.Generation=started;
+            return result;
+        }
+        public static async Task FinishSocial(SocialStart flow,string code,string verifier,bool link)
+        {
+            int started=flow.Generation;
+            if (started!=generation) throw new InvalidOperationException("AccountChanged");
             if (link) await StageSync.Sync();
             if (started!=generation) throw new InvalidOperationException("AccountChanged");
-            var result=await Request<SocialReply>(link?"/api/me/social/finish":"/api/social/finish","POST",
-                new SocialProof { Ticket=ticket, Code=code, GuestKey=link && IsGuest ? LoginVault.Read("guest") : "" },link);
+            var result=await Request<SocialReply>(link?"/api/me/social/finish-auto":"/api/social/finish-auto","POST",
+                new SocialProof { Ticket=flow.Ticket, Code=code, Verifier=verifier, GuestKey=link && IsGuest ? LoginVault.Read("guest") : "" },link);
             if (generation!=started || (link ? result.UserId!=UserId : result.Tokens?.UserId!=result.UserId))
                 throw new InvalidOperationException("AccountChanged");
             if (!link) { Clear(); tokens=result.Tokens; }

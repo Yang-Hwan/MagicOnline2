@@ -17,7 +17,7 @@ namespace Assets.Scripts.Sight.Surface.Come
         bool busy;
         protected override void Awake()
         {
-            base.Awake(); net = FindObjectOfType<NetworkDuty>(); gesMember = transform.parent.GetComponent<GesMember>();
+            base.Awake(); gesMember = transform.parent.GetComponent<GesMember>();
             imgId = transform.Find("InpId").GetComponent<Image>(); inpId = imgId.GetComponent<TMP_InputField>();
             imgPw = transform.Find("InpPw").GetComponent<Image>(); inpPw = imgPw.GetComponent<TMP_InputField>();
             inpPw.contentType = TMP_InputField.ContentType.Password;
@@ -27,8 +27,12 @@ namespace Assets.Scripts.Sight.Surface.Come
             btnLogin.onClick.AddListener(() => Authenticate(false));
             // Existing entry button now registers the credentials entered above.
             btnEntry.onClick.AddListener(() => Authenticate(true));
-            ConfigureTestLogin(btnLoginTemp, "로그인1", "user01");
-            ConfigureTestLogin(btnLoginTemp2, "로그인2", "user02");
+            foreach (var button in new[] { btnLoginTemp, btnLoginTemp2 })
+            {
+                button.onClick.RemoveAllListeners();
+                button.interactable = false;
+                button.gameObject.SetActive(false);
+            }
             btnGuest.gameObject.SetActive(true); btnHashKey.gameObject.SetActive(false);
             btnGuest.onClick.AddListener(BtnGuest_Click);
             if (StarryLoginView.Apply(this, inpId, inpPw, btnLogin, btnEntry, txtMsg))
@@ -43,7 +47,7 @@ namespace Assets.Scripts.Sight.Surface.Come
             try
             {
                 if (GameApiClient.HasGuest)
-                    btnGuest.GetComponentInChildren<TMP_Text>(true).text = "게스트 이어하기  ›";
+                    btnGuest.GetComponentInChildren<TMP_Text>(true).text = "게스트 이어하기";
             }
             catch (Exception)
             {
@@ -57,97 +61,100 @@ namespace Assets.Scripts.Sight.Surface.Come
 
         async void ShowSocialButtons()
         {
+            var view=GetComponent<StarryLoginView>();
+            if (!view) return;
+            Assets.Scripts.Often.SocialPanel.BindLogin(view.NaverButton,(RectTransform)transform,inpId.fontAsset,
+                "naver","네이버",()=>!busy,()=>Authenticate(false,social:true));
+            Assets.Scripts.Often.SocialPanel.BindLogin(view.GoogleButton,(RectTransform)transform,inpId.fontAsset,
+                "google","구글",()=>!busy,()=>Authenticate(false,social:true));
             try
             {
                 var options=await GameApiClient.SocialProviders();
-                if (!this || !GetComponent<StarryLoginView>()) return;
-                Assets.Scripts.Often.SocialPanel.Buttons((RectTransform)transform,inpId.textComponent.font,
-                    options,null,200,530,true,()=>!busy,()=>Authenticate(false,social:true));
+                if (!this || !view) return;
+                view.SetSocialAvailability(options.Naver,options.Google);
             }
             catch (Exception) { Debug.LogWarning("간편 로그인 목록을 불러오지 못했습니다."); }
         }
 
-        void ConfigureTestLogin(Button button, string label, string loginId)
-        {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            button.GetComponentInChildren<TMP_Text>(true).text = label;
-            button.gameObject.SetActive(true);
-            button.onClick.AddListener(() =>
-            {
-                if (busy) return;
-                inpId.text = loginId;
-                inpPw.text = "11111111";
-                Authenticate(false, test:true);
-            });
-#else
-            button.gameObject.SetActive(false);
-#endif
-        }
-
         void SetLoginButtonsInteractable(bool interactable)
         {
-            btnGuest.interactable = btnLogin.interactable = btnEntry.interactable = interactable;
+            foreach(var button in new[]{btnGuest,btnLogin,btnEntry})if(button)button.interactable=interactable;
             inpId.interactable = inpPw.interactable = interactable;
-            btnLoginTemp.interactable = btnLoginTemp2.interactable = interactable;
+            var view=GetComponent<StarryLoginView>();
+            if(view){view.SetSocialInteractable(interactable);view.SetBusy(!interactable);}
+        }
+        void SetLoginBusy(bool value){busy=value;SetLoginButtonsInteractable(!value);}
+        void LoginProgress(string message){SetMessage(message);GetComponent<StarryLoginView>()?.SetBusyMessage(message);}
+        async System.Threading.Tasks.Task RunLogin(Func<System.Threading.Tasks.Task<bool>> operation)
+        {
+            bool enteredLobby=false;
+            try{SetLoginBusy(true);enteredLobby=await operation();}
+            finally{if(!enteredLobby&&this)SetLoginBusy(false);}
         }
 
         public void BtnGuest_Click() => Authenticate(false, guest:true);
-        async void Authenticate(bool register, bool guest=false, bool restore=false, bool test=false,bool social=false)
+        async void Authenticate(bool register, bool guest=false, bool restore=false,bool social=false)
         {
             if (busy) return;
             ResetUI(imgId,imgPw);
             if (!social && !guest && !restore && (IsFieldDataEmpty(imgId,inpId.text,"아이디") || IsFieldDataEmpty(imgPw,inpPw.text,"비밀번호"))) return;
-            busy = true; SetLoginButtonsInteractable(false);
             string step = restore ? "자동 로그인" : guest ? "게스트 로그인" : register ? "회원 가입" : "로그인";
-            SetMessage(step + " 중입니다.");
             try
             {
-                if (restore)
-                {
-                    if (!await GameApiClient.RestoreLogin())
+                await RunLogin(async ()=>{
+                    LoginProgress(step+" 중입니다.");
+                    if (restore)
                     {
-                        SetMessage("게스트는 설정에서 계정을 연동해야 다른 기기에서 복구할 수 있습니다.");
-                        return;
+                        if (!await GameApiClient.RestoreLogin())
+                        {
+                            SetMessage("게스트는 설정에서 계정을 연동해야 다른 기기에서 복구할 수 있습니다.");
+                            return false;
+                        }
                     }
-                }
-                else if (!social)
-                {
-                    if (guest) await GameApiClient.GuestLogin();
-                    else await GameApiClient.Login(inpId.text,inpPw.text,register);
-                    if (!test)
+                    else if (!social)
                     {
+                        if (guest) await GameApiClient.GuestLogin();
+                        else await GameApiClient.Login(inpId.text,inpPw.text,register);
                         try { GameApiClient.SetAutoLogin(GameApiClient.AutoLoginPreferred); }
                         catch (Exception) { Debug.LogWarning("이 기기에 자동 로그인 정보를 저장할 수 없습니다."); }
                     }
-                }
-                step = "스테이지 기록 복구";
-                DevicePresence.StartReporting();
-                try { await StageSync.Sync(); }
-                catch (GameApiException e) when (e.Status == 0 || e.Status == 404 || e.Status == 429 || e.Status >= 500)
-                {
-                    Debug.LogWarning("스테이지 동기화 지연. 기기 기록을 유지하며 설정에서 다시 동기화할 수 있습니다.");
-                }
-                step = "차트 불러오기";
-                await BackendChart.LoadAllAsync();
-                step = "출석 정보 불러오기";
-                await BackendAttendance.Instance.LoadAsync();
-                step = "프로필 불러오기";
-                await BackendGame.Instance.LoadAsync();
-                if (!this) return;
-                inpPw.text = "";
-                _ = BackendMatchHistory.Instance;
-                BackendDuty.Instance.ConsistPage(0); net.NetworkSetup();
+                    step = "스테이지 기록 복구";
+                    DevicePresence.StartReporting();
+                    try { await StageSync.Sync(); }
+                    catch (GameApiException e) when (e.Status == 0 || e.Status == 404 || e.Status == 429 || e.Status >= 500)
+                    {
+                        Debug.LogWarning("스테이지 동기화 지연. 기기 기록을 유지하며 설정에서 다시 동기화할 수 있습니다.");
+                    }
+                    step = "차트 불러오기";
+                    LoginProgress("게임 정보를 불러오고 있습니다.");
+                    await BackendChart.LoadAllAsync();
+                    step = "출석 정보 불러오기";
+                    await BackendAttendance.Instance.LoadAsync();
+                    step = "프로필 불러오기";
+                    await BackendGame.Instance.LoadAsync();
+                    if (!this) return false;
+                    inpPw.text = "";
+                    _ = BackendMatchHistory.Instance;
+                    BackendDuty.Instance.ConsistPage(0);
+                    step="게임 서버 연결";LoginProgress("게임 서버에 연결하고 있습니다.");
+                    // Resolve after authentication, not during scene Awake while
+                    // the previous scene's objects may still await destruction.
+                    net=NetworkDuty.ForLogin();
+                    await net.NetworkSetupAsync();
+                    return true;
+                });
             }
             catch (Exception e)
             {
                 if (this) SetMessage(FailureMessage(e, step));
                 GameApiClient.Clear();
             }
-            finally { busy = false; if(this) SetLoginButtonsInteractable(true); }
         }
 
         static string FailureMessage(Exception error, string step)
         {
+            if(error.Message=="LoginConnectionTimeout")return "게임 서버 연결 시간이 초과됐습니다. 다시 로그인해 주세요.";
+            if(error.Message=="LoginConnectionLost")return "게임 서버 연결이 끊어졌습니다. 다시 로그인해 주세요.";
             if (error is GameApiException api)
             {
                 if (api.Message == "MatchProtocolMismatch") return api.UserMessage;

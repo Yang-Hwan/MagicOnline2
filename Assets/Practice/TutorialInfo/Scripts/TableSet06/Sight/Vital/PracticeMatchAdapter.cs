@@ -30,6 +30,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         bool initialized, pending;
         int trailCueId;
         string lastStatus;
+        readonly TurnChangeGate turnFeedback = new TurnChangeGate();
         int frame;
         float nextFrame, sampleStarted, pendingAt, lastReceived;
         MatchBallState[] from, target;
@@ -88,6 +89,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             if (!initialized || shots != null || protocol == null || sendRequest == null || sendState == null)
                 throw new InvalidOperationException("An initialized scene and one complete channel are required.");
             shots = protocol; request = sendRequest; publish = sendState;
+            turnFeedback.Reset(shots.TurnSeat);
             shots.ShotCommitted += OnShot;
             shots.SnapshotApplied += OnSnapshot;
             if (!IsAuthority) foreach (var ball in physics.ballcs) ball.body.isKinematic = true;
@@ -237,6 +239,8 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             pending = false;
             PoolPlayer.ApplyOnlineScores(results.Score0, results.Score1, results.Winner);
             PoolPlayer.SetTurn(shots.TurnSeat);
+            if(turnFeedback.Observe(shots.TurnSeat,!results.Finished&&result.kind!=MatchResultKind.Begin&&session.Phase==MatchStartPhase.Started))
+                TurnFeedback.Notify(shots.TurnSeat==session.Configuration.LocalSeat,true);
             PoolLogic.Instance.ShotEnded();
             PoolLogic.gameState.gameIsComplete = results.Finished;
             if (panel) panel.ApplyOnlineResult(results, shots.TurnSeat);
