@@ -4,6 +4,7 @@ COPY Server/GameApi/ Server/GameApi/
 COPY Server/MatchSettlement/ Server/MatchSettlement/
 COPY Assets/Resources/Gameplay/ShopCharacters/ Assets/Resources/Gameplay/ShopCharacters/
 COPY Assets/Scripts/Prack/BackSys/GameData/ Assets/Scripts/Prack/BackSys/GameData/
+COPY Assets/Scripts/Exert/BackSys/SocialAuthProtocol.cs Assets/Scripts/Exert/BackSys/SocialAuthProtocol.cs
 COPY Assets/Scripts/Prack/BackSys/ChartData/SkillMatchData.cs Assets/Scripts/Prack/BackSys/ChartData/SkillMatchData.cs
 COPY Assets/Resources/Gameplay/ShopCurrencyPacks20261126/ Assets/Resources/Gameplay/ShopCurrencyPacks20261126/
 COPY Assets/Resources/Gameplay/DailyCues20261126/ Assets/Resources/Gameplay/DailyCues20261126/
