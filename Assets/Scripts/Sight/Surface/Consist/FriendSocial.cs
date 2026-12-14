@@ -37,7 +37,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
         float next, toastUntil;
         public event Action FriendsChanged;
         public event Action GuildChanged;
-        bool InMenu => Menu && Menu.isActiveAndEnabled;
+        bool InMenu => Menu && Menu.isActiveAndEnabled && !Menu.LeavingAccount;
         bool Available => InMenu && !Menu.IsGuildWarSearching && PhotonNetwork.IsConnectedAndReady && !PhotonNetwork.InRoom;
         bool CanNotify => InMenu || (Lounge && Lounge.isActiveAndEnabled);
 

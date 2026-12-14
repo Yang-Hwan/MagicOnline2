@@ -202,6 +202,30 @@ namespace Assets.Scripts.Exert.Network
             opponentPlayer = null;
         }
 
+        internal static void EndAccount()
+        {
+            initialized=false;
+            if (_network)
+            {
+                var old=_network;
+                old.SetHandConnect(false);
+                old.Disable();
+                old.Disconnect();
+                old.gameObject.SetActive(false);
+                // Come can create its replacement before deferred Destroy runs.
+                // Release the fixed scene ID now so OnDestroy cannot remove the new view.
+                if (old.TryGetComponent<Photon.Pun.PhotonView>(out var view) && view.ViewID != 0)
+                    view.ViewID = 0;
+                Object.Destroy(old.gameObject);
+                _network=null;
+            }
+            ResetAccountProfile();
+            uuid=nickName="";
+            user_coin=0;
+            hallIdx=0;
+            _players=null;
+        }
+
 
         public static PlayerProfile mainPlayer
         {
@@ -263,7 +287,9 @@ namespace Assets.Scripts.Exert.Network
 
         public async static UniTaskVoid LoadMainPlayer()
         {
+            string expected=uuid;
             await UniTask.Yield();
+            if (string.IsNullOrEmpty(expected) || expected!=uuid || expected!=GameApiClient.UserId) return;
             string msg = "";
             if (NetworkManager.mainPlayer == null)
             {

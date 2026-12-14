@@ -65,10 +65,39 @@ public static class SettingsPopupValidation
             if(!go.GetComponentInChildren<ModalBackdrop>())throw new Exception("Missing outside dismissal");
             Canvas.ForceUpdateCanvases();foreach(var g in go.GetComponentsInChildren<Graphic>()){g.SetAllDirty();g.Rebuild(CanvasUpdate.PreRender);}Canvas.ForceUpdateCanvases();camera.Render();
             var previous=RenderTexture.active;RenderTexture.active=target;var image=new Texture2D(1672,941,TextureFormat.RGB24,false);image.ReadPixels(new Rect(0,0,1672,941),0,0);image.Apply();File.WriteAllBytes("Logs/settings-popup.png",image.EncodeToPNG());RenderTexture.active=previous;UnityEngine.Object.DestroyImmediate(image);
+            void CaptureAccount(string file)
+            {
+                // Run the same clarity pass as ModalSurface.LateUpdate in play mode.
+                foreach(var text in go.GetComponentsInChildren<TMP_Text>()) PopupTextClarity.Apply(text);
+                Canvas.ForceUpdateCanvases();
+                foreach(var g in go.GetComponentsInChildren<Graphic>()){g.SetAllDirty();g.Rebuild(CanvasUpdate.PreRender);}
+                Canvas.ForceUpdateCanvases();camera.Render();
+                var old=RenderTexture.active;
+                var shot=new Texture2D(1672,941,TextureFormat.RGB24,false);
+                try {RenderTexture.active=target;shot.ReadPixels(new Rect(0,0,1672,941),0,0);shot.Apply();File.WriteAllBytes("Logs/"+file+".png",shot.EncodeToPNG());}
+                finally {RenderTexture.active=old;UnityEngine.Object.DestroyImmediate(shot);}
+            }
+            foreach(bool guest in new[]{false,true})
+            foreach(bool switching in new[]{true,false})
+            {
+                typeof(BottomMenuView).GetMethod("DrawSettings",flags).Invoke(view,new object[]{true,guest,"당구초보123456"});
+                var actions=rect.Find("Modal/SettingsPanel/AccountActions");
+                if(!actions || !actions.Find("Account") || actions.GetComponentsInChildren<Button>().Length!=3)
+                    throw new Exception("Missing account controls");
+                if(guest && switching)CaptureAccount("settings-account");
+                actions.Find(switching?"SwitchAccount":"Logout").GetComponent<Button>().onClick.Invoke();
+                var dialog=rect.Find("Modal/AccountExit");
+                if(!dialog || (dialog.Find("ProtectGuest")!=null)!=guest ||
+                    dialog.Find("ContinueLabel").GetComponent<TMP_Text>().text!=(switching?"계정 전환":"로그아웃"))
+                    throw new Exception("Wrong account warning or action");
+                if (guest && switching)CaptureAccount("settings-guest");
+                dialog.Find("Cancel").GetComponent<Button>().onClick.Invoke();
+                if(!rect.Find("Modal/SettingsPanel"))throw new Exception("Cancel did not return to settings");
+            }
             // Shared backdrop delegates to this close method; test cleanup without changing volume preferences.
             typeof(BottomMenuView).GetMethod("CloseModal",flags).Invoke(view,null);
             if(rect.Find("Modal"))throw new Exception("Modal did not close");
-            File.WriteAllText("Logs/settings-popup-result.txt","PASS: three sliders, 0/30/65/100% fill/handle alignment, outside backdrop, no close button, modal cleanup. Rendered settings-popup.png.");
+            File.WriteAllText("Logs/settings-popup-result.txt","PASS: sound settings, account actions, switch/logout, guest warnings and cancel. Rendered settings-account.png and settings-guest.png.");
         }catch(Exception e){File.WriteAllText("Logs/settings-popup-result.txt","FAIL: "+e);Debug.LogException(e);}
         finally{if(target)UnityEngine.Object.DestroyImmediate(target);if(background)UnityEngine.Object.DestroyImmediate(background);EditorSceneManager.ClosePreviewScene(scene);}
     }

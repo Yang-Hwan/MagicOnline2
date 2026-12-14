@@ -8,6 +8,8 @@ namespace Assets.Scripts.Often
     // Canvas geometry is captured after HUD layout, including result animations.
     public sealed class MatchReplayRecorder : MonoBehaviour
     {
+        static MatchReplayRecorder activeRecorder;
+        public static bool IsRecording => activeRecorder && !activeRecorder.stopped && activeRecorder.archive!=null;
         MatchReplayArchive archive;
         Func<MatchBallState[]> balls;
         Func<bool> finished;
@@ -22,6 +24,7 @@ namespace Assets.Scripts.Often
         {
             var go=new GameObject("Match presentation recorder");SceneManager.MoveGameObjectToScene(go,owner.gameObject.scene);
             var r=go.AddComponent<MatchReplayRecorder>();r.archive=archive;r.balls=balls;r.finished=finished;r.camera=camera;r.started=Time.unscaledTime;
+            activeRecorder=r;archive.Presentation.Queue(0,"audio-version","2");
             r.visuals=new MatchReplayStateCapture(archive.Presentation);Canvas.willRenderCanvases+=r.OnCanvas;return r;
         }
         // Start the tail from the visible result, not from the scoring/network event.
@@ -37,6 +40,12 @@ namespace Assets.Scripts.Often
             foreach(var recorder in FindObjectsByType<MatchReplayRecorder>(FindObjectsSortMode.None))
                 if(recorder.gameObject.scene==scene&&!recorder.stopped&&recorder.archive!=null)
                     recorder.archive.RecordEvent("shot-clock-bell",JsonUtility.ToJson(new Assets.Scripts.Sight.Surface.Pavilion.ReplayShotClockBell{stage=stage,volume=volume}));
+        }
+        public static void RecordAudio(string clip,float gain,float pitch=1,bool ui=false)
+        {
+            var r=activeRecorder;
+            if(!r || r.stopped || r.archive==null)return;
+            r.archive.Presentation.Queue(Time.unscaledTime-r.started,"audio",new ReplaySound{clip=clip,gain=gain,pitch=pitch,ui=ui});
         }
         void OnCanvas(){if(!stopped&&!capturing&&Time.unscaledTime>=next)Capture();}
         void Capture()
@@ -73,7 +82,7 @@ namespace Assets.Scripts.Often
             finally{capturing=false;}
         }
         public void Seal(){if(stopped)return;Canvas.ForceUpdateCanvases();Capture();Stop();}
-        public void Stop(){if(stopped)return;stopped=true;Canvas.willRenderCanvases-=OnCanvas;try{if(archive!=null&&archive.Ready)visuals?.CompleteAssets();}catch(Exception error){archive.Failed(error);}visuals?.Dispose();visuals=null;MatchReplayDisplay.Release(gameObject);}
+        public void Stop(){if(stopped)return;stopped=true;if(activeRecorder==this)activeRecorder=null;Canvas.willRenderCanvases-=OnCanvas;try{if(archive!=null&&archive.Ready)visuals?.CompleteAssets();}catch(Exception error){archive.Failed(error);}visuals?.Dispose();visuals=null;MatchReplayDisplay.Release(gameObject);}
         void OnDestroy()=>Stop();
     }
 }

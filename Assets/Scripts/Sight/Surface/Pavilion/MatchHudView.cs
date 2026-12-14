@@ -78,6 +78,19 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             TurnBlend=Mathf.Lerp(replayVisual.blend,replayVisual.side==0?1:0,1-Mathf.Exp(-elapsed*4));
         }
         public MatchHudGraphic Decoration=>graphic;
+        public bool TryGetScoreCoinScreenPoint(int side,out Vector2 point)
+        {
+            point=default;
+            if(side<0||side>=coins.Length||!coins[side]||!coins[side].isActiveAndEnabled)return false;
+            var text=coins[side];var rect=text.rectTransform;
+            // Use the actual aligned glyph bounds: +600 and +120,000 have different centers.
+            var center=text.textInfo.characterCount>0&&text.textBounds.size.x>0
+                ?text.textBounds.center:(Vector3)rect.rect.center;
+            var canvas=text.canvas;
+            var uiCamera=canvas&&canvas.renderMode!=RenderMode.ScreenSpaceOverlay?canvas.worldCamera:null;
+            point=RectTransformUtility.WorldToScreenPoint(uiCamera,rect.TransformPoint(center));
+            return true;
+        }
         public RectTransform DesignRoot=>root;
         static readonly Color Gold=new Color32(255,216,118,255);
 
@@ -200,7 +213,12 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                 portraitGlows[side].enabled=side==ActiveSide;
                 portraitShadows[side].enabled=side!=ActiveSide;
             }
-            portraitGlows[ActiveSide].SetTime(VisualTime);
+            if(ActiveSide>=0)portraitGlows[ActiveSide].SetTime(VisualTime);
+        }
+        public void ClearTurn()
+        {
+            ActiveSide=-1;TurnBlend=0;RemainingRatio=0;StopTimer();
+            UpdatePortraitTurn();graphic.SetVerticesDirty();
         }
         public void SetTurn(int side){if(side==0)GameAudio.Play(SoundCue.Turn,.5f);if(shotClockAlarm)shotClockAlarm.ResetTurn();ActiveSide=Mathf.Clamp(side,0,1);UpdatePortraitTurn();RemainingRatio=1;RemainingSeconds=30;TimerRunning=true;graphic.SetVerticesDirty();}
         public void SetTime(float progress,float duration,bool running=true)
@@ -220,7 +238,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                 coins[side].rectTransform.localScale=Vector3.one*(1+pop);
             }
             TurnBlend=Mathf.Lerp(TurnBlend,ActiveSide==0?1:0,1-Mathf.Exp(-Mathf.Max(0,delta)*4));
-            portraitGlows[ActiveSide].SetTime(time);
+            if(ActiveSide>=0)portraitGlows[ActiveSide].SetTime(time);
             foreach(var n in Counters)if(n.Moving>=0 && time-n.Started>=RingDuration+.48f){n.Displayed=n.ToScore;n.Moving=-1;BeginRing(n);}
             if(graphic)graphic.SetVerticesDirty();
             if(referenceArt)referenceArt.SetVerticesDirty();

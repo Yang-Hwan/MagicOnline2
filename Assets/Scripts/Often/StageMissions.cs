@@ -7,8 +7,25 @@ namespace Assets.Scripts.Often
 {
     public static class StageMissions
     {
+        public const int OrderedCushionLimit = 3;
+        // Object contacts keep their place in the sequence; only later rails are optional.
+        public static string RequiredOrder(string order)
+        {
+            var result=new System.Text.StringBuilder();int rails=0;
+            foreach(char contact in order)
+                if(contact=='O' || ++rails<=OrderedCushionLimit)result.Append(contact);
+            return result.ToString();
+        }
         [Serializable] public sealed class Mission
         {
+            public string id, reference;
+            public int episode, originalSlot;
+            public int[] contactFrames;
+            public int[] objectBalls;
+            public int FirstObject => objectBalls[0];
+            public int SecondObject => Array.Find(objectBalls, id => id != FirstObject);
+            // With three opening banks, either object may be contacted first.
+            public bool AllowsObjectSwap => order != null && order.IndexOf('O') >= OrderedCushionLimit;
             public string source, order;
             public int balls, cue, first, scoreFrame;
             public int replaySlot;
@@ -20,30 +37,42 @@ namespace Assets.Scripts.Often
         public sealed class Shot
         {
             readonly Mission mission;
-            int cursor, cushions, firstObject = -1;
+            readonly string requiredOrder;
+            int cursor, cushions, objectCursor, firstObject = -1;
             bool followsDemo = true;
             public bool Decided { get; private set; }
             public bool Scored { get; private set; }
             public int Cushions => cushions;
-            public bool Passed => Scored && followsDemo && cursor == mission.order.Length;
+            public bool Passed => Scored && followsDemo && cursor == requiredOrder.Length
+                && mission.objectBalls != null && objectCursor == mission.objectBalls.Length;
 
-            public Shot(Mission mission) { this.mission = mission; }
+            public Shot(Mission mission) { this.mission = mission; requiredOrder=RequiredOrder(mission.order); }
             void MatchContact(char contact)
             {
-                followsDemo &= cursor < mission.order.Length && mission.order[cursor] == contact;
+                followsDemo &= cursor < requiredOrder.Length && requiredOrder[cursor] == contact;
                 cursor++;
             }
             public void Rail(char side)
             {
                 if (Decided) return;
                 cushions++;
-                MatchContact(side);
+                if(cushions<=OrderedCushionLimit)MatchContact(side);
             }
             public void Ball(int id)
             {
                 if (Decided || id == mission.cue || id < 0 || id >= mission.balls) return;
                 if (mission.balls == 4 && id < 2) { Decided = true; return; }
                 MatchContact('O');
+                int expectedId = -1;
+                if(mission.objectBalls != null && objectCursor < mission.objectBalls.Length) {
+                    expectedId=mission.objectBalls[objectCursor];
+                    int openingObject=firstObject<0?id:firstObject;
+                    if(mission.AllowsObjectSwap && openingObject==mission.SecondObject)
+                        expectedId=expectedId==mission.FirstObject?mission.SecondObject:mission.FirstObject;
+                }
+                followsDemo &= mission.objectBalls != null && objectCursor < mission.objectBalls.Length
+                    && expectedId == id;
+                objectCursor++;
                 if (firstObject == -1) { firstObject = id; return; }
                 if (id == firstObject) return;
                 Decided = true;
@@ -63,6 +92,17 @@ namespace Assets.Scripts.Often
             if(mission.route==null || mission.route.Length!=mission.order.Length+1 || cuePositions.Count<2)
                 throw new System.IO.InvalidDataException("Missing stage contact route");
             var events=new List<DemoCushion>();
+            if(mission.contactFrames!=null && mission.contactFrames.Length==mission.order.Length) {
+                int last=-1;
+                for(int i=0;i<mission.contactFrames.Length;i++) {
+                    int frame=mission.contactFrames[i]-mission.first;
+                    if(frame<last || frame<0 || frame>=cuePositions.Count || (cuePositions[frame]-mission.route[i+1]).sqrMagnitude>.00001f)
+                        throw new System.IO.InvalidDataException("Invalid stage contact frame");
+                    last=frame;
+                    if(mission.order[i]!='O' && events.Count<OrderedCushionLimit)events.Add(new DemoCushion{frame=frame,side=mission.order[i],number=events.Count+1});
+                }
+                return events.ToArray();
+            }
             int previous=0;
             for(int contact=0;contact<mission.order.Length;contact++)
             {
@@ -76,23 +116,45 @@ namespace Assets.Scripts.Often
                     throw new System.IO.InvalidDataException("Stage contact does not match recorded trajectory");
                 previous=nearest;
                 char side=mission.order[contact];
-                if(side!='O')events.Add(new DemoCushion {frame=nearest,side=side,number=events.Count+1});
+                if(side!='O' && events.Count<OrderedCushionLimit)events.Add(new DemoCushion {frame=nearest,side=side,number=events.Count+1});
             }
             return events.ToArray();
         }
-        static Catalog catalog;
-        public const int Count = 100, Chances = 6;
-        public static int Current { get; private set; } = 1;
-        public static Mission Get(int stage)
-        {
-            if (catalog == null) catalog = JsonUtility.FromJson<Catalog>(Resources.Load<TextAsset>("StageMissions/catalog").text);
-            return catalog.missions[stage-1];
+        public enum Course { Training, Normal }
+        static readonly Catalog[] catalogs=new Catalog[2];
+        public static Course SelectedCourse { get; private set; } = Course.Normal;
+        public static bool IsTraining => SelectedCourse==Course.Training;
+        public static string CourseName => IsTraining?"훈련":"일반";
+        static Catalog ActiveCatalog => CatalogFor(SelectedCourse);
+        static Catalog CatalogFor(Course course) {
+            int index=(int)course;
+            if(catalogs[index]==null)catalogs[index]=JsonUtility.FromJson<Catalog>(Resources.Load<TextAsset>("StageCourses/"+(course==Course.Training?"training":"normal")).text);
+            return catalogs[index];
         }
-        static string Key(int stage) => "StageMissions.v1." + GameApiClient.UserId + "." + stage;
+        internal static IEnumerable<string> ProgressKeys() {
+            foreach (Course course in new[] { Course.Training, Course.Normal })
+                foreach (var mission in CatalogFor(course).missions)
+                    yield return course+"."+mission.id;
+        }
+        public static int Count => ActiveCatalog.missions.Length;
+        public const int Chances = 6;
+        public static int Current { get; private set; } = 1;
+        public static void Select(Course course) {
+            SelectedCourse=course;Current=1;
+        }
+        public static Mission Get(int stage) => ActiveCatalog.missions[stage-1];
+        // Stable recording identity keeps stars attached to the same shot after insertions.
+        internal static string ProgressPrefix => "StageMissions.v2." + GameApiClient.UserId + ".";
+        static string Key(int stage) => ProgressPrefix + SelectedCourse + "." + Get(stage).id;
+        public static Assets.Scripts.Prack.BackSys.GameData.MatchEquipmentProfile CreateCue() =>
+            new Assets.Scripts.Prack.BackSys.GameData.MatchEquipmentProfile {
+                CueVisual="",Power=100,FollowThrough=100,Tip=100,ShotSeconds=100,Guide=20,
+                Ability=new Assets.Scripts.Prack.BackSys.GameData.CueAbilitySettings{Grade="A"}
+            };
         // One saved integer keeps best stars (half-star units) and spent attempts together.
         public static int Best(int stage) => PlayerPrefs.GetInt(Key(stage)) / 10;
         public static int Spent(int stage) => PlayerPrefs.GetInt(Key(stage)) % 10;
-        public static bool Open(int stage) => stage >= 1 && stage <= Count && (stage == 1 || Best(stage-1)>0);
+        public static bool Open(int stage) => stage >= 1 && stage <= Count && (stage == 1 || Best(stage)>0 || Best(stage-1)>0);
         public static void Enter(int stage)
         {
             if (!Open(stage)) return;
@@ -103,6 +165,7 @@ namespace Assets.Scripts.Often
         {
             PlayerPrefs.SetInt(Key(Current),best*10+spent);
             PlayerPrefs.Save();
+            StageSync.Changed(SelectedCourse+"."+Get(Current).id);
         }
         public static int BeginAttempt()
         {

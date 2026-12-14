@@ -40,6 +40,7 @@ namespace Assets.Scripts.Often
         public const string Format="state-events-2";
         sealed class Tracked
         {
+            public CanvasRenderer canvasRenderer;
             public Transform transform;public Graphic graphic;public Renderer renderer;public ParticleSystem particle;public CanvasGroup group;
             public int parent;public ReplayVisualNode node;public ReplayVisualState previous;public bool hasState,dirty=true;
             public string geometry;public UnityEngine.Events.UnityAction callback;
@@ -176,9 +177,9 @@ namespace Assets.Scripts.Often
         }
         void Emit(float time,string kind,object value){data.Queue(time,kind,value);ChangeCount++;}
         string Part(float time,object value){string id="@part:"+nextPart++;Emit(time,"visual-part:"+id,value);return id;}
-        ReplayLocalGeometry Geometry(Graphic g)
+        ReplayLocalGeometry Geometry(CanvasRenderer renderer)
         {
-            var m=g.canvasRenderer.GetMesh();if(!m)return null;
+            var m=renderer.GetMesh();if(!m)return null;
             var uv=new List<Vector4>[4];for(int i=0;i<4;i++){uv[i]=new List<Vector4>();m.GetUVs(i,uv[i]);}
             return new ReplayLocalGeometry{positions=m.vertices,colors=m.colors32,uv0=uv[0].ToArray(),uv1=uv[1].ToArray(),uv2=uv[2].ToArray(),uv3=uv[3].ToArray(),indices=m.triangles};
         }
@@ -227,7 +228,17 @@ namespace Assets.Scripts.Often
                 var g=item.graphic;
                 if(item.premium){var value=item.premium.CaptureReplayState();var old=item.premiumState;if(old==null||old.time!=value.time||old.charge!=value.charge||old.flash!=value.flash||old.style!=value.style||old.steam!=value.steam||old.normal!=value.normal||!old.bounds.Equals(value.bounds)){item.premiumState=value;item.geometry=Part(time,value);}s.geometry=item.geometry;}
                 if(g){
-                    s.enabled=g.enabled;s.color=g.color;s.canvasTint=g.canvasRenderer.GetColor();s.texture=Asset(g.mainTexture);s.material=Material(g is TMP_Text fontText?fontText.fontSharedMaterial:g.material).ToString();
+                    // Inactive procedural graphics may not have a renderer yet. Keep their
+                    // transform and retry on the next sample without modifying the live UI.
+                    bool worldText=g is TextMeshPro;
+                    if(!worldText && !item.canvasRenderer && t.TryGetComponent<CanvasRenderer>(out var currentRenderer)){
+                        item.canvasRenderer=currentRenderer;
+                        item.dirty=true;
+                    }
+                    var canvasRenderer=item.canvasRenderer;
+                    s.enabled=g.enabled && (worldText || canvasRenderer);
+                    s.color=g.color;s.canvasTint=canvasRenderer?canvasRenderer.GetColor():Color.white;
+                    s.texture=Asset(g.mainTexture);s.material=Material(g is TMP_Text fontText?fontText.fontSharedMaterial:g.material).ToString();
                     if(g is TMP_Text text){s.text=text.text;s.asset=Asset(text.font);s.fill=text.fontSize;}
                     else if(g is Image image){s.asset=Asset(image.overrideSprite?image.overrideSprite:image.sprite);s.fill=image.fillAmount;}
                     else if(g is RawImage raw)s.uv=raw.uvRect;
@@ -235,7 +246,7 @@ namespace Assets.Scripts.Often
                     else if(g is MatchHudGraphic||g is MatchHudArtGraphic){var view=g.GetComponentInParent<MatchHudView>();if(view){if(!hudParts.TryGetValue(view,out string id)){var value=view.CaptureReplayVisualState();previousHuds.TryGetValue(view,out var previous);if(SameHud(value,previous.state))id=previous.id;else{id=Part(time,value);previousHuds[view]=(value,id);}hudParts.Add(view,id);}s.geometry=id;}}
                     else if(g is MatchHudPortraitGlow glow)s.fill=glow.ReplayTime;
                     else if(g is TechniqueSparkGraphic sparks)s.fill=sparks.ReplayTime;
-                    else {if(item.dirty||!item.hasState){var geometry=Geometry(g);if(geometry!=null&&!SameGeometry(geometry,item.localGeometry)){item.localGeometry=geometry;item.geometry=Part(time,geometry);}}s.geometry=item.geometry;}
+                    else {if(canvasRenderer && (item.dirty||!item.hasState)){var geometry=Geometry(canvasRenderer);if(geometry!=null&&!SameGeometry(geometry,item.localGeometry)){item.localGeometry=geometry;item.geometry=Part(time,geometry);}}s.geometry=item.geometry;}
                     item.dirty=false;
                 }
                 var r=item.renderer;

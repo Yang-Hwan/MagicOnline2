@@ -1395,6 +1395,29 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             PresentConfirmedResult().Forget();
         }
 
+        internal static bool ApplyConfirmedResult(PunNetwork pun, string matchId, Assets.Scripts.Exert.BackSys.BackendMatchHistory.State state)
+        {
+            // A receipt object alone is not confirmation (including an empty decoded object).
+            bool settled = state != null && state.Phase == "Applied" && state.Receipt != null &&
+                state.Receipt.MatchId == matchId &&
+                ((state.Receipt.ResultA == "Win" && state.Receipt.ResultB == "Lose" && state.Receipt.WinnerUserId == state.Receipt.UserA) ||
+                 (state.Receipt.ResultA == "Lose" && state.Receipt.ResultB == "Win" && state.Receipt.WinnerUserId == state.Receipt.UserB) ||
+                 (state.Receipt.ResultA == "Draw" && state.Receipt.ResultB == "Draw" && string.IsNullOrEmpty(state.Receipt.WinnerUserId)) ||
+                 (state.Receipt.ResultA == "Void" && state.Receipt.ResultB == "Void"));
+            if (state == null || state.MatchId != matchId || !(state.Disputed || settled)) return false;
+            pun.RecordConfirmedSeriesWin(state);
+            string winner = state.Receipt?.WinnerUserId;
+            PoolPlayer.mainPlayer.isWinner = !state.Disputed && !string.IsNullOrEmpty(winner) &&
+                winner == Assets.Scripts.Exert.BackSys.GameApiClient.UserId;
+            PoolPlayer.otherPlayer.isWinner = !state.Disputed && !string.IsNullOrEmpty(winner) &&
+                winner == PoolPlayer.otherPlayer.uuid;
+            pun.ConfirmedResultText = state.Disputed ? "경기 결과 확인 필요" :
+                state.Receipt.ResultA == "Void" ? "경기 취소" :
+                state.Receipt.ResultA == "Draw" ? "비겼습니다" :
+                winner == Assets.Scripts.Exert.BackSys.GameApiClient.UserId ? "승리했습니다" : "패배하였습니다";
+            return true;
+        }
+
         async UniTaskVoid PresentConfirmedResult()
         {
             PoolCoach.Instance.SetCalculateTimeEnable(false);
@@ -1417,39 +1440,32 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                 pun.RecordDisplayedLegacyOutcome();
                 popMatchFinish.MatchStatusView("경기 결과 확인 중", "양쪽 경기 결과를 서버에서 확인하고 있습니다.");
                 var token = matchViewLifetime.Token;
+                double confirmationDeadline = Time.realtimeSinceStartupAsDouble + 15;
                 while (!token.IsCancellationRequested && isActiveAndEnabled && pun.LegacyMatchId == matchId)
                 {
+                    if (Time.realtimeSinceStartupAsDouble >= confirmationDeadline)
+                    {
+                        // Keep the journal retrying. The lounge gates rematches on a receipt.
+                        Debug.LogWarning($"[MatchResult] confirmation delayed match={matchId}");
+                        pun.ConfirmedResultText = "경기 결과 확인 중";
+                        popMatchFinish.MatchStatusView(pun.ConfirmedResultText, "정산이 지연되고 있습니다. 대기 화면으로 이동합니다.");
+                        MatchCompliteMotionAsync().Forget();
+                        return;
+                    }
                     Assets.Scripts.Exert.BackSys.BackendMatchHistory.State state = null;
                     try { state = await Assets.Scripts.Exert.BackSys.BackendMatchHistory.Instance.GetState(matchId); }
                     catch (Exception e) { Debug.LogWarning("[MatchResult] confirmation pending: " + e.Message); }
                     if (token.IsCancellationRequested || !this || !isActiveAndEnabled || pun.LegacyMatchId != matchId) return;
-                    // A receipt object alone is not confirmation (including an empty decoded object).
-                    bool settled = state != null && state.Phase == "Applied" && state.Receipt != null &&
-                        state.Receipt.MatchId == matchId &&
-                        ((state.Receipt.ResultA == "Win" && state.Receipt.ResultB == "Lose" && state.Receipt.WinnerUserId == state.Receipt.UserA) ||
-                         (state.Receipt.ResultA == "Lose" && state.Receipt.ResultB == "Win" && state.Receipt.WinnerUserId == state.Receipt.UserB) ||
-                         (state.Receipt.ResultA == "Draw" && state.Receipt.ResultB == "Draw" && string.IsNullOrEmpty(state.Receipt.WinnerUserId)) ||
-                         (state.Receipt.ResultA == "Void" && state.Receipt.ResultB == "Void"));
-                    if (state != null && state.MatchId == matchId && (state.Disputed || settled))
+                    if (ApplyConfirmedResult(pun, matchId, state))
                     {
-                        pun.RecordConfirmedSeriesWin(state);
-                        string winner = state.Receipt?.WinnerUserId;
-                        PoolPlayer.mainPlayer.isWinner = !state.Disputed && !string.IsNullOrEmpty(winner) &&
-                            winner == Assets.Scripts.Exert.BackSys.GameApiClient.UserId;
-                        PoolPlayer.otherPlayer.isWinner = !state.Disputed && !string.IsNullOrEmpty(winner) &&
-                            winner == PoolPlayer.otherPlayer.uuid;
-                        pun.ConfirmedResultText = state.Disputed ? "경기 결과 확인 필요" :
-                            state.Receipt.ResultA == "Void" ? "경기 취소" :
-                            state.Receipt.ResultA == "Draw" ? "비겼습니다" :
-                            winner == Assets.Scripts.Exert.BackSys.GameApiClient.UserId ? "승리했습니다" : "패배하였습니다";
                         popMatchFinish.MatchStatusView(pun.ConfirmedResultText, state.Disputed ?
                             "양쪽 점수가 일치하지 않아 정산을 보류했습니다." : "서버에서 경기 결과를 확인했습니다.");
-                        var award = settled && !state.Disputed && state.Receipt.ResultA != "Void"
+                        var award = !state.Disputed && state.Receipt.ResultA != "Void"
                             ? state.Receipt.AwardFor(Assets.Scripts.Exert.BackSys.GameApiClient.UserId) : null;
                         MatchCompliteMotionAsync(award).Forget();
                         return;
                     }
-                    if (await UniTask.Delay(1000, cancellationToken: token).SuppressCancellationThrow()) return;
+                    if (await UniTask.Delay(1000, ignoreTimeScale: true, cancellationToken: token).SuppressCancellationThrow()) return;
                 }
                 return;
             }

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -11,6 +11,7 @@ namespace Assets.Scripts.Often
         Texture2D artwork;
         PremiumCueStyle style;
         bool steam;
+        bool? replayFlip;
         Mesh body,effects;
         Material bodyMaterial,effectMaterial;
         readonly CueEffectGeometry geometry=new CueEffectGeometry();
@@ -26,17 +27,32 @@ namespace Assets.Scripts.Often
         Vector3 strikeOrigin,strikeAxis,strikeSide,strikeContact;
         Camera cameraView;
         float visualTime;Vector3 visualNormal;Vector3? replayNormal;
-        [System.Serializable] public sealed class ReplayState {public Bounds bounds;public PremiumCueStyle style;public float time,charge,flash;public Vector3 normal;public bool steam;
+        [System.Serializable] public sealed class ReplayState {public int orientationVersion;public bool flipU;public Bounds bounds;public PremiumCueStyle style;public float time,charge,flash;public Vector3 normal;public bool steam;
             public float strikePower;public Vector3 strikeOrigin,strikeAxis,strikeSide,strikeContact;public FallingPetal[] petals;}
         public Texture2D ReplayArtwork=>artwork;
-        public ReplayState CaptureReplayState()=>new ReplayState{bounds=bounds,style=style,time=visualTime,charge=charge,flash=flash,normal=visualNormal,steam=steam,
+        public ReplayState CaptureReplayState()=>new ReplayState{orientationVersion=1,flipU=DailyCueArt.PreviewUV(artwork).width<0,bounds=bounds,style=style,time=visualTime,charge=charge,flash=flash,normal=visualNormal,steam=steam,
             strikePower=strikePower,strikeOrigin=strikeOrigin,strikeAxis=strikeAxis,strikeSide=strikeSide,strikeContact=strikeContact,
             petals=fallingPetals==null?null:(FallingPetal[])fallingPetals.Clone()};
         public static PremiumCueWorld CreateReplay(GameObject node,Texture2D artwork,ReplayState state)
         {
             var cue=node.AddComponent<PremiumCueWorld>();cue.enabled=false;cue.standard=node.transform.parent;cue.bounds=state.bounds;cue.style=state.style;cue.artwork=artwork;
             cue.steam=state.steam || (artwork && (artwork.name==DailyCueArt.Prefix+"SteamLegend" || artwork.name=="SteamLegend"));
+            cue.replayFlip=state.orientationVersion>0?state.flipU:LegacyTipOnLeft(artwork,state.style);
             cue.CreateVisuals();return cue;
+        }
+        // Older embedded PNGs lost the resource name that selected their UV orientation.
+        // Only conventional illustrated cues use this fallback; animated designs retain their authored UVs.
+        public static bool LegacyTipOnLeft(Texture2D texture,PremiumCueStyle cueStyle)
+        {
+            if(cueStyle!=PremiumCueStyle.Illustrated || !texture)return false;
+            if(DailyCueArt.PreviewUV(texture).width<0)return true;
+            if(!texture.isReadable)return false;
+            var pixels=texture.GetPixels32();long left=0,right=0;
+            int width=texture.width,height=texture.height;
+            for(int x=width/12;x<width/4;x++)for(int y=0;y<height;y++) {
+                left+=pixels[y*width+x].a;right+=pixels[y*width+width-1-x].a;
+            }
+            return left<right;
         }
         public void ApplyReplayState(ReplayState state){bounds=state.bounds;style=state.style;charge=state.charge;flash=state.flash;replayNormal=state.normal;
             strikePower=state.strikePower;strikeOrigin=state.strikeOrigin;strikeAxis=state.strikeAxis;strikeSide=state.strikeSide;strikeContact=state.strikeContact;
@@ -151,7 +167,7 @@ namespace Assets.Scripts.Often
             body.vertices=new[]{Map(new Vector3(left,-half)),Map(new Vector3(1,-half)),Map(new Vector3(1,half)),Map(new Vector3(left,half))};
             float uvMin=(1-padding)*.5f,uvMax=1-uvMin;body.uv=new[]{new Vector2(left,uvMin),new Vector2(1,uvMin),new Vector2(1,uvMax),new Vector2(left,uvMax)};body.colors=new[]{Color.white,Color.white,Color.white,Color.white};body.triangles=new[]{0,1,2,0,2,3};body.RecalculateBounds();
             // Legacy shop artwork has its tip on the left; geometry runs from grip to tip.
-            if(style==PremiumCueStyle.Illustrated && DailyCueArt.PreviewUV(artwork).width<0)
+            if(style==PremiumCueStyle.Illustrated && (replayFlip??(DailyCueArt.PreviewUV(artwork).width<0)))
                 body.uv=new[]{new Vector2(1,uvMin),new Vector2(0,uvMin),new Vector2(0,uvMax),new Vector2(1,uvMax)};
             float strength=Mathf.Clamp01(.25f+charge*.45f+Mathf.Max(0,1-(time-flash)*4)*.4f);
             geometry.Build(style,time,strength,charge);positions.Clear();effectColors.Clear();effectIndices.Clear();

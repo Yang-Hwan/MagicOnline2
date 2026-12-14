@@ -73,6 +73,11 @@ namespace Assets.Scripts.Often
             }
             foreach(var item in items.Values.OrderBy(v=>v.node.id))Create(item);
             foreach(var item in items.Values){var n=item.node;if(n.parent>=0&&items.TryGetValue(n.parent,out var parentItem))item.go.transform.SetParent(parentItem.particle?parentItem.particle.transform:parentItem.go.transform,false);else item.go.transform.SetParent(root.transform,false);}
+            foreach(var item in items.Values)
+                if(item.particle && IsFlyingCoinEmitter(item)){
+                    var main=item.particle.main;
+                    main.startLifetime=Mathf.Max(2f,main.startLifetime.constantMax);
+                }
             foreach(var item in items.Values)if(item.graphic is MatchHudArtGraphic art)art.Initialize(item.hud);
             foreach(var item in items.Values)if(item.particle&&!item.node.particleBuffer&&item.node.subEmitters!=null){var sub=item.particle.subEmitters;for(int i=0;i<item.node.subEmitters.Length;i++){int id=item.node.subEmitters[i];if(id>=0&&items.TryGetValue(id,out var emitter)&&emitter.particle)sub.SetSubEmitterSystem(i,emitter.particle);}}
             foreach(var item in items.Values)if(item.node.kind=="skinned"&&item.renderer is SkinnedMeshRenderer skin){var bones=item.node.bones??JsonUtility.FromJson<ReplayBones>(item.node.settings);skin.bones=Array.ConvertAll(bones.bones,id=>id>=0&&items.ContainsKey(id)?items[id].go.transform:null);skin.rootBone=bones.root>=0?items[bones.root].go.transform:null;}
@@ -84,6 +89,9 @@ namespace Assets.Scripts.Often
             if(id.StartsWith("@sprite:",StringComparison.Ordinal)){if(!runtimeSprites.TryGetValue(id,out var sprite)){var description=spriteAssets[id];sprite=Sprite.Create((Texture2D)Asset(description.texture),description.rect,description.pivot,description.pixelsPerUnit,0,SpriteMeshType.FullRect,description.border);runtimeSprites.Add(id,sprite);}return sprite;}
             return assets.Resolve(id);
         }
+        bool IsFlyingCoinEmitter(Item item)=>item.node.kind=="particle" && item.node.name=="Root" &&
+            items.TryGetValue(item.node.parent,out var parent) &&
+            parent.node.name.StartsWith("CoinAni",StringComparison.Ordinal);
         void Create(Item item)
         {
             var n=item.node;bool ui=n.rectTransform||n.kind=="canvas"||n.kind=="text"||n.kind=="text-world"||n.kind=="image"||n.kind=="raw"||n.kind=="graphic"||n.kind=="elastic"||n.kind=="hud"||n.kind=="hud-art"||n.kind=="glow"||n.kind=="sparks";
@@ -147,7 +155,18 @@ namespace Assets.Scripts.Often
             var canvasSettings=item.node.canvas??(item.node.kind=="canvas"?JsonUtility.FromJson<ReplayCanvasSettings>(item.node.settings):null);
             bool rootCanvas=canvasSettings!=null&&canvasSettings.root&&!canvasSettings.world;
             if(t is RectTransform rect&&!rootCanvas){rect.anchorMin=s.anchorMin;rect.anchorMax=s.anchorMax;rect.pivot=s.pivot;rect.sizeDelta=s.size;rect.anchoredPosition=s.anchored;}
-            if(rootCanvas){t.localScale=Vector3.one;}
+            if(rootCanvas){
+                t.localScale=Vector3.one;
+                // Inactive canvases are first discovered with Unity's temporary
+                // 100x100 rect. Use the actual recorded frame dimensions instead.
+                var scaler=item.go.GetComponent<CanvasScaler>();
+                if(scaler && s.active && s.size.x>0 && s.size.y>0)
+                    scaler.referenceResolution=s.size;
+            }
+            // Older archives contain an offset emitter inside the flying coin.
+            // Its visible mesh must be centred on the recorded flight transform.
+            if(IsFlyingCoinEmitter(item))
+                t.localPosition=Vector3.zero;
             if(t.parent)t.SetSiblingIndex(Mathf.Clamp(s.sibling,0,t.parent.childCount-1));item.group.alpha=s.alpha;
             if(item.node.kind=="premium-cue"&&!string.IsNullOrEmpty(s.geometry)){var state=JsonUtility.FromJson<PremiumCueWorld.ReplayState>(Part(s.geometry));if(!item.premium)item.premium=PremiumCueWorld.CreateReplay(item.go,Asset(item.node.asset) as Texture2D,state);item.premium.ApplyReplayState(state);}
             var g=item.graphic;if(g){g.enabled=s.enabled;g.color=s.color;
@@ -158,7 +177,11 @@ namespace Assets.Scripts.Often
                     if (!renderer) renderer = item.go.AddComponent<CanvasRenderer>();
                     renderer.SetColor(data.presentationVersion=="state-events-1"?Color.white:s.canvasTint);
                 }
-                if(g is TMP_Text text){text.text=s.text??"";text.font=Asset(s.asset) as TMP_FontAsset;text.fontSize=s.fill;}
+                if(g is TMP_Text text){
+                    text.text=s.text??"";text.font=Asset(s.asset) as TMP_FontAsset;text.fontSize=s.fill;
+                    if(item.node.name=="Held gauge percent" && int.TryParse(s.text,out int percent))
+                        ElasticShotControls.ApplyHeldDigits(text,percent);
+                }
                 else if(g is Image image){image.sprite=Asset(s.asset) as Sprite;image.fillAmount=s.fill;}
                 else if(g is RawImage raw){raw.texture=Asset(s.texture) as Texture;raw.uvRect=s.uv;}
                 else if(g is ElasticControlGraphic elastic&&!string.IsNullOrEmpty(s.geometry)){JsonUtility.FromJsonOverwrite(Part(s.geometry),elastic);elastic.onCullStateChanged=new MaskableGraphic.CullStateChangedEvent();elastic.texture=Asset(s.texture) as Texture;elastic.raycastTarget=false;elastic.SetAllDirty();}
@@ -207,7 +230,10 @@ namespace Assets.Scripts.Often
                 if(item.node.materials==null)continue;var appearances=new List<Material>();foreach(int id in item.node.materials)if(id>=0&&materials.TryGetValue(id,out var material))appearances.Add(material);
                 if(item.renderer&&item.state.material!=null&&item.state.material.StartsWith("world:",StringComparison.Ordinal)){appearances.Clear();foreach(string token in item.state.material.Substring(6).Split(','))if(int.TryParse(token,out int id)&&id>=0&&materials.TryGetValue(id,out var material))appearances.Add(material);}
                 if(item.graphic&&int.TryParse(item.state.material,out int current)&&materials.TryGetValue(current,out var currentMaterial)){appearances.Clear();appearances.Add(currentMaterial);}
-                if(item.renderer&&!(item.renderer is SpriteMask))item.renderer.sharedMaterials=appearances.ToArray();
+                // The leaf atlas uses the prefab's transparent queue and disabled depth
+                // passes. Legacy material snapshots only contain shader properties.
+                bool authoredLeaves=item.particle && item.node.particle.EndsWith("|deadLeaves_multi",StringComparison.Ordinal);
+                if(item.renderer&&!(item.renderer is SpriteMask)&&!authoredLeaves)item.renderer.sharedMaterials=appearances.ToArray();
                 if(item.graphic&&appearances.Count>0){if(item.graphic is TMP_Text text)text.fontSharedMaterial=appearances[0];else item.graphic.material=appearances[0];}
                 if(item.graphic is RecordedMatchGraphic recorded)recorded.SetTexture(Asset(item.state.texture) as Texture);
             }
@@ -242,7 +268,7 @@ namespace Assets.Scripts.Often
         public void Suppress()
         {
             foreach(var go in root.scene.GetRootGameObjects()){
-                foreach(var g in go.GetComponentsInChildren<Graphic>(true)){if(g.GetComponentInParent<GameplayViewport>()||g.transform.IsChildOf(root.transform)||controls&&g.transform.IsChildOf(controls)||AdditionalControls&&g.transform.IsChildOf(AdditionalControls))continue;if(!hidden.ContainsKey(g))hidden.Add(g,g.enabled);g.enabled=false;}
+                foreach(var g in go.GetComponentsInChildren<Graphic>(true)){if((g.GetComponentInParent<UnityEngine.UI.Button>() is UnityEngine.UI.Button exitButton && exitButton.name=="BtnMatchEnd")||g.GetComponentInParent<GameplayViewport>()||g.transform.IsChildOf(root.transform)||controls&&g.transform.IsChildOf(controls)||AdditionalControls&&g.transform.IsChildOf(AdditionalControls))continue;if(!hidden.ContainsKey(g))hidden.Add(g,g.enabled);g.enabled=false;}
                 foreach(var r in go.GetComponentsInChildren<Renderer>(true)){if(r.transform.IsChildOf(root.transform)||!MatchReplayVisualCapture.IsWorldEffect(r))continue;if(!hiddenRenderers.ContainsKey(r))hiddenRenderers.Add(r,r.enabled);r.enabled=false;}
             }
         }

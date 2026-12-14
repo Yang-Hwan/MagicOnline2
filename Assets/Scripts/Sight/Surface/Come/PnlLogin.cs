@@ -39,6 +39,7 @@ namespace Assets.Scripts.Sight.Surface.Come
         }
         void Start()
         {
+            ShowSocialButtons();
             try
             {
                 if (GameApiClient.HasGuest)
@@ -49,7 +50,21 @@ namespace Assets.Scripts.Sight.Surface.Come
                 SetMessage("기기에서 게스트 정보를 읽지 못했습니다. 앱을 다시 열어 주세요.");
                 return;
             }
+            var notice=GameApiClient.TakeLoginNotice();
+            if (!string.IsNullOrEmpty(notice)) { SetMessage(notice); return; }
             Authenticate(false, restore:true);
+        }
+
+        async void ShowSocialButtons()
+        {
+            try
+            {
+                var options=await GameApiClient.SocialProviders();
+                if (!this || !GetComponent<StarryLoginView>()) return;
+                Assets.Scripts.Often.SocialPanel.Buttons((RectTransform)transform,inpId.textComponent.font,
+                    options,null,200,530,true,()=>!busy,()=>Authenticate(false,social:true));
+            }
+            catch (Exception) { Debug.LogWarning("간편 로그인 목록을 불러오지 못했습니다."); }
         }
 
         void ConfigureTestLogin(Button button, string label, string loginId)
@@ -77,11 +92,11 @@ namespace Assets.Scripts.Sight.Surface.Come
         }
 
         public void BtnGuest_Click() => Authenticate(false, guest:true);
-        async void Authenticate(bool register, bool guest=false, bool restore=false, bool test=false)
+        async void Authenticate(bool register, bool guest=false, bool restore=false, bool test=false,bool social=false)
         {
             if (busy) return;
             ResetUI(imgId,imgPw);
-            if (!guest && !restore && (IsFieldDataEmpty(imgId,inpId.text,"아이디") || IsFieldDataEmpty(imgPw,inpPw.text,"비밀번호"))) return;
+            if (!social && !guest && !restore && (IsFieldDataEmpty(imgId,inpId.text,"아이디") || IsFieldDataEmpty(imgPw,inpPw.text,"비밀번호"))) return;
             busy = true; SetLoginButtonsInteractable(false);
             string step = restore ? "자동 로그인" : guest ? "게스트 로그인" : register ? "회원 가입" : "로그인";
             SetMessage(step + " 중입니다.");
@@ -91,19 +106,26 @@ namespace Assets.Scripts.Sight.Surface.Come
                 {
                     if (!await GameApiClient.RestoreLogin())
                     {
-                        SetMessage("게스트 기록은 앱을 삭제하면 복구하기 어려울 수 있습니다.");
+                        SetMessage("게스트는 설정에서 계정을 연동해야 다른 기기에서 복구할 수 있습니다.");
                         return;
                     }
                 }
-                else
+                else if (!social)
                 {
                     if (guest) await GameApiClient.GuestLogin();
                     else await GameApiClient.Login(inpId.text,inpPw.text,register);
                     if (!test)
                     {
-                        try { GameApiClient.SetAutoLogin(true); }
+                        try { GameApiClient.SetAutoLogin(GameApiClient.AutoLoginPreferred); }
                         catch (Exception) { Debug.LogWarning("이 기기에 자동 로그인 정보를 저장할 수 없습니다."); }
                     }
+                }
+                step = "스테이지 기록 복구";
+                DevicePresence.StartReporting();
+                try { await StageSync.Sync(); }
+                catch (GameApiException e) when (e.Status == 0 || e.Status == 404 || e.Status == 429 || e.Status >= 500)
+                {
+                    Debug.LogWarning("스테이지 동기화 지연. 기기 기록을 유지하며 설정에서 다시 동기화할 수 있습니다.");
                 }
                 step = "차트 불러오기";
                 await BackendChart.LoadAllAsync();
@@ -129,6 +151,7 @@ namespace Assets.Scripts.Sight.Surface.Come
             if (error is GameApiException api)
             {
                 if (api.Message == "MatchProtocolMismatch") return api.UserMessage;
+                if (api.Message == "GuestLinked") return "이미 연동된 계정입니다. 연동한 아이디와 비밀번호로 로그인해 주세요.";
                 if (api.Message == "GuestUnavailable") return "기존 게스트 계정에 접속할 수 없습니다. 관리자에게 문의해 주세요.";
                 if (api.Message == "InvalidToken") return "자동 로그인이 만료됐습니다. 다시 로그인해 주세요.";
                 if (api.Status == 0)

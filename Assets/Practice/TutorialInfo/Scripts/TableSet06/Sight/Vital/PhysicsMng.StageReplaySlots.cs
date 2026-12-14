@@ -52,7 +52,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 stageReplayHint.fontSize=15;
             }
             if(stageReplayHint.transform.parent!=parent)stageReplayHint.transform.SetParent(parent,false);
-            stageReplayHint.text=(selectedReplayFolder==StageReplayFolderId ? "100칸 · " : "") + "좌우 스크롤 / 기록을 길게 눌러 순서 이동";
+            stageReplayHint.text=IsMatchReplayBrowser?"재생할 기록을 선택하세요":(selectedReplayFolder==StageReplayFolderId ? "100칸 · " : "") + "좌우 스크롤 / 기록을 길게 눌러 순서 이동";
             stageReplayScroll.content.sizeDelta = new Vector2(Mathf.Max(1020,((ActiveReplaySlotCount+1)/2)*68),84);
             for(int i=0;i<replaySlotButtons.Length;i++)
             {

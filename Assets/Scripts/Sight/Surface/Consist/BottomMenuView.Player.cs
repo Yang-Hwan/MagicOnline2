@@ -33,26 +33,23 @@ namespace Assets.Scripts.Sight.Surface.Consist
             playerItems=Array.Empty<ShopProductData>();playerInformation=null;playerMessageId=0;
             playerPage=Node("PlayerPage",design,0,0,Width,Height);
             Box("OpaquePage",playerPage,0,0,Width,Height,Color.black).raycastTarget=true;
-            Art("HomeAtmosphere",playerPage,plates[0],0,0,Width,Height);
-            Box("OldHeaderCover",playerPage,0,70,Width,62,new Color(.025f,.035f,.03f));
-            Box("OldNavigationCover",playerPage,0,835,Width,106,new Color(.025f,.035f,.03f));
-            Box("TopBar",playerPage,0,0,Width,75,new Color(.025f,.035f,.03f));
-            Box("BottomBar",playerPage,0,887,Width,54,new Color(.025f,.035f,.03f));
-            Text("BackArrow",playerPage,"‹",16,0,70,70,54,PlayerCream);
-            Hit("PlayerBack",playerPage,0,0,100,75,ClosePlayerPage);
-            PlayerHeading(playerPage,"선수정보",105,9,320,55);
+            var backdrop=Art("Stage atmosphere",playerPage,Resources.Load<Texture2D>("StageMissions/StageListBackground"),0,0,Width,Height);
+            // The stage background is shared; cover its list-only footer with the locker panel.
+            Hit("PlayerBack",playerPage,38,25,140,110,ClosePlayerPage);
+            var heading=Text("Heading",playerPage,"선수정보",195,25,650,95,66,Color.white,TextAlignmentOptions.MidlineLeft);
+            heading.fontStyle|=FontStyles.Italic;
             var wallet=BackendGame.Instance.UserMainData;
-            PlayerCurrency(playerPage,"Coin",wallet.Coin,1085,20);
-            PlayerCurrency(playerPage,"Jem",wallet.Jem,1370,20);
-            playerBoard=Node("PlayerBoard",playerPage,66,78,1540,802);
-            AttendancePaper("BoardOpaquePaper",playerBoard,35,57,1470,710,PlayerCream,Color.clear,35);
-            AttendancePaper("BoardOpaqueHeader",playerBoard,38,63,1464,188,PlayerGreen,Color.clear,34);
-            Art("PaperBoard",playerBoard,PlayerBoardArt,0,0,1540,802);
-            playerHeader=Node("PlayerHeader",playerBoard,0,0,1540,253);
-            playerRecords=Node("PlayerRecords",playerBoard,55,266,1430,126);
-            playerLocker=Node("PlayerLocker",playerBoard,55,405,1430,327);
-            playerStatus=Text("PlayerStatus",playerBoard,"불러오는 중…",60,745,1120,34,21,AttendanceInk,TextAlignmentOptions.MidlineLeft,true);
-            PlayerButton("PlayerRefresh",playerBoard,"새로고침",1230,738,245,43,()=>ReloadPlayerPage(),false);
+            PlayerActionFace("CoinPill",playerPage,985,43,285,82,false);
+            PlayerCurrency(playerPage,"Coin",wallet.Coin,1005,61);
+            PlayerCurrency(playerPage,"Jem",wallet.Jem,1380,61);
+            playerBoard=Node("PlayerBoard",playerPage,50,160,1572,750);
+            PlayerPanel("ProfileFrame",playerBoard,0,0,1572,205);
+            playerHeader=Node("PlayerHeader",playerBoard,0,0,1572,205);
+            playerRecords=Node("PlayerRecords",playerBoard,0,220,1572,157);
+            PlayerPanel("LockerFrame",playerBoard,0,390,1572,360);
+            playerLocker=Node("PlayerLocker",playerBoard,70,403,1430,327);
+            playerStatus=Text("PlayerStatus",playerBoard,"불러오는 중…",30,754,1200,26,18,PlayerInk,TextAlignmentOptions.MidlineLeft,true);
+            PlayerButton("PlayerRefresh",playerBoard,"새로고침",1310,708,220,37,()=>ReloadPlayerPage());
             DrawPlayerHeader();DrawPlayerRecords();DrawPlayerLocker();
             ReloadPlayerPage();
         }
@@ -94,8 +91,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
         }
         Button PlayerButton(string id,Transform parent,string label,float x,float y,float w,float h,UnityEngine.Events.UnityAction action,bool primary=true)
         {
-            AttendancePaper(id+"Face",parent,x,y,w,h,primary?PlayerGreen:PlayerCream,primary?PlayerGreen:PlayerLine,h*.5f,1.5f);
-            Text(id+"Label",parent,label,x+8,y,w-16,h,24,primary?Color.white:AttendanceInk,TextAlignmentOptions.Center,true);
+            PlayerActionFace(id+"Face",parent,x,y,w,h,primary);
+            Text(id+"Label",parent,label,x+8,y,w-16,h,24,primary?Color.black:PlayerInk,TextAlignmentOptions.Center,true);
             return Hit(id,parent,x,y,w,h,action);
         }
         void PlayerPencil(Transform parent,float x,float y,float size,Color color)
@@ -104,7 +101,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
         }
         EquipmentPortrait PlayerPortrait(string id,Transform parent,ShopProductData character,float x,float y,float size,string emotion="기본")
         {
-            AttendancePaper(id+"Frame",parent,x-4,y-4,size+8,size+8,PlayerCream,PlayerLine,15,2);
+            PlayerPanel(id+"Frame",parent,x-8,y-8,size+16,size+16);
             var image=Box(id,parent,x,y,size,size,Color.white);
             image.preserveAspect=true;
             var portrait=image.gameObject.AddComponent<EquipmentPortrait>();
@@ -118,25 +115,23 @@ namespace Assets.Scripts.Sight.Surface.Consist
             var coinLabel=playerPage.Find("CoinBalance")?.GetComponent<TMP_Text>();if(coinLabel)coinLabel.text=cached.Coin.ToString("N0");
             var gemLabel=playerPage.Find("JemBalance")?.GetComponent<TMP_Text>();if(gemLabel)gemLabel.text=cached.Jem.ToString("N0");
             var character=playerItems.FirstOrDefault(p=>p.Kind=="Character" && p.Equipped);
-            PlayerPortrait("PlayerAvatar",playerHeader,character,60,66,154);
-            Hit("ChangeCharacter",playerHeader,50,55,174,177,OpenPlayerCharacters);
-            PlayerPencil(playerHeader,182,190,34,PlayerCream);
+            PlayerPortrait("PlayerAvatar",playerHeader,character,30,24,154);
+            Hit("ChangeCharacter",playerHeader,22,16,170,170,OpenPlayerCharacters);
             string name=playerInformation?.Nickname??(UserInfo.DisplayName??"플레이어");
-            Text("PlayerNickname",playerHeader,name,253,76,585,59,46,Color.white,TextAlignmentOptions.MidlineLeft,true);
-            PlayerPencil(playerHeader,851,84,40,PlayerCream);
-            Hit("ChangeNickname",playerHeader,245,70,660,72,OpenPlayerNickname);
+            Text("PlayerNickname",playerHeader,name,230,27,585,64,46,Color.white,TextAlignmentOptions.MidlineLeft,true);
+            PlayerPencil(playerHeader,851,40,40,PlayerInk);
+            Hit("ChangeNickname",playerHeader,225,23,680,75,OpenPlayerNickname);
             int level=playerInformation?.Level??cached.LvVel,progress=playerInformation?.LevelProgress??cached.LvProc;
             int target=BackendChart.commonCodeData?.FirstOrDefault(c=>c.ComCd=="LvPlayMax" && c.IsUse=="Y")?.ComVal??0;
-            Text("PlayerLevel",playerHeader,"Lv."+level,253,140,160,45,32,Yellow,TextAlignmentOptions.MidlineLeft);
-            AttendancePaper("LevelTrack",playerHeader,253,190,400,17,new Color(.02f,.15f,.1f),Color.clear,8);
+            PlayerActionFace("LevelBadge",playerHeader,230,120,145,43,true);
+            Text("PlayerLevel",playerHeader,"Lv."+level,230,120,145,43,30,Color.black);
+            AttendancePaper("LevelTrack",playerHeader,400,125,500,30,PlayerNavy,PlayerCyan,15,2);
             float fill=target>0?Mathf.Clamp01((float)progress/target):0;
-            if(fill>0)AttendancePaper("LevelFill",playerHeader,253,190,400*fill,17,Yellow,Color.clear,8);
-            Text("LevelProgress",playerHeader,target>0?$"{progress:N0} / {target:N0}":$"{progress:N0} / —",671,177,230,38,24,PlayerCream,TextAlignmentOptions.MidlineLeft,true);
-            Text("LevelRemaining",playerHeader,target>0?$"다음 레벨까지 {Math.Max(0,target-progress):N0}":"레벨 진도 기준 확인 중",253,212,650,27,19,PlayerCream,TextAlignmentOptions.MidlineLeft);
-            Box("HeaderDivider",playerHeader,958,81,1.5f,145,new Color(.9f,.84f,.62f,.6f));
-            Art("PrizeIcon",playerHeader,Resources.Load<Texture2D>("Gameplay/level-up-Coin"),1003,105,57,52);
-            Text("PrizeHeading",playerHeader,"총획득상금",1078,95,350,42,28,PlayerCream,TextAlignmentOptions.MidlineLeft);
-            Text("TotalPrize",playerHeader,playerInformation?.TotalPrize.ToString("N0")??"—",1003,151,455,65,49,Yellow,TextAlignmentOptions.MidlineLeft,true);
+            Node("LevelFill",playerHeader,404,129,492*fill,22).gameObject.AddComponent<PlayerHeaderProgress>().raycastTarget=false;
+            Box("HeaderDivider",playerHeader,958,30,1.5f,145,PlayerCyan);
+            Art("PrizeIcon",playerHeader,Resources.Load<Texture2D>("Gameplay/level-up-Coin"),1003,45,57,52);
+            Text("PrizeHeading",playerHeader,"총 획득 상금",1078,35,350,42,28,PlayerInk,TextAlignmentOptions.MidlineLeft);
+            Text("TotalPrize",playerHeader,playerInformation?.TotalPrize.ToString("N0")??"—",1003,100,510,65,49,Yellow,TextAlignmentOptions.MidlineLeft,true);
         }
         void DrawPlayerRecords()
         {
@@ -144,13 +139,13 @@ namespace Assets.Scripts.Sight.Surface.Consist
             string[] titles={"전체 전적","3구 전적","4구 전적"};
             var records=new[]{playerInformation?.Total,playerInformation?.ThreeBall,playerInformation?.FourBall};
             for(int i=0;i<3;i++){
-                float x=i*477;
-                if(i>0)Box("RecordDivider",playerRecords,x-15,3,1,113,PlayerLine);
-                Text("RecordTitle"+i,playerRecords,titles[i],x,0,445,31,26,AttendanceInk);
-                Text("RecordRate"+i,playerRecords,records[i]==null?"—":records[i].WinRate.ToString("F1")+"%",x,24,445,64,46,PlayerGreen,autoSize:true);
-                Text("RecordSummary"+i,playerRecords,records[i]==null?"기록 확인 중":$"{records[i].Wins:N0}승 {records[i].Losses:N0}패 {records[i].Draws:N0}무",x,88,445,34,23,AttendanceInk,TextAlignmentOptions.Center,true);
+                float x=i*529;
+                PlayerPanel("RecordFrame"+i,playerRecords,x,0,514,157);
+                Text("RecordTitle"+i,playerRecords,titles[i],x+12,12,490,31,26,PlayerInk);
+                Text("RecordRate"+i,playerRecords,records[i]==null?"—":records[i].WinRate.ToString("F1")+"%",x+12,43,490,64,46,Color.white,autoSize:true);
+                Text("RecordSummary"+i,playerRecords,records[i]==null?"기록 확인 중":$"{records[i].Wins:N0}승 {records[i].Losses:N0}패 {records[i].Draws:N0}무",x+12,112,490,34,23,PlayerInk,TextAlignmentOptions.Center,true);
             }
-            Box("RecordRule",playerRecords,0,124,1430,1,PlayerLine);
+
         }
     }
 }

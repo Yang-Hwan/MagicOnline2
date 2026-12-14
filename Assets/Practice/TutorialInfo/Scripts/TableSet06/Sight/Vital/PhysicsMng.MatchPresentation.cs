@@ -58,6 +58,38 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         RectTransform matchReplayOperations, matchReplayList;
         Button matchReplayOperationsToggle, matchReplayListToggle, matchReplayJumpToggle;
         bool matchReplayOperationsShown = true, matchReplayListShown, matchReplayJumpShown;
+        Assets.Scripts.Sight.Surface.Pavilion.InningScoreView individualReplayLayout;
+        Button individualReplayExit;
+        readonly Vector3[] replayActionCorners=new Vector3[4];
+
+        void LayoutIndividualReplayActions()
+        {
+            if(!individualReplayLayout)individualReplayLayout=Assets.Scripts.Sight.Surface.Pavilion.InningScoreView.RecordingSource(gameObject.scene);
+            if(individualReplayLayout){
+                var top=individualReplayLayout.ReplayActionTop;
+                top.GetWorldCorners(replayActionCorners);
+                var a=replayPanel.InverseTransformPoint(replayActionCorners[0]);
+                var b=replayPanel.InverseTransformPoint(replayActionCorners[2]);
+                var size=new Vector2(Mathf.Abs(b.x-a.x),Mathf.Abs(b.y-a.y));
+                var center=(a+b)*.5f;
+                PlaceReplayControl(matchReplayOperationsToggle.transform,replayPanel,center,size);
+                PlaceReplayControl(matchReplayListToggle.transform,replayPanel,new Vector2(center.x,center.y-size.y*(1+8f/94)),size);
+                PlaceReplayControl(matchReplayJumpToggle.transform,replayPanel,new Vector2(center.x,center.y-size.y*(1+8f/94)*2),size);
+            }
+            if(!individualReplayExit){
+                foreach(var root in gameObject.scene.GetRootGameObjects()){
+                    var panel=root.GetComponentInChildren<Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface.PnlMatch>(true);
+                    if(!panel)continue;
+                    var original=panel.transform.Find("BtnMatchEnd");if(!original)continue;
+                    individualReplayExit=original.GetComponent<Button>();
+                    var canvas=original.GetComponent<Canvas>();if(!canvas)canvas=original.gameObject.AddComponent<Canvas>();
+                    canvas.overrideSorting=true;canvas.sortingOrder=32002;
+                    if(!original.GetComponent<GraphicRaycaster>())original.gameObject.AddComponent<GraphicRaycaster>();
+                    break;
+                }
+            }
+            if(individualReplayExit){individualReplayExit.gameObject.SetActive(true);individualReplayExit.interactable=true;if(individualReplayExit.targetGraphic)individualReplayExit.targetGraphic.enabled=true;}
+        }
 
         RectTransform ReplaySection(string name, Vector2 size)
         {
@@ -94,10 +126,11 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 matchReplayOperations = ReplaySection("Match Replay Operations", new Vector2(1200, 76));
                 matchReplayOperations.anchorMin = matchReplayOperations.anchorMax = new Vector2(.5f, 0);
                 matchReplayOperations.anchoredPosition = new Vector2(0, 48);
-                matchReplayList = ReplaySection("Match Replay List", new Vector2(IsMatchReplayBrowser ? 730 : 1070, 224));
+                matchReplayList = ReplaySection("Match Replay List", new Vector2(1070, 224));
                 matchReplayList.anchorMin = matchReplayList.anchorMax = new Vector2(1, 1);
                 matchReplayList.pivot = new Vector2(1, 1);
                 matchReplayList.anchoredPosition = new Vector2(-140, -178);
+                PositionIndividualReplayList();
                 // Existing folder/slot widgets keep their bindings and relative layout.
                 var children = new System.Collections.Generic.List<Transform>();
                 foreach (Transform child in replayPanel) children.Add(child);
@@ -125,7 +158,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 matchReplayTitleLabel.gameObject.SetActive(false);
                 PlaceReplayControl(replayTitle.transform,matchReplayList,new Vector2(-173,44),new Vector2(300,32));
                 PlaceReplayControl(replayInfo.transform,matchReplayList,new Vector2(165,44),new Vector2(340,32));
-                if(!IsMatchReplayBrowser) {
+                if(IsReplayBrowser) {
                     PlaceReplayControl(matchReplayHeading.transform,matchReplayList,new Vector2(-390,88),new Vector2(220,38));
                     PlaceReplayControl(replayFolderScroll.transform,matchReplayList,new Vector2(-2.5f,88),new Vector2(525,32));
                     PlaceReplayControl(replayFolderAdd.transform,matchReplayList,new Vector2(305,88),new Vector2(70,32));
@@ -153,10 +186,10 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 replaySpeedText.color=new Color(.96f,.94f,.84f);
                 matchReplayProgressLabel.color=new Color(.96f,.94f,.84f);matchReplayProgressLabel.fontSize=20;
 
-                if(!IsMatchReplayBrowser) {
+                if(IsReplayBrowser) {
                     // The list layout replaces the old left-edge handle. Make the
                     // visible heading itself the hit area, separate from folder controls.
-                    matchReplayHeading.text="··· 개별 리플레이 ···";
+                    matchReplayHeading.text=IsMatchReplayBrowser?"··· 시합 리플레이 ···":"··· 개별 리플레이 ···";
                     matchReplayHeading.enableAutoSizing=true;
                     matchReplayHeading.fontSizeMin=16;matchReplayHeading.fontSizeMax=24;
                     matchReplayHeading.alignment=TMPro.TextAlignmentOptions.Center;
@@ -173,10 +206,12 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 matchReplayOperationsToggle = ReplayButton("Match Replay Operations Toggle", "작동", 0, () => { matchReplayOperationsShown = !matchReplayOperationsShown; RefreshMatchReplayPanels(); });
                 matchReplayListToggle = ReplayButton("Match Replay List Toggle", "목록", 0, () => {
                     matchReplayListShown = !matchReplayListShown;
+                    if(matchReplayListShown)matchReplayJumpShown=false;
+                    if(matchReplayListShown)PositionIndividualReplayList();
                     if (!matchReplayListShown && replayFolderDialog) replayFolderDialog.SetActive(false);
                     RefreshMatchReplayPanels();
                 });
-                matchReplayJumpToggle = ReplayButton("Match Replay Jump Toggle", "점프", 0, () => { matchReplayJumpShown = !matchReplayJumpShown; RefreshMatchReplayPanels(); });
+                matchReplayJumpToggle = ReplayButton("Match Replay Jump Toggle", "점프", 0, () => { matchReplayJumpShown = !matchReplayJumpShown; if(matchReplayJumpShown){matchReplayListShown=false;if(replayFolderDialog)replayFolderDialog.SetActive(false);} RefreshMatchReplayPanels(); });
                 var toggles = new[] { matchReplayOperationsToggle, matchReplayListToggle, matchReplayJumpToggle };
                 for (int i = 0; i < toggles.Length; i++)
                 {
@@ -191,7 +226,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 }
             }
             matchReplayJumpToggle.gameObject.SetActive(IsMatchReplayBrowser);
-            if (!IsMatchReplayBrowser) UpdateStageReplaySlotLayout();
+            UpdateStageReplaySlotLayout();
             replayPanel.gameObject.SetActive(true);
             replayExit.gameObject.SetActive(true); replayExit.interactable = true;
             replayExit.GetComponentInChildren<TMPro.TMP_Text>(true).text = "‹  나감";
@@ -200,7 +235,15 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             var exitRect = (RectTransform)replayExit.transform;
             exitRect.anchorMin = exitRect.anchorMax = new Vector2(0, 1);
             exitRect.anchoredPosition = new Vector2(72, -56);
+            replayExit.gameObject.SetActive(false);LayoutIndividualReplayActions();
             RefreshMatchReplayPanels();
+        }
+        void PositionIndividualReplayList()
+        {
+            if(!matchReplayList)return;
+            matchReplayList.anchorMin=matchReplayList.anchorMax=new Vector2(.5f,1);
+            matchReplayList.pivot=new Vector2(.5f,1);
+            matchReplayList.anchoredPosition=new Vector2(0,-12);
         }
         void RefreshMatchReplayPanels()
         {
@@ -215,7 +258,10 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             matchReplayJumpToggle.interactable = replayInningView != null;
             var buttons = new[] { matchReplayOperationsToggle, matchReplayListToggle, matchReplayJumpToggle };
             var selected = new[] { matchReplayOperationsShown, matchReplayListShown, matchReplayJumpShown && replayInningView != null };
-            for (int i = 0; i < buttons.Length; i++) ReplayChrome.Apply(buttons[i].gameObject, selected[i] ? ReplayChromeGraphic.Finish.Emerald : ReplayChromeGraphic.Finish.Charcoal);
+            for (int i = 0; i < buttons.Length; i++) {
+                if(i<2)ReplayActionButton.Apply(buttons[i],i,selected[i]);
+                else ReplayActionButton.ApplyJump(buttons[i],selected[i]);
+            }
             ReplayChrome.Apply(replayPlay.gameObject,ReplayChromeGraphic.Finish.Emerald);
             replayPlayText.text = replayPlaying ? "Ⅱ  일시정지" : "▶  재생";
             replayNext.GetComponentInChildren<TMPro.TMP_Text>(true).text="›  다음";
@@ -309,6 +355,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             if (!raycaster) raycaster = replayPanel.gameObject.AddComponent<GraphicRaycaster>();
             raycaster.enabled = true;
         }
+        MatchReplayAudio replayAudio;
         void BeginRecordedPresentation()
         {
             if(replayPresentation==null||replayDisplay!=null||replayStateDisplay!=null)return;
@@ -318,6 +365,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             replayPresentationCamera=InputOutput.usedCamera?InputOutput.usedCamera:Camera.main;
             replayViewport=GameplayViewport.For(replayPresentationCamera);
             if(replayPresentationCamera){replaySavedView=MatchReplayPresentation.View.Capture(replayPresentationCamera);replaySavedAspect=replayPresentationCamera.aspect;}
+            replayAudio=new MatchReplayAudio(transform,replayPresentation);
             BuildMatchReplayEnvironment();
             BuildReplayInnings();
             ApplyRecordedPresentation();
@@ -337,6 +385,6 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             if(replayViewport)replayViewport.Apply();
             replayStateDisplay?.InterpolateMotion(ReplayFrameIndex, replayRenderBlend);
         }
-        void StopRecordedPresentation(){if(replayTableBackground)replayTableBackground.sprite=replayOriginalTable;replayTableBackground=null;replayOriginalTable=null;replayTableKey=null;matchTrailShots.Clear();matchTrailPoints.Clear();matchTrailStart=-1;if(replayInningRoot)Destroy(replayInningRoot.gameObject);replayInningRoot=null;replayInningView=null;replayInnings=null;replayDisplay?.Dispose();replayDisplay=null;replayStateDisplay?.Dispose();replayStateDisplay=null;if(replayPresentationCamera){replaySavedView.Apply(replayPresentationCamera);replayPresentationCamera.aspect=replaySavedAspect;}replayPresentationCamera=null;if(replayViewport)replayViewport.ClearReplayView();replayViewport=null;}
+        void StopRecordedPresentation(){replayAudio?.Dispose();replayAudio=null;if(replayTableBackground)replayTableBackground.sprite=replayOriginalTable;replayTableBackground=null;replayOriginalTable=null;replayTableKey=null;matchTrailShots.Clear();matchTrailPoints.Clear();matchTrailStart=-1;if(replayInningRoot)Destroy(replayInningRoot.gameObject);replayInningRoot=null;replayInningView=null;replayInnings=null;replayDisplay?.Dispose();replayDisplay=null;replayStateDisplay?.Dispose();replayStateDisplay=null;if(replayPresentationCamera){replaySavedView.Apply(replayPresentationCamera);replayPresentationCamera.aspect=replaySavedAspect;}replayPresentationCamera=null;if(replayViewport)replayViewport.ClearReplayView();replayViewport=null;}
     }
 }

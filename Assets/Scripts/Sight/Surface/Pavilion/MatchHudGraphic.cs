@@ -280,7 +280,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();if(!view)return;mesh=vh;
-            TurnRim(0,view.TurnBlend);TurnRim(1,1-view.TurnBlend);
+            if(view.ActiveSide>=0){TurnRim(0,view.TurnBlend);TurnRim(1,1-view.TurnBlend);}
             Gauge(0);Gauge(1);ScoreRail(0);ScoreRail(1);
             if(view.ShowLevels){Badge(101,141,65,29);Badge(1370,141,65,29);}
             Coin(221,31);Coin(1338,31);

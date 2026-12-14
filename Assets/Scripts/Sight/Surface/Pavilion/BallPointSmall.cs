@@ -15,6 +15,12 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         PhysicsMng physics;
         ShotCtrl shot;
         bool wasMoving;
+        Button pointButton;
+        bool CanEditAim()
+        {
+            if(!shot)shot=FindAnyObjectByType<ShotCtrl>();
+            return shot && shot.CanEditCueAim;
+        }
 
         public void ResetForTurn(ShotCtrl controller)
         {
@@ -28,6 +34,8 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
 
         private void LateUpdate()
         {
+            bool allowed=CanEditAim();
+            if(pointButton)pointButton.interactable=allowed;
             // Repair a leftover sibling backdrop without affecting an open selector.
             if (blindBack && blindBack.activeSelf && pointBig && !pointBig.activeInHierarchy)
                 blindBack.SetActive(false);
@@ -46,11 +54,13 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
 
         private void Awake()
         {
+            Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital.CuePointGuide.InstallSmall((RectTransform)transform);
             blindBack = transform.parent.Find("BlindBack").gameObject;
             pointBig = transform.parent.Find("PointBig").gameObject;
             bigBallFrm = pointBig.transform.Find("BallFrm").GetComponent<RectTransform>();
 
-            GetComponent<Button>().onClick.AddListener(pointBigOpen_Click);
+            pointButton=GetComponent<Button>();
+            pointButton.onClick.AddListener(pointBigOpen_Click);
             point = transform.Find("Point").GetComponent<RectTransform>();
             float bc = bigBallFrm.sizeDelta.x;
             float tc = this.GetComponent<RectTransform>().sizeDelta.x;
@@ -62,6 +72,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
 
         void pointBigOpen_Click()
         {
+            if(!CanEditAim())return;
             blindBack.SetActive(true);
             pointBig.SetActive(true);
             pointBig.GetComponent<Assets.Scripts.Often.CueAimPopup>()?.ShowMode(false);

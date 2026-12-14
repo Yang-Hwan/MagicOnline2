@@ -20,7 +20,6 @@ namespace Assets.Scripts.Often
         RectTransform overlay, title;
         RawImage artwork;
         RectMask2D reveal;
-        MatchPhaseShards shards;
 
         public static void BeginMatch(GameObject panel)
         {
@@ -86,9 +85,6 @@ namespace Assets.Scripts.Often
             art.transform.SetParent(mask.transform, false);
             artwork = art.GetComponent<RawImage>(); artwork.raycastTarget = false;
             title = artwork.rectTransform;
-            var particles = new GameObject("Gold Fragments", typeof(RectTransform), typeof(MatchPhaseShards));
-            particles.transform.SetParent(overlay, false);
-            shards = particles.GetComponent<MatchPhaseShards>(); shards.raycastTarget = false;
         }
         IEnumerator Animate(string asset, float duration, SoundCue sound, int kind, double at, Func<double> clock)
         {
@@ -126,10 +122,9 @@ namespace Assets.Scripts.Often
                 title.anchoredPosition = new Vector2(x, -overlay.rect.height * .025f);
                 title.localScale = Vector3.one * scale;
                 artwork.color = new Color(1, 1, 1, Mathf.Clamp01(alpha));
-                shards.Sample(-1, width);
                 yield return null;
             }
-            artwork.color = Color.clear; shards.Sample(-1, width);
+            artwork.color = Color.clear;
         }
         static float Ease(float t) { t = Mathf.Clamp01(t); return 1 - (1-t)*(1-t)*(1-t); }
         void OnDisable()
@@ -137,29 +132,6 @@ namespace Assets.Scripts.Often
             StopAllCoroutines(); opening = null; waiting = playing = false;
             if (overlay) overlay.gameObject.SetActive(false);
             if (active == this) active = null;
-        }
-    }
-
-    public sealed class MatchPhaseShards : MaskableGraphic
-    {
-        float age = -1, width;
-        public void Sample(float time, float span) { age = time; width = span; SetVerticesDirty(); }
-        protected override void OnPopulateMesh(VertexHelper mesh)
-        {
-            mesh.Clear(); if (age < 0 || age > .48f) return;
-            for (int i = 0; i < 8; i++)
-            {
-                float angle = (i * 47 + 18) * Mathf.Deg2Rad;
-                var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-                var center = Vector2.Scale(direction, new Vector2(width * .36f + age * 110, width * .11f + age * 75));
-                var side = new Vector2(-direction.y, direction.x) * (3 + i % 3);
-                Color tint = new Color(1, .72f + (i % 2) * .16f, .16f, 1 - age / .48f);
-                int n = mesh.currentVertCount;
-                mesh.AddVert(center + direction * 12, tint, Vector2.zero);
-                mesh.AddVert(center - direction * 5 + side, tint, Vector2.zero);
-                mesh.AddVert(center - direction * 5 - side, tint, Vector2.zero);
-                mesh.AddTriangle(n, n + 1, n + 2);
-            }
         }
     }
 }

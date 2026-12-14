@@ -10,7 +10,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
     public partial class PhysicsMng
     {
         public const int ReplaySlotCount = 30;
-        const int MatchReplaySlotCount = 20;
+        const int MatchReplaySlotCount = Assets.Scripts.Often.MatchReplayArchive.SlotCount;
         const int MaximumReplaySlots = 100;
         public int ActiveReplaySlotCount => IsMatchReplayLayout ? MatchReplaySlotCount : selectedReplayFolder == StageReplayFolderId ? MaximumReplaySlots : ReplaySlotCount;
         const int ReplaySlotsPerRow = 10;
@@ -432,7 +432,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                     int slot = i;
                     var button = ReplayButton($"Replay Slot {i + 1:00}", $"{i + 1:00}", 0, () => SelectReplaySlot(slot));
                     float rowY = matchArchiveSaveMode ? 32 : 6;
-                    float rowGap = IsMatchReplayBrowser ? 42 : 42;
+                    float rowGap = matchArchiveSaveMode ? 36 : 42;
                     var rect = (RectTransform)button.transform; rect.anchoredPosition = new Vector2(-300 + (i % ReplaySlotsPerRow) * 68, rowY - (i / ReplaySlotsPerRow) * rowGap); rect.sizeDelta = new Vector2(60, 34);
                     button.GetComponentInChildren<TMP_Text>().rectTransform.sizeDelta = rect.sizeDelta;
                     replaySlotButtons[i] = button;
@@ -452,7 +452,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             }
             UpdateReplayTitle();
             UpdateReplayFolders();
-            if (!IsMatchReplayLayout) UpdateStageReplaySlotLayout();
+            if (!IsMatchReplayLayout || IsMatchReplayBrowser) UpdateStageReplaySlotLayout();
             replayLoad.gameObject.SetActive(PracticeToolsVisible && !matchArchiveSaveMode); replayLoad.interactable = ReplaySlotReady;
             replaySave.gameObject.SetActive(!replayLoadMode);
             replaySave.interactable = (matchArchiveSaveMode ? OnlineAdapter != null && OnlineAdapter.CanSaveMatchReplay : CanReplayShot) && selectedReplaySlot >= 0;

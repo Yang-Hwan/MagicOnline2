@@ -17,6 +17,14 @@ namespace Assets.Scripts.Prack.BackSys
         public static BackendGame Instance => instance;
         public UserMainData UserMainData { get; private set; } = new UserMainData();
         readonly Dictionary<string, UserMainData> players = new Dictionary<string, UserMainData>();
+        internal void ResetAccount()
+        {
+            players.Clear();
+            UserMainData=new UserMainData();
+            bustNoticeOwner=null;
+            pendingBustNotice=null;
+            UserInfo.userInfo=new UserInfoData();
+        }
         public async Task LoadAsync()
         {
             string owner = GameApiClient.UserId;

@@ -192,17 +192,21 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
             }
             else
             {
-                if (PracticeSceneFlow.Configuration.Execution == Assets.Scripts.Often.MatchExecutionMode.LocalPractice &&
+                if (PracticeSceneFlow.Configuration.Execution == Assets.Scripts.Often.MatchExecutionMode.Replay ||
+                    PracticeSceneFlow.Configuration.Execution == Assets.Scripts.Often.MatchExecutionMode.LocalPractice &&
                     (PracticeSceneFlow.SelectedMode == PracticeSceneFlow.Mode.ThreeBall || PracticeSceneFlow.SelectedMode == PracticeSceneFlow.Mode.FourBall))
                 {
                     inningTimerBar.transform.parent.parent.gameObject.SetActive(false);
                     practiceHud = MatchHudView.Install(transform,true);
+                    if(PracticeSceneFlow.Configuration.Execution==Assets.Scripts.Often.MatchExecutionMode.Replay)practiceHud.ClearTurn();
                 }
-                if(PracticeSceneFlow.Configuration.Execution!=Assets.Scripts.Often.MatchExecutionMode.Replay)
+                {
                     inningScores=Assets.Scripts.Sight.Surface.Pavilion.InningScoreView.Install(transform,
                         ()=>PoolCoach.Instance.InningScores,
                         seat=>PoolPlayer.players!=null && seat<PoolPlayer.players.Length?PoolPlayer.players[seat].name:"선수",
                         ()=>PoolCoach.Instance.Configuration.LocalSeat);
+                    if(PracticeSceneFlow.Configuration.Execution==Assets.Scripts.Often.MatchExecutionMode.Replay){var anchor=inningScores.ReplayActionTop;}
+                }
                 gameObject.AddComponent<Assets.Scripts.Sight.Surface.Pavilion.PracticeStoryPreview>();
             }
             BindRuntimeEvents();
@@ -505,7 +509,10 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
 
         void PoolCoach_OnSetActivePlayer(int playerId)
         {
-            if(practiceHud) practiceHud.SetTurn(playerId);
+            if(practiceHud) {
+                if(PracticeSceneFlow.Configuration.Execution==Assets.Scripts.Often.MatchExecutionMode.Replay)practiceHud.ClearTurn();
+                else practiceHud.SetTurn(playerId);
+            }
             RefreshPracticeScoreboard();
             //Debug.Log($"PoolCoach_OnSetActivePlayer : {playerId}");
             if(playerId == 0)
@@ -522,7 +529,10 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
 
         void PoolCoach_OnUpdateTime(float timeProc)
         {
-            if(practiceHud) practiceHud.SetTime(timeProc,PoolCoach.Instance.maxPlayTime,PoolCoach.Instance.calculateTime);
+            if(practiceHud) {
+                if(PracticeSceneFlow.Configuration.Execution==Assets.Scripts.Often.MatchExecutionMode.Replay)practiceHud.ClearTurn();
+                else practiceHud.SetTime(timeProc,PoolCoach.Instance.maxPlayTime,PoolCoach.Instance.calculateTime);
+            }
             if (!PoolCoach.Instance.isRulePractice)
                 DisplayClock(Mathf.CeilToInt(PoolCoach.Instance.maxPlayTime * (1f - Mathf.Clamp01(timeProc))));
             float ing = Mathf.Lerp(inningWidthMax, 0, timeProc);
@@ -541,6 +551,10 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
 
         void btnMatchEnd_Click()
         {
+            if(PracticeSceneFlow.SelectedMode==PracticeSceneFlow.Mode.Replay || PracticeSceneFlow.SelectedMode==PracticeSceneFlow.Mode.MatchReplay){
+                if(physicsManager)physicsManager.ExitPracticeReplay();
+                PracticeSceneFlow.ReturnToMenu();return;
+            }
             Assets.Scripts.Sight.Surface.Pavilion.MatchMenuView.Open(transform,Assets.Scripts.Often.PracticeSceneFlow.ReturnToMenu,()=>{
                 var config=PoolCoach.Instance.Configuration;
                 // Both seats are controlled by the user in solo practice.

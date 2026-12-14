@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -33,7 +33,7 @@ namespace Assets.Scripts.Often
         public static void Play(GameObject actor, AudioClip clip)
         {
             if (!actor || !actor.activeInHierarchy || !clip) return;
-            if(clip.loadState!=AudioDataLoadState.Loaded) {
+            if(clip.loadState!=AudioDataLoadState.Loaded && !MatchReplayRecorder.IsRecording) {
                 if(clip.loadState==AudioDataLoadState.Unloaded)clip.LoadAudioData();
                 return;
             }
@@ -51,8 +51,9 @@ namespace Assets.Scripts.Often
             player.PlaybackCount=0;
             player.voice.clip = clip;
             player.voice.pitch = 1; // Preserve the authored two/three-hit timing.
-            player.voice.volume = GameAudio.GameVolume * .55f;
-            player.voice.Play();
+            player.voice.volume = GameAudio.Muted || !Application.isFocused ? 0 : GameAudio.GameVolume * .55f;
+            if(!GameAudio.Muted && Application.isFocused)player.voice.Play();
+            MatchReplayRecorder.RecordAudio(clip.name,.55f);
             player.PlaybackCount++;
             if(clip.name=="s5_4")player.repeatAt=AudioSettings.dspTime+2;
         }
@@ -78,16 +79,17 @@ namespace Assets.Scripts.Often
         void OnEnable() => active.Add(this);
         void OnDisable() { Stop(); active.Remove(this); }
         void OnDestroy() => active.Remove(this);
-        void OnApplicationFocus(bool focused) { if (!focused) Stop(); }
-        void OnApplicationPause(bool paused) { if (paused) Stop(); }
+        void OnApplicationFocus(bool focused) { if (!focused) { if(MatchReplayRecorder.IsRecording){if(voice)voice.Stop();}else Stop(); } }
+        void OnApplicationPause(bool paused) { if (paused && !MatchReplayRecorder.IsRecording) Stop(); }
         void Update()
         {
             if (!voice || (!voice.isPlaying && repeatAt<0)) return;
-            if (GameAudio.Muted || !Application.isFocused) { Stop();return; }
-            voice.volume = GameAudio.GameVolume * .55f;
+            if ((GameAudio.Muted || !Application.isFocused) && !MatchReplayRecorder.IsRecording) { Stop();return; }
+            voice.volume = GameAudio.Muted || !Application.isFocused ? 0 : GameAudio.GameVolume * .55f;
             if(repeatAt>=0 && AudioSettings.dspTime>=repeatAt) {
                 repeatAt=-1; // One repeat only; replay/Hide/disable cancels the pending call.
-                voice.Play();PlaybackCount++;
+                if(!GameAudio.Muted && Application.isFocused)voice.Play();PlaybackCount++;
+                MatchReplayRecorder.RecordAudio(voice.clip.name,.55f);
             }
         }
     }

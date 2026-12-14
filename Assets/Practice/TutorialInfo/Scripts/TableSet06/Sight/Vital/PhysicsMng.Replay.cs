@@ -2,6 +2,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using Assets.Scripts.Often;
 
 namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
 {
@@ -337,7 +338,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             if (replaySlotButtons != null) for (int i = 0; i < replaySlotButtons.Length; i++)
             {
                 var rect = (RectTransform)replaySlotButtons[i].transform;
-                rect.anchoredPosition = new Vector2(-300 + (i % ReplaySlotsPerRow) * 68, 32 - (i / ReplaySlotsPerRow) * 42);
+                rect.anchoredPosition = new Vector2(-300 + (i % ReplaySlotsPerRow) * 68, 32 - (i / ReplaySlotsPerRow) * 36);
             }
             if (!matchReplayTitleLabel)
             {
@@ -479,6 +480,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 ApplyReplayFrame(replayFrames[ReplayFrameIndex], span > 0 ? replayClock / span : 0);
                 if (ReplayFrameIndex == replayFrames.Count - 1) replayPlaying = false;
             }
+            if(replayAudio!=null && replayFrames.Count>0)replayAudio.Tick(replayFrames[ReplayFrameIndex].time+replayClock,IsPracticeReplay&&replayPlaying,IsReplayBrowser?replaySpeeds[replaySpeedIndex]:1f);
             replayPlay.interactable = replayNext.interactable = replayReset.interactable = CanReplayShot;
             replayExit.interactable = replaySavePanelOpen || replayDisplay!=null;
             replayExit.gameObject.SetActive(replayDisplay!=null);
@@ -498,6 +500,57 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 replaySpeedText.text = $"{replaySpeeds[replaySpeedIndex]:0.#}×";
                 UpdateMatchReplayControls();
             }
+            else if (IsLocalPractice && !matchArchiveSaveMode) UpdatePracticeSaveWindow();
+        }
+        bool practiceSaveWindowStyled;
+        void UpdatePracticeSaveWindow()
+        {
+            replayPlay.gameObject.SetActive(false);
+            replayNext.gameObject.SetActive(false);
+            replayReset.gameObject.SetActive(false);
+            replayExit.gameObject.SetActive(false);
+            if (!practiceSaveWindowStyled)
+            {
+                practiceSaveWindowStyled = true;
+                EnsureReplayControlCanvas();
+                ReplayChrome.Apply(replayPanel.gameObject, ReplayChromeGraphic.Finish.Charcoal, true);
+                PlaceReplayControl(replayDragHeader, replayPanel, new Vector2(-390,88), new Vector2(220,38));
+                replayDragHeader.GetComponent<Image>().color = Color.clear;
+                var heading = replayDragHeader.GetComponentInChildren<TMP_Text>(true);
+                heading.text = "··· 리플레이 저장 ···";
+                heading.fontSize = 24; heading.fontStyle = FontStyles.Bold;
+                heading.color = new Color(.96f,.94f,.84f);
+                heading.enableAutoSizing = true; heading.fontSizeMin = 16; heading.fontSizeMax = 24;
+                replayDragHeader.GetComponent<Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface.ReplayPanelDrag>().Initialize(replayPanel,.82f);
+                PlaceReplayControl(replayFolderScroll.transform,replayPanel,new Vector2(-2.5f,88),new Vector2(525,32));
+                replayFolderScroll.GetComponent<Image>().color = Color.clear;
+                PlaceReplayControl(replayFolderAdd.transform,replayPanel,new Vector2(305,88),new Vector2(70,32));
+                PlaceReplayControl(replayFolderDelete.transform,replayPanel,new Vector2(385,88),new Vector2(70,32));
+                if(replayFolderRename) PlaceReplayControl(replayFolderRename.transform,replayPanel,new Vector2(465,88),new Vector2(70,32));
+                foreach(var button in new[]{replayFolderAdd,replayFolderDelete,replayFolderRename})
+                    if(button) ReplayChrome.Apply(button.gameObject);
+                PlaceReplayControl(replayTitle.transform,replayPanel,new Vector2(-285,44),new Vector2(440,32));
+                replayTitle.targetGraphic = ReplayChrome.Apply(replayTitle.gameObject);
+                if(replayTitle.textComponent) replayTitle.textComponent.color = new Color(.96f,.94f,.84f);
+                PlaceReplayControl(replayInfo.transform,replayPanel,new Vector2(220,44),new Vector2(550,32));
+                replayInfo.color = new Color(.8f,.8f,.73f);
+                PlaceReplayControl(replaySave.transform,replayPanel,new Vector2(-438,-80),new Vector2(124,38));
+                ReplayChrome.Apply(replaySave.gameObject,ReplayChromeGraphic.Finish.Emerald);
+                RefreshReplayFolderButtons();
+            }
+            if(stageReplayHint)
+            {
+                stageReplayHint.rectTransform.anchoredPosition = new Vector2(180,-80);
+                stageReplayHint.rectTransform.sizeDelta = new Vector2(640,32);
+                stageReplayHint.alignment = TextAlignmentOptions.MidlineRight;
+                stageReplayHint.text = "저장할 슬롯을 선택하세요";
+            }
+            if(string.IsNullOrEmpty(replaySlotMessage) && !recordingShot && !IsPracticeReplay)
+                replayInfo.text = CanReplayShot ? "직전 샷 기록 · 슬롯 선택 후 저장" : "샷을 마친 후 저장할 수 있습니다";
+            for(int i=0;i<replaySlotButtons.Length;i++)
+                ReplayChrome.Apply(replaySlotButtons[i].gameObject,i==selectedReplaySlot ? ReplayChromeGraphic.Finish.Amber : replaySlotFilled[i] ? ReplayChromeGraphic.Finish.Emerald : ReplayChromeGraphic.Finish.Charcoal);
+            foreach(var folder in replayFolderButtons)
+                ReplayChrome.Apply(folder.gameObject,folder.name=="Replay Folder "+selectedReplayFolder ? ReplayChromeGraphic.Finish.Emerald : ReplayChromeGraphic.Finish.Charcoal);
         }
         TMP_Text CreateReplayControlLabel(string value, Vector2 position, Vector2 size)
         {

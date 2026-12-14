@@ -111,6 +111,10 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                 await BackendGame.Instance.LoadAsync();
                 if (!this || !isActiveAndEnabled || version != outcomeVersion ||
                     history.LastMatchId != id || leavingOutcome) return;
+                if (NetworkManager.TryGetExistingNetwork(out var network) && network is PunNetwork pun &&
+                    pun.LegacyMatchId == id && pun.ConfirmedResultText == "경기 결과 확인 중" &&
+                    PnlMatch.ApplyConfirmedResult(pun, id, state))
+                    txtResult.text = pun.ConfirmedResultText;
                 long balance = BackendGame.Instance.UserMainData.Coin;
                 if (balance <= 0 || balance < state.Rules.EntryCoin)
                 {

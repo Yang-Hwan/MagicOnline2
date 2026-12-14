@@ -62,14 +62,20 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             bool visible=value>=0 && !covered && !Assets.Scripts.Often.ModalBackdrop.BlocksGameplayInput;
             heldLabel.gameObject.SetActive(visible);
             if(!visible)return;
-            heldLabel.text=Mathf.Clamp(value,0,100).ToString();
-            heldLabel.color=Color.white;
-            Color color=DigitColor(value);
-            heldLabel.enableVertexGradient=true;
-            heldLabel.colorGradient=new VertexGradient(Color.Lerp(color,Color.white,.12f),Color.Lerp(color,Color.white,.12f),color,color);
+            ApplyHeldDigits(heldLabel,value);
             heldLabel.fontSize=48*uiScale;
-            heldLabel.characterSpacing=-2;
             Place(heldLabel.rectTransform,panel.anchoredPosition.x-12*uiScale,capTop+8*uiScale,112*uiScale,58*uiScale);
+        }
+        public static void ApplyHeldDigits(TMP_Text label,int value)
+        {
+            value=Mathf.Clamp(value,0,100);
+            label.text=value.ToString();
+            label.color=Color.white;
+            Color color=DigitColor(value), highlight=Color.Lerp(color,Color.white,.12f);
+            label.enableVertexGradient=true;
+            label.colorGradient=new VertexGradient(highlight,highlight,color,color);
+            label.characterSpacing=-2;
+            label.extraPadding=true;
         }
         public bool IsCovered => opponentTurn?.Invoke()==true;
         Transform power,follow,space;

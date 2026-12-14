@@ -12,6 +12,11 @@ namespace Assets.Scripts.Exert.BackSys
         public List<AttendanceData> AttendanceGiveDatas = new List<AttendanceData>();
         [Serializable] sealed class Reply { public long StTs, EnTs; public string DtInfo; public AttendanceData[] Rows; }
         UserAttendanceTermData term = new UserAttendanceTermData();
+        internal void ResetAccount()
+        {
+            term=new UserAttendanceTermData();
+            AttendanceGiveDatas=new List<AttendanceData>();
+        }
         public async Task LoadAsync()
         {
             var reply = await GameApiClient.Request<Reply>("/api/me/attendance", "POST");

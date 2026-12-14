@@ -8,6 +8,23 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
     public sealed class CuePointGuide : MaskableGraphic
     {
         public const float InnerRatio = .8f;
+        [SerializeField] bool compact;
+        public static void InstallSmall(RectTransform frame)
+        {
+            // Keep the original Image/Button as the click target; draw beneath its markers.
+            var hit=frame.GetComponent<Image>();
+            if(hit){hit.color=Color.clear;hit.raycastTarget=true;}
+            var existing=frame.Find("Cue Point Surface");
+            if(existing)return;
+            // Scale the whole button once, including its contact marker and hit area.
+            frame.localScale*=.9f;
+            var go=new GameObject("Cue Point Surface",typeof(RectTransform),typeof(CanvasRenderer),typeof(CuePointGuide));
+            go.layer=frame.gameObject.layer;
+            var rect=(RectTransform)go.transform;rect.SetParent(frame,false);
+            rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;
+            rect.offsetMin=rect.offsetMax=Vector2.zero;rect.SetAsFirstSibling();
+            var surface=go.GetComponent<CuePointGuide>();surface.compact=true;surface.raycastTarget=false;surface.SetAllDirty();
+        }
         static float EquipmentRatio => InnerRatio * Assets.Scripts.Exert.Network.MatchEquipmentRuntime.Shooter.TipScale;
         public static float Limit(RectTransform frame, RectTransform marker) =>
             Mathf.Max(0, Mathf.Min(frame.rect.width,frame.rect.height)*.5f*EquipmentRatio
@@ -60,9 +77,24 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             float r=Mathf.Min(rect.width,rect.height)*.5f;
             if(r<=3)return;
             ShadedBall(mesh,rect.center,r-1);
+            if(compact) {
+                // Readable at HUD size, in the same local space as the spinning button.
+                var top=rect.center+Vector2.up*r*.88f;
+                var ink=new Color(.18f,.17f,.14f,.95f);
+                float stroke=r*.026f;
+                Line(mesh,rect.center+new Vector2(-.16f,.72f)*r,top,stroke,ink);
+                Line(mesh,top,rect.center+new Vector2(.16f,.72f)*r,stroke,ink);
+                return;
+            }
             Ring(mesh,rect.center,r*EquipmentRatio,2,new Color(0,0,0,.25f));
             Line(mesh,rect.center+Vector2.left*r*.9f,rect.center+Vector2.right*r*.9f,2,new Color(0,0,0,.3f));
-            Line(mesh,rect.center+Vector2.down*r*.9f,rect.center+Vector2.up*r*.9f,2,new Color(0,0,0,.3f));
+            Line(mesh,rect.center+Vector2.down*r*.8f,rect.center+Vector2.up*r*.8f,2,new Color(0,0,0,.3f));
+            // One fine upward chevron, inside the rim. It rotates with the selector.
+            var tip=rect.center+Vector2.up*r*.89f;
+            var arrowColor=new Color(.18f,.17f,.14f,.8f);
+            float arrowWidth=r*.007f;
+            Line(mesh,rect.center+new Vector2(-.06f,.83f)*r,tip,arrowWidth,arrowColor);
+            Line(mesh,tip,rect.center+new Vector2(.06f,.83f)*r,arrowWidth,arrowColor);
             var floor=rect.center+Vector2.down*(r+34);
             Line(mesh,floor+Vector2.left*r*.8f,floor+Vector2.right*r*.8f,3,new Color(.8f,.83f,.83f));
             Line(mesh,floor,floor+Vector2.up*28,3,new Color(.8f,.83f,.83f));

@@ -13,6 +13,6 @@ MonoBehaviour:
   m_Name: 2a28b02d0c312594590d63c63e9faaed
   m_EditorClassIdentifier: Assembly-CSharp::Assets.Scripts.Often.ReplayAssetReference
   objects:
+  - {fileID: 11400000, guid: 2a28b02d0c312594590d63c63e9faaed, type: 2}
   - {fileID: -5370261236488070845, guid: 2a28b02d0c312594590d63c63e9faaed, type: 2}
   - {fileID: 8956722702150975703, guid: 2a28b02d0c312594590d63c63e9faaed, type: 2}
-  - {fileID: 11400000, guid: 2a28b02d0c312594590d63c63e9faaed, type: 2}

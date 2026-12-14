@@ -106,7 +106,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
             visualCoins.Add(coin);
             GameAudio.Play(SoundCue.Coin, .3f);
             coin.SetActive(true);coin.transform.position=position;
-            coin.transform.DOMove(targetCoin[playerId].position,UnityEngine.Random.Range(minAnimDuration,maxAnimDuration))
+            HudCoinFlight.Move(coin.transform,playerId==PoolPlayer.mainPlayer.playerId?0:1,targetCoin[playerId],UnityEngine.Random.Range(minAnimDuration,maxAnimDuration),InputOutput.usedCamera)
                 .SetEase(easeType).SetLink(gameObject,LinkBehaviour.KillOnDestroy).OnComplete(()=> {
                     if(!coin)return;
                     visualCoins.Remove(coin);
@@ -146,7 +146,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
                     //animate coin to target position
                     float duration = UnityEngine.Random.Range(minAnimDuration, maxAnimDuration);
                     //Debug.Log($"COIN Animate :::::: {coin.name}, duration : {duration}, start pos : {coin.transform.position}, end pos : {target.position}");
-                    coin.transform.DOMove(_targetCoin.position, duration)
+                    HudCoinFlight.Move(coin.transform,current_turn==PoolPlayer.mainPlayer.playerId?0:1,_targetCoin,duration,InputOutput.usedCamera)
                     .SetEase(easeType)
                     .OnComplete(() =>
                     {
@@ -187,7 +187,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
                     //animate coin to target position
                     float duration = UnityEngine.Random.Range(minAnimDuration, maxAnimDuration);
                     //Debug.Log($"COIN Animate :::::: {coin.name}, duration : {duration}, start pos : {coin.transform.position}, end pos : {target.position}");
-                    coin.transform.DOMove(_targetCoin.position, duration)
+                    HudCoinFlight.Move(coin.transform,current_turn==PoolPlayer.mainPlayer.playerId?0:1,_targetCoin,duration,InputOutput.usedCamera)
                     .SetEase(easeType)
                     .OnComplete(() =>
                     {

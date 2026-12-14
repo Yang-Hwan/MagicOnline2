@@ -20,12 +20,18 @@ public static class BottomMenuValidation
         EditorApplication.update += () =>
         {
             const string request = "Logs/bottom-menu-validation.request";
+            const string homeRequest="Logs/home-replay-preview.request";
+            if(File.Exists(homeRequest)&&!EditorApplication.isCompiling&&!EditorApplication.isUpdating&&!EditorApplication.isPlayingOrWillChangePlaymode){File.Delete(homeRequest);Run(true);return;}
             if (!File.Exists(request) || EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlayingOrWillChangePlaymode) return;
             File.Delete(request); Run();
         };
     }
     [MenuItem("Tools/Magic Online/Validate Bottom Menu")]
     public static void Run()
+    {
+        Run(false);
+    }
+    static void Run(bool homeOnly)
     {
         var preview = default(UnityEngine.SceneManagement.Scene);
         var savedHalls = BackendChart.skillMatchData;
@@ -56,6 +62,15 @@ public static class BottomMenuValidation
             camera.rect = new Rect(0, 0, 1, 1); camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = Color.black;
             canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = camera; canvas.planeDistance = 1;
             var events = roots.SelectMany(r => r.GetComponentsInChildren<EventSystem>(true)).First();
+            if(homeOnly){
+                view.SelectPage(0);
+                Render(1672,941,"Logs/BottomMenu/home-replay.png");
+                Render(2340,1080,"Logs/BottomMenu/home-replay-wide.png");
+                var fill=(RectTransform)view.DesignRoot.Find("ProgressFill");fill.sizeDelta=new Vector2(283*.6f,20);
+                view.DesignRoot.Find("Level").GetComponent<TMP_Text>().text="Lv.12";
+                Render(1672,941,"Logs/BottomMenu/header-progress-preview.png");
+                return;
+            }
             for (int i = 0; i < 5; i++)
             {
                 view.DesignRoot.Find("Nav" + i).GetComponent<Button>().onClick.Invoke();

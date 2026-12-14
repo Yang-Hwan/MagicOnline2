@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.EventSystems;
@@ -51,7 +51,7 @@ namespace Assets.Scripts.Often
         public static bool Muted => PlayerPrefs.GetInt("Audio.Muted", 0) != 0;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reset() => instance = null;
+        static void ResetInstance() => instance = null;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Install()
@@ -98,7 +98,7 @@ namespace Assets.Scripts.Often
 
         public static void Play(SoundCue cue, float strength = 1, float pitch = 1)
         {
-            if (!Application.isPlaying || !instance || Muted || !instance.focused) return;
+            if (!Application.isPlaying || !instance || ((Muted || !instance.focused) && !MatchReplayRecorder.IsRecording)) return;
             instance.PlayCue(cue, strength, pitch);
         }
 
@@ -117,12 +117,21 @@ namespace Assets.Scripts.Often
             string key = cue.ToString();
             if (impact || (cue >= SoundCue.Anger && cue <= SoundCue.Relief)) key += "_" + random.Next(1, 4);
             if (!clips.TryGetValue(key, out var clip)) return;
-            // Do not make an on-screen reaction wait for a synchronous data load.
+            float contactPitch = cue == SoundCue.Strike || cue == SoundCue.Ball
+                ? 1 + (float)(random.NextDouble() * .03 - .015) : 1;
+            float actualPitch = Mathf.Clamp(pitch * contactPitch, .7f, 1.5f);
+            float gain = Mathf.Clamp01(strength);
+            if (cue >= SoundCue.Anger && cue <= SoundCue.Relief && lastPlayed.TryGetValue(SoundCue.Score,out float scored) && now-scored<.5f)gain*=.5f;
+            lastPlayed[cue] = now;
+            // Recording describes the match, independent of this client's focus, mute,
+            // device volume or asynchronous audio loading state.
+            if(cue>=SoundCue.Strike && cue!=SoundCue.Equip && cue!=SoundCue.Reward && cue!=SoundCue.Attendance)
+                MatchReplayRecorder.RecordAudio(key,gain,actualPitch,!IsGame(cue));
+            if(Muted || !focused)return;
             if(((cue>=SoundCue.Anger && cue<=SoundCue.Relief) || measured) && clip.loadState!=AudioDataLoadState.Loaded) {
                 if(clip.loadState==AudioDataLoadState.Unloaded)clip.LoadAudioData();
                 return;
             }
-            lastPlayed[cue] = now;
             AudioSource voice = null;
             for (int i = 0; i < voices.Length; i++)
             {
@@ -133,13 +142,8 @@ namespace Assets.Scripts.Often
             nextVoice = (nextVoice + 1) % voices.Length;
             voice.Stop();
             voice.clip = clip;
-            // Small presentation-only variation avoids a repeated sampled/musical tone.
-            float contactPitch = cue == SoundCue.Strike || cue == SoundCue.Ball
-                ? 1 + (float)(random.NextDouble() * .03 - .015) : 1;
-            voice.pitch = Mathf.Clamp(pitch * contactPitch, .7f, 1.5f);
-            voice.volume = Mathf.Clamp01(strength) * (IsGame(cue) ? GameVolume : UiVolume);
-            if (cue >= SoundCue.Anger && cue <= SoundCue.Relief && lastPlayed.TryGetValue(SoundCue.Score, out float scored) && now - scored < .5f)
-                voice.volume *= .5f;
+            voice.pitch = actualPitch;
+            voice.volume = gain * (IsGame(cue) ? GameVolume : UiVolume);
             voice.Play();
             timing.AudioReady();
             if (cue == SoundCue.Victory || cue == SoundCue.Defeat || cue == SoundCue.Draw || cue == SoundCue.LevelUp)
@@ -215,7 +219,7 @@ namespace Assets.Scripts.Often
             if (!instance || category < 1 || category > 8) return;
             if (actor && SentimentAudioPlayer.Supports(actorCode) && instance.clips.TryGetValue(actorCode, out var clip))
             {
-                if (Application.isPlaying && !Muted && instance.focused) SentimentAudioPlayer.Play(actor, clip);
+                if (Application.isPlaying && ((!Muted && instance.focused) || MatchReplayRecorder.IsRecording)) SentimentAudioPlayer.Play(actor, clip);
                 return;
             }
             if (Time.unscaledTime < instance.nextEmotion) return;

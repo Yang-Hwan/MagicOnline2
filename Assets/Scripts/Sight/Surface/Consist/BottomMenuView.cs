@@ -88,18 +88,22 @@ namespace Assets.Scripts.Sight.Surface.Consist
             // A shared header/footer avoids any generative drift between pages.
             Crop("SharedHeader", design, plates[0], new Rect(0, 0, Width, 127));
             Crop("SharedFooter", design, plates[0], new Rect(0, 837, Width, 104));
-            var avatarArea = new Rect(60, 17, 97, 97);
+            var headerArt=Resources.Load<Texture2D>("Menu/player-header");
+            Art("PlayerHeaderArt",design,headerArt,45,0,620,130).uvRect=new Rect(48f/1197,(1315-488f)/1315,1135f/1197,238f/1315);
+            var avatarArea = new Rect(62, 16, 94, 94);
             headerFallback = MatchAvatarReactions.Anonymous;
-            var frame = Box("AvatarBackground", design, avatarArea.x, avatarArea.y, avatarArea.width, avatarArea.height, new Color(.09f, .1f, .13f));
+            var frame = Node("AvatarBackground", design, avatarArea.x, avatarArea.y, avatarArea.width, avatarArea.height);
+            frame.gameObject.AddComponent<PlayerHeaderAvatarMask>();
+            frame.gameObject.AddComponent<Mask>().showMaskGraphic=false;
             var avatar = Box("EquippedAvatar", frame.transform, 0, 0, avatarArea.width, avatarArea.height, Color.white);
             avatar.sprite = headerFallback;
             headerPortrait = avatar.gameObject.AddComponent<EquipmentPortrait>();
-            nickname = Text("Nickname", design, "", 187, 15, 430, 52, 39, Color.white, TextAlignmentOptions.MidlineLeft);
+            nickname = Text("Nickname", design, "", 181, 13, 400, 51, 39, Color.white, TextAlignmentOptions.MidlineLeft);
             nickname.enableAutoSizing = true; nickname.fontSizeMin = 22; nickname.fontSizeMax = 39;
-            Box("ProgressTrack", design, 185, 73, 373, 27, new Color(.05f, .05f, .05f));
-            level = Text("Level", design, "", 188, 67, 80, 37, 22, Color.white, TextAlignmentOptions.MidlineLeft);
-            Box("ProgressEmpty", design, 275, 80, 274, 14, new Color(.22f, .22f, .22f));
-            progress = Box("ProgressFill", design, 275, 80, 0, 14, new Color(.36f, .84f, .12f)).rectTransform;
+            level = Text("Level", design, "", 184, 72, 78, 27, 23, Color.black, TextAlignmentOptions.Center);
+            level.enableAutoSizing=true;level.fontSizeMin=15;level.fontSizeMax=23;
+            progress=Node("ProgressFill",design,274,76,0,20);
+            progress.gameObject.AddComponent<PlayerHeaderProgress>().raycastTarget=false;
             // Replace the compact painted currency slots with wider native slots.
             // Keep the approved gem/coin/+ artwork using UVs from the shared header.
             Box("WalletBackground", design, 775, 8, 760, 86, new Color(.015f, .015f, .02f));
@@ -179,9 +183,14 @@ namespace Assets.Scripts.Sight.Surface.Consist
             for (int i = 0; i < labels.Length; i++)
             {
                 int action = i; float x = new[] { 705f, 1030, 1360 }[i % 3]; float y = i < 3 ? 160 : 450;
-                if (i == 2) Art("MatchReplayArt",body,plates[1],x,y,280,195).uvRect=UV(new Rect(912,538,458,226));
+                if (i == 2) {
+                    // Replace the baked gift card completely with the approved
+                    // pocketless replay artwork, including its single painted title.
+                    var replayArt=Resources.Load<Texture2D>("Menu/home-replay");
+                    if(replayArt)Art("MatchReplayArt",body,replayArt,1320,145,352,295).uvRect=UV(new Rect(1320,145,352,295));
+                }
                 Hit("HomeAction" + i, body, x, y, 280, 255, () => HomeAction(action));
-                Text("ActionLabel" + i, body, labels[i], x + 16, y + 191, 248, 69, 40, Color.white);
+                if(i!=2)Text("ActionLabel" + i, body, labels[i], x + 16, y + 191, 248, 69, 40, Color.white);
             }
             BuildMailBadge();
         }
@@ -283,7 +292,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             gems.text = data.Jem.ToString("N0", CultureInfo.InvariantCulture);
             coins.text = data.Coin.ToString("N0", CultureInfo.InvariantCulture);
             int perLevel = BackendChart.commonCodeData.FirstOrDefault(c => c.ComCd == "LvPlayMax" && c.IsUse == "Y")?.ComVal ?? 0;
-            progress.sizeDelta = new Vector2(274 * (perLevel > 0 ? Mathf.Clamp01((float)data.LvProc / perLevel) : 0), 14);
+            progress.sizeDelta = new Vector2(283 * (perLevel > 0 ? Mathf.Clamp01((float)data.LvProc / perLevel) : 0), 20);
         }
         async void ReadHeaderPortrait(string owner)
         {

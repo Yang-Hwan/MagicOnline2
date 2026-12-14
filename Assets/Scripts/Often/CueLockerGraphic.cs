@@ -8,6 +8,7 @@ namespace Assets.Scripts.Often
     {
         public enum Finish { Panel, Inset, Gold, Muted, Fill, Blue, Header, Background, Group, Cream, Equipped, Outline }
         public Finish finish;
+        public bool playerTheme;
         public float previewEndWidth;
         protected override void OnPopulateMesh(VertexHelper vh)
         {
@@ -33,10 +34,16 @@ namespace Assets.Scripts.Often
             Layer(vh,new Rect(r.x+1,r.y-3,r.width,r.height),radius,new Color(0,0,0,.25f),new Color(0,0,0,.25f));
             bool inset=finish==Finish.Inset||finish==Finish.Muted;
             var brass=finish==Finish.Equipped?new Color(1,.86f,.25f):inset?new Color(.63f,.65f,.38f,.10f):new Color(.68f,.59f,.33f,.88f);
-            Layer(vh,r,radius,brass,finish==Finish.Equipped?new Color(1,.96f,.58f):inset?new Color(.78f,.75f,.44f,.12f):new Color(.90f,.79f,.47f,.92f));
+            if(playerTheme&&!inset&&finish!=Finish.Equipped)brass=new Color(.25f,.67f,.88f,.88f);
+            Layer(vh,r,radius,brass,playerTheme&&!inset&&finish!=Finish.Equipped?new Color(.8f,.93f,1):finish==Finish.Equipped?new Color(1,.96f,.58f):inset?new Color(.78f,.75f,.44f,.12f):new Color(.90f,.79f,.47f,.92f));
             r=Inset(r,finish==Finish.Equipped?2.5f:1.4f);
             Color bottom=gold||fill?new Color(.68f,.49f,.08f):cream?new Color(.88f,.83f,.65f):finish==Finish.Muted?new Color(.18f,.20f,.11f,1):inset?new Color(.003f,.045f,.023f,1):new Color(.005f,.16f,.095f,1);
             Color top=gold||fill?new Color(1,.88f,.25f):cream?new Color(1,.975f,.86f):header?new Color(.035f,.29f,.18f):finish==Finish.Muted?new Color(.27f,.29f,.12f,1):inset?new Color(.01f,.10f,.055f,1):new Color(.012f,.34f,.21f,1);
+            if(playerTheme){
+                bottom=fill?new Color(.23f,.65f,0):gold?new Color(.95f,.65f,0):new Color(.01f,.045f,.09f,1);
+                top=fill?new Color(.65f,1,.12f):gold?new Color(1,.97f,.25f):new Color(.035f,.22f,.36f,1);
+                if(inset){bottom=new Color(.015f,.055f,.09f);top=new Color(.035f,.12f,.17f);}
+            }
             Layer(vh,r,Mathf.Max(1,radius-1.4f),bottom,top);
             if(gold||fill)Layer(vh,new Rect(r.x+2,r.y+r.height*.55f,r.width-4,r.height*.4f),Mathf.Max(1,radius-3),new Color(1,1,1,.03f),new Color(1,1,.8f,.22f));
             if(preview)SplitPreview(vh,solidEnd);

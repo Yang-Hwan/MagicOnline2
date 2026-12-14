@@ -19,6 +19,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         RectTransform stageBar, introCard;
         StageCushionNumber guideMarker;
         RectTransform guideBadge;
+        readonly RectTransform[] stageObjectLabels = new RectTransform[2];
         CanvasGroup guideOpacity;
         ParticleSystem guideLine;
         Vector2 guideCenter;
@@ -33,7 +34,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         public async UniTask OpenStage()
         {
             ShotCtrl.canControl=false;
-            Assets.Scripts.Exert.Network.MatchEquipmentRuntime.SetStageCue(null);
+            Assets.Scripts.Exert.Network.MatchEquipmentRuntime.SetStageCue(StageMissions.CreateCue());
             ResetStageShotState();
             await UniTask.Yield(PlayerLoopTiming.LastPostLateUpdate,this.GetCancellationTokenOnDestroy());
             inMove=false;
@@ -50,6 +51,9 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             replayFrames.Clear();
             try
             {
+                if(mission.objectBalls==null || mission.objectBalls.Length<2
+                    || mission.FirstObject==mission.SecondObject)
+                    throw new InvalidDataException("Missing stage object identities");
                 byte[] source;
                 if(mission.replaySlot>0){
                     if(mission.replaySlot>100)throw new InvalidDataException();
@@ -59,7 +63,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 }else{var resource=Resources.Load<TextAsset>(mission.source);if(!resource)throw new FileNotFoundException();source=resource.bytes;}
                 using(var reader=new BinaryReader(new MemoryStream(source,false)))
                     ReadReplay(reader,replayFrames,out replayCueId,out replayStep,out replayStroke);
-                Assets.Scripts.Exert.Network.MatchEquipmentRuntime.SetStageCue(mission.ResolveCueEquipment(parsedReplayCueEquipment));
+                Assets.Scripts.Exert.Network.MatchEquipmentRuntime.SetStageCue(StageMissions.CreateCue());
                 if(mission.scoreFrame>=replayFrames.Count || mission.first<0 || mission.first>=mission.scoreFrame)
                     throw new InvalidDataException();
                 // Keep the recorded follow-through after scoring for the complete demonstration.
@@ -113,6 +117,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         }
         static string StageDirections(string order)
         {
+            order=StageMissions.RequiredOrder(order);
             var labels=new string[order.Length];
             for(int i=0;i<labels.Length;i++)
                 labels[i]=order[i]=='O'?"적구":order[i]=='T'?"위":order[i]=='B'?"아래":order[i]=='L'?"왼쪽":"오른쪽";
@@ -134,12 +139,39 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         void AimStage()
         {
             StopReplayView();
+            StopStageAttempt();
             PlaceStageBalls();
             ResetStageShotState();
             PoolPlayer.SetTurn(replayCueId);
             PoolCoach.Instance.RestorePracticeTurn(0,Assets.Scripts.Exert.Network.MatchEquipmentRuntime.Shooter.TurnSeconds(30));
             shotController.cueVertical.gameObject.SetActive(true);
             SetStagePhase(StagePhase.Aim,"★ "+StageMissions.Stars(6-StageMissions.Spent(StageMissions.Current))+"   "+StageDirections(mission.order),"시범 보기");
+        }
+        void StopStageAttempt()
+        {
+            simulationVersion++;undoVersion++;
+            inMove=false;IsCueStroke=false;moveTime=0;settledTime=0;
+            shotController.CancelStageStroke();
+            ClearStageCushion();TechniqueTrace.Clear();
+            Assets.Scripts.Sight.Surface.Pavilion.ThreeCushionTechniqueMotion.Hide();
+            foreach(var ball in ballcs) {
+                ball.strokeFollowThrough=-1f;ball.strokeSpinPersistence=-1f;ball.strokeRailHits=0;
+                ball.body.linearVelocity=Vector3.zero;ball.body.angularVelocity=Vector3.zero;ball.body.Sleep();
+            }
+            line.positionCount=0;
+            if(ObjectPooler.instance)ObjectPooler.instance.SetAllInactivePool();
+            foreach(var particles in cushionHit.GetComponentsInChildren<ParticleSystem>(true))
+                particles.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+        void RestartMovingStage()
+        {
+            if(!IsStage || stagePhase!=StagePhase.Shooting)return;
+            // BeginAttempt already charged this shot; retry itself never spends a star.
+            if(StageMissions.Spent(StageMissions.Current)>=StageMissions.Chances) {
+                StopStageAttempt();ResetStageShotState();
+                PlaceStageBalls();ExhaustStage();return;
+            }
+            AimStage();
         }
         bool BeginStageShot()
         {
@@ -199,6 +231,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         void ExhaustStage() => SetStagePhase(StagePhase.Exhausted,"도전 기회를 모두 사용했습니다.","15초 대기 후 충전");
         void SetStagePhase(StagePhase phase,string message,string action=null)
         {
+            foreach(var label in stageObjectLabels)if(label)label.gameObject.SetActive(false);
             if(phase!=StagePhase.Guide && phase!=StagePhase.Demo)ClearStageCushion();
             stagePhase=phase;
             ShotCtrl.canControl=phase==StagePhase.Aim;
@@ -206,6 +239,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             stageAction.gameObject.SetActive(action!=null);
             stageActionLabel.text=action;
             RefreshStageComicUI();
+            UpdateStageQuickRetry();
         }
         void OnStageAction()
         {
@@ -240,12 +274,32 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             guideNumber = 0;
             markerAge = 0;
             ClearStageCushion();
+            ShowStageObjectLabels();
+        }
+        void ShowStageObjectLabels()
+        {
+            for(int i=0;i<2;i++) {
+                if(!stageObjectLabels[i]) {
+                    var rect=StageNode(stageBar.parent,"Stage Object "+(i+1),Vector2.zero,new Vector2(118,58));
+                    var panel=rect.gameObject.AddComponent<StageObjectMarker>();panel.Index=i;panel.raycastTarget=false;
+                    var halo=StageNode(rect,"Ball Halo",new Vector2(0,-54),new Vector2(72,28)).gameObject.AddComponent<StageObjectHalo>();
+                    halo.color=i==0?new Color(1f,.79f,.2f,.85f):new Color(.2f,1f,.9f,.85f);halo.raycastTarget=false;
+                    stageObjectLabels[i]=rect;
+                }
+                var label=stageObjectLabels[i];
+                label.gameObject.SetActive(true);
+                int id=i==0?mission.FirstObject:mission.SecondObject;
+                var p=ballcs[id].body.position;
+                PositionOnTable(label,new Vector2((p.x+1.304f)/2.606f,(.473f-p.z)/1.265f));
+                label.anchoredPosition+=new Vector2(0,46);
+            }
         }
         void NextGuideCushion()
         {
+            foreach(var label in stageObjectLabels)if(label)label.gameObject.SetActive(false);
             do { guideContact++; }
             while (guideContact < mission.order.Length && mission.order[guideContact] == 'O');
-            if (guideContact == mission.order.Length)
+            if (guideContact == mission.order.Length || guideNumber>=StageMissions.OrderedCushionLimit)
             {
                 guideBadge.gameObject.SetActive(false);
                 AimStage();
@@ -295,13 +349,14 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         }
         void UpdateStage()
         {
+            UpdateStageQuickRetry();
             if(stagePhase==StagePhase.Intro)
                 PositionOnTable(introCard,new Vector2(.5f,.5f));
             else if(stagePhase==StagePhase.Guide)
             {
                 markerAge += Time.unscaledDeltaTime;
-                if(markerAge >= 1f) NextGuideCushion();
-                // The first second after Start is an input-locked pause without a light or badge.
+                if(markerAge >= (guideContact<0?1.5f:1f)) NextGuideCushion();
+                else if(guideContact<0)ShowStageObjectLabels();
                 else if(guideContact>=0) DrawGuideMarker();
             }
             else if(stagePhase==StagePhase.Demo)

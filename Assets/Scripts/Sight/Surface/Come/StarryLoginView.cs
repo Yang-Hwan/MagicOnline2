@@ -34,7 +34,7 @@ namespace Assets.Scripts.Sight.Surface.Come
             Input(password, 600, 527, 473, 59, "비밀번호");
             password.contentType = TMP_InputField.ContentType.Password;
             id.characterLimit = 32; password.characterLimit = 128;
-            Action(login, 600, 605, 473, 73, "로그인  ›", new Color(.03f, .04f, .08f), 38);
+            Action(login, 600, 605, 473, 73, "로그인 · 계정 복구  ›", new Color(.03f, .04f, .08f), 34);
             Action(register, 600, 694, 473, 58, "회원가입", new Color(.65f, .74f, 1), 29);
             var guest = root.Find("BtnGuest").GetComponent<Button>();
             Action(guest, 600, 787, 473, 65, "바로 시작하기  ›", Color.white, 31);

@@ -13,6 +13,10 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
 
 
         public static bool canControl = true;
+        public bool CanEditCueAim => canControl && isActiveAndEnabled && !IsShotAnimating && physicsManager &&
+            !physicsManager.inMove && !physicsManager.IsComputerTurn && !physicsManager.IsPracticeReplay &&
+            (PoolCoach.Instance.Configuration.Execution != Assets.Scripts.Often.MatchExecutionMode.OnlineMatch ||
+             (physicsManager.OnlineAdapter != null && physicsManager.OnlineAdapter.CanSubmit));
         public bool IsShotAnimating { get; private set; }
         public struct PracticeAim
         {
@@ -544,6 +548,16 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
 
 
 
+        CancellationTokenSource strokeAnimationCancel;
+        internal void CancelStageStroke()
+        {
+            var pending=strokeAnimationCancel;strokeAnimationCancel=null;
+            pending?.Cancel();pending?.Dispose();
+            IsShotAnimating=false;
+            forceSliderMinYPos=0f;
+            forceHandle.localPosition=Vector3.zero;cueSlider.localPosition=Vector3.zero;
+            forceGage.size=new Vector2(.75f,1f);
+        }
         async UniTaskVoid WaitAndStartShot()
         {
             if (IsShotAnimating || physicsManager.inMove) return;
@@ -551,11 +565,13 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             _targetEquip = TargetEquip.None;
             physicsManager.BeginReplayCueStroke();
             IsShotAnimating = true;
+            var animation=CancellationTokenSource.CreateLinkedTokenSource(this.GetCancellationTokenOnDestroy());
+            strokeAnimationCancel=animation;
             Assets.Scripts.Often.GameAudio.Play(Assets.Scripts.Often.SoundCue.Pull, .25f);
             try
             {
                 GuideLineReset();
-                var token = this.GetCancellationTokenOnDestroy();
+                var token = animation.Token;
                 float follow = pull;
                 float endZ = pullSliderMaxYPos * forceSliderToCueRate * follow * 1.3f;
                 forceGage.size = new Vector2(0.75f, 0f);
@@ -584,7 +600,10 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 //cuePosHanger();
 
             }
-            finally { IsShotAnimating = false; }
+            catch (System.OperationCanceledException) { }
+            finally {
+                if(strokeAnimationCancel==animation){strokeAnimationCancel=null;IsShotAnimating=false;animation.Dispose();}
+            }
         }
 
         async UniTask AnimateCueSlide(float start, float end, float duration, CancellationToken token)

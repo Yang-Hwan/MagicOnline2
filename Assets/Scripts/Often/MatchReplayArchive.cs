@@ -9,6 +9,7 @@ namespace Assets.Scripts.Often
     // No network replay playback can alter a live match.
     public sealed class MatchReplayArchive
     {
+        public const int SlotCount = 30;
         const int MaxFrames = 120000;
         readonly List<MatchBallState[]> frames = new List<MatchBallState[]>();
         readonly List<float> times=new List<float>();
@@ -76,7 +77,7 @@ namespace Assets.Scripts.Often
         {
             if (!Ready) return -1;
             Directory.CreateDirectory(directory);
-            for (int slot = 0; slot < 20; slot++)
+            for (int slot = 0; slot < SlotCount; slot++)
             {
                 string path = Path.Combine(directory, $"slot{slot + 1:00}.bin");
                 if (File.Exists(path)) continue;
@@ -88,7 +89,7 @@ namespace Assets.Scripts.Often
         public bool SaveToSlot(string directory, int slot)
         {
             Seal();
-            if (!Ready || slot < 0 || slot >= 20) return false;
+            if (!Ready || slot < 0 || slot >= SlotCount) return false;
             {
                 string path = Path.Combine(directory, $"slot{slot + 1:00}.bin");
                 string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";

@@ -12,11 +12,30 @@ namespace Assets.Scripts.Sight.Surface.Come
     {
         NetworkState state;
         NetworkEngine subscribedNetwork;
+        static NetworkDuty active;
 
         private void Awake()
         {
+            active=this;
             DontDestroyOnLoad(gameObject);
 
+        }
+
+        internal static void ReturnToLogin()
+        {
+            // Come creates its own network listener on every visit.
+            if (active)
+            {
+                active.enabled=false;
+                Destroy(active.gameObject);
+                active=null;
+            }
+            NetworkManager.EndAccount();
+            PoolPlayer.players=null;
+            PoolPlayer.playersCount=0;
+            BackendGame.Instance.ResetAccount();
+            BackendAttendance.Instance.ResetAccount();
+            SceneMove.LoadScene(SceneNames.Come);
         }
 
         private void OnEnable()

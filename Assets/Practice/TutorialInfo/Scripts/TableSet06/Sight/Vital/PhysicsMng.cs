@@ -1,4 +1,4 @@
-﻿using GameAudio = Assets.Scripts.Often.GameAudio;
+using GameAudio = Assets.Scripts.Often.GameAudio;
 using SoundCue = Assets.Scripts.Often.SoundCue;
 using Assets.TutorialInfo.Scripts.TableSet06.Excert.Match;
 using Assets.TutorialInfo.Scripts.TableSet06.Often;
@@ -682,7 +682,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                     //animate coin to target position
                     float duration = UnityEngine.Random.Range(minAnimDuration, maxAnimDuration);
                     //Debug.Log($"COIN Animate :::::: {coin.name}, duration : {duration}, start pos : {coin.transform.position}, end pos : {target.position}");
-                    coin.transform.DOMove(_targetCoin.position, duration)
+                    Assets.Scripts.Often.HudCoinFlight.Move(coin.transform,playerId,_targetCoin,duration,InputOutput.usedCamera)
                     .SetLink(gameObject, LinkBehaviour.KillOnDestroy)
                     .SetEase(easeType)
                     .OnComplete(() =>

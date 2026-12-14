@@ -17,6 +17,9 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
     {
 
         public static bool canControl = true;
+        public bool CanEditCueAim => canControl && isActiveAndEnabled && !IsShotAnimating && !inMove && physicsManager &&
+            !physicsManager.inMove && !physicsManager.IsResolvingShot && !PoolLogic.controlFromNetwork &&
+            !PoolLogic.gameState.gameIsComplete && PoolPlayer.mainPlayer != null && PoolPlayer.mainPlayer.myTurn;
         private TargetEquip _targetEquip = TargetEquip.None;
         public Vector2 pushNormal { get; private set; }
         private Vector3 cueDisplacementOnBall;

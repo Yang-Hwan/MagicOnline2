@@ -23,28 +23,19 @@ namespace Assets.Scripts.Sight.Surface.Consist
         static readonly Color CueIvory=new Color(.99f,.97f,.87f),CueQuiet=new Color(.72f,.75f,.63f);
         RectTransform CueChrome(string name,Transform parent,float x,float y,float w,float h,CueLockerGraphic.Finish finish)
         {
-            var node=Node(name,parent,x,y,w,h);var graphic=node.gameObject.AddComponent<CueLockerGraphic>();graphic.finish=finish;graphic.raycastTarget=false;return node;
+            var node=Node(name,parent,x,y,w,h);var graphic=node.gameObject.AddComponent<CueLockerGraphic>();graphic.finish=finish;graphic.playerTheme=playerPage&&parent.IsChildOf(playerPage);graphic.raycastTarget=false;return node;
         }
         UnityEngine.UI.Button CueButton(string id,Transform parent,string label,float x,float y,float w,float h,UnityEngine.Events.UnityAction action,bool gold,bool enabled=true)
         {
-            var face=Box(id+"Face",parent,x,y,w,h,Color.white);
-            face.sprite=PlayerCueActionSprite(enabled&&gold);
+            PlayerActionFace(id+"Face",parent,x,y,w,h,enabled&&gold);
             Text(id+"Label",parent,label,x+10,y,w-20,h,h>60?33:26,enabled?(gold?new Color(.10f,.16f,.08f):CueIvory):CueQuiet);
             var button=Hit(id,parent,x,y,w,h,action);button.interactable=enabled;return button;
         }
         static Sprite playerLockerSelectedTab,playerLockerIdleTab;
         UnityEngine.UI.Button PlayerLockerTab(string id,Transform parent,string label,float x,float y,float w,float h,UnityEngine.Events.UnityAction action,bool selected)
         {
-            if(!playerLockerSelectedTab||!playerLockerIdleTab){
-                var atlas=Resources.Load<Texture2D>("Menu/PlayerInfo/LockerTabs");
-                if(atlas){
-                    float sx=atlas.width/1619f,sy=atlas.height/972f;
-                    playerLockerSelectedTab=Sprite.Create(atlas,new Rect(25*sx,590*sy,1570*sx,260*sy),new Vector2(.5f,.5f));
-                    playerLockerIdleTab=Sprite.Create(atlas,new Rect(25*sx,104*sy,1570*sx,260*sy),new Vector2(.5f,.5f));
-                }
-            }
-            var face=Box(id+"Face",parent,x,y,w,h,Color.white);face.sprite=selected?playerLockerSelectedTab:playerLockerIdleTab;
-            Text(id+"Label",parent,label,x+16,y,w-32,h,24,selected?PlayerCream:PlayerGreen);
+            PlayerActionFace(id+"Face",parent,x,y,w,h,selected);
+            Text(id+"Label",parent,label,x+16,y,w-32,h,24,selected?Color.black:PlayerInk);
             return Hit(id,parent,x,y,w,h,action);
         }
         float playerCueScroll;
@@ -52,8 +43,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
         void DrawPlayerCues()
         {
             var items=PlayerOwned("Cue");
-            if(items.Length==0){Text("EmptyCues",playerLocker,"보유한 큐대가 없습니다. 기본 큐대를 사용 중입니다.",50,105,1330,90,30,AttendanceInk);return;}
-            Text("OwnedCueCount",playerLocker,"보유 큐대 "+items.Length,1110,0,320,43,25,PlayerGreen,TextAlignmentOptions.MidlineRight);
+            if(items.Length==0){Text("EmptyCues",playerLocker,"보유한 큐대가 없습니다. 기본 큐대를 사용 중입니다.",50,105,1330,90,30,PlayerInk);return;}
+            Text("OwnedCueCount",playerLocker,"보유 큐대 "+items.Length,1110,0,320,43,25,PlayerInk,TextAlignmentOptions.MidlineRight);
             const float cardWidth=442,spacing=18;
             CueChrome("CueListBackdrop",playerLocker,-8,51,1446,266,CueLockerGraphic.Finish.Background);
             var viewport=Node("CueViewport",playerLocker,0,61,1430,238);
@@ -75,7 +66,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 }
                 if(CueCanGrow(cue)){
                     AttendancePaper("GrowthNotice",card,330,181,96,32,Yellow,Yellow,16,1);
-                    Text("GrowthNoticeLabel",card,"성장!",330,181,96,32,22,PlayerGreen);
+                    Text("GrowthNoticeLabel",card,"성장!",330,181,96,32,22,PlayerInk);
                 }
                 Hit("CueDetails",card,0,0,cardWidth,230,()=>{if(!playerSaving)OpenPlayerCue(cue);});
             }
@@ -111,39 +102,39 @@ namespace Assets.Scripts.Sight.Surface.Consist
         void PlayerPager(Transform parent,int pages,int current,float y,UnityEngine.Events.UnityAction previous,UnityEngine.Events.UnityAction next)
         {
             PlayerButton("PreviousPage",parent,"‹ 이전",1030,y,120,33,previous,false).interactable=current>0;
-            Text("PageCount",parent,$"{current+1} / {pages}",1155,y,125,33,21,AttendanceInk);
+            Text("PageCount",parent,$"{current+1} / {pages}",1155,y,125,33,21,PlayerInk);
             PlayerButton("NextPage",parent,"다음 ›",1290,y,120,33,next,false).interactable=current+1<pages;
         }
         void DrawPlayerMessages()
         {
             var items=PlayerOwned("MessagePack");
-            if(items.Length==0){Text("EmptyMessages",playerLocker,"보유한 메시지 묶음이 없습니다. 상점에서 확인해 주세요.",50,105,1330,90,29,AttendanceInk);return;}
+            if(items.Length==0){Text("EmptyMessages",playerLocker,"보유한 메시지 묶음이 없습니다. 상점에서 확인해 주세요.",50,105,1330,90,29,PlayerInk);return;}
             var selected=items.FirstOrDefault(p=>p.Id==playerMessageId)??items[0];playerMessageId=selected.Id;
             int pages=(items.Length+2)/3;playerCuePage=Mathf.Clamp(playerCuePage,0,pages-1);
             for(int i=0;i<3 && playerCuePage*3+i<items.Length;i++){
                 var item=items[playerCuePage*3+i];float y=62+i*67;
-                AttendancePaper("MessageRow",playerLocker,0,y,570,58,item.Id==selected.Id?new Color(.85f,.94f,.72f):PlayerCream,PlayerLine,12);
-                AttendancePaper("SpeechIcon",playerLocker,17,y+17,31,25,PlayerGreen,Color.clear,7);
+                AttendancePaper("MessageRow",playerLocker,0,y,570,58,item.Id==selected.Id?new Color(.03f,.24f,.36f):PlayerNavy,item.Id==selected.Id?Yellow:PlayerCyan,12);
+                AttendancePaper("SpeechIcon",playerLocker,17,y+17,31,25,PlayerInk,Color.clear,7);
                 Text("SpeechDots",playerLocker,"…",18,y+7,30,30,22,Color.white);
-                Text("MessageName",playerLocker,item.Name,62,y,342,58,28,AttendanceInk,TextAlignmentOptions.MidlineLeft,true);
-                Text("MessageState",playerLocker,item.Equipped?"장착 중":"미장착",410,y,145,58,21,PlayerGreen);
+                Text("MessageName",playerLocker,item.Name,62,y,342,58,28,PlayerInk,TextAlignmentOptions.MidlineLeft,true);
+                Text("MessageState",playerLocker,item.Equipped?"장착 중":"미장착",410,y,145,58,21,PlayerInk);
                 Hit("PreviewMessage"+item.Id,playerLocker,0,y,570,58,()=>{playerMessageId=item.Id;DrawPlayerLocker();});
             }
-            Text("MessagePreviewTitle",playerLocker,selected.Name+" · 메시지 미리보기",640,55,765,37,25,AttendanceInk,TextAlignmentOptions.MidlineLeft,true);
+            Text("MessagePreviewTitle",playerLocker,selected.Name+" · 메시지 미리보기",640,55,765,37,25,PlayerInk,TextAlignmentOptions.MidlineLeft,true);
             var viewport=Node("MessagePreviewViewport",playerLocker,640,95,765,160);
             var mask=viewport.gameObject.AddComponent<UnityEngine.UI.Image>();mask.color=Color.clear;
             viewport.gameObject.AddComponent<UnityEngine.UI.RectMask2D>();
             var content=Node("Messages",viewport,0,0,765,Mathf.Max(160,selected.Messages.Length*34));
             var scroll=viewport.gameObject.AddComponent<UnityEngine.UI.ScrollRect>();scroll.viewport=viewport;scroll.content=content;scroll.horizontal=false;scroll.scrollSensitivity=28;scroll.movementType=UnityEngine.UI.ScrollRect.MovementType.Clamped;
             for(int i=0;i<selected.Messages.Length;i++){
-                AttendancePaper("MessageLine",content,0,i*34,760,30,new Color(1,.99f,.94f),PlayerLine,9);
-                Text("Phrase"+i,content,selected.Messages[i],18,i*34,724,30,22,AttendanceInk,TextAlignmentOptions.MidlineLeft,true);
+                AttendancePaper("MessageLine",content,0,i*34,760,30,PlayerNavy,PlayerCyan,9);
+                Text("Phrase"+i,content,selected.Messages[i],18,i*34,724,30,22,PlayerInk,TextAlignmentOptions.MidlineLeft,true);
             }
-            if(selected.Messages.Length==0)Text("NoPhrases",content,"등록된 메시지가 없습니다.",12,0,730,50,22,AttendanceInk);
+            if(selected.Messages.Length==0)Text("NoPhrases",content,"등록된 메시지가 없습니다.",12,0,730,50,22,PlayerInk);
             PlayerButton("EquipMessage",playerLocker,playerSaving?"저장 중…":selected.Equipped?"장착 해제":"장착하기",814,274,370,44,()=>SetPlayerEquipment(selected,!selected.Equipped)).interactable=!playerSaving;
             if(pages>1){
                 PlayerButton("PreviousMessages",playerLocker,"‹",0,276,90,39,()=>{playerCuePage--;DrawPlayerLocker();},false).interactable=playerCuePage>0;
-                Text("MessagePages",playerLocker,$"{playerCuePage+1} / {pages}",100,276,120,39,21,AttendanceInk);
+                Text("MessagePages",playerLocker,$"{playerCuePage+1} / {pages}",100,276,120,39,21,PlayerInk);
                 PlayerButton("NextMessages",playerLocker,"›",230,276,90,39,()=>{playerCuePage++;DrawPlayerLocker();},false).interactable=playerCuePage+1<pages;
             }
         }

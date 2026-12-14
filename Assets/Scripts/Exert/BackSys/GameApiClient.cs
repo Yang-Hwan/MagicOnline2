@@ -22,6 +22,7 @@ namespace Assets.Scripts.Exert.BackSys
         [Serializable] public sealed class Tokens { public string UserId, AccessToken, RefreshToken, AccessExpiresAt; }
         [Serializable] sealed class TokenInput { public string RefreshToken; }
         [Serializable] sealed class GuestInput { public string Secret; public bool Create; }
+        [Serializable] sealed class LinkInput { public string Secret, LoginId, Password; }
         [Serializable] sealed class SavedLogin { public string Login, Refresh, User; public bool Guest; }
         [Serializable] sealed class Error { public string Code; }
         static readonly SemaphoreSlim refreshing = new SemaphoreSlim(1, 1);
@@ -34,6 +35,7 @@ namespace Assets.Scripts.Exert.BackSys
             // Also reset when Enter Play Mode has domain reload disabled.
             Clear();
             baseUrl = null;
+            LoginNotice=null;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             OfflineForDevelopmentTest = false;
 #endif
@@ -75,10 +77,80 @@ namespace Assets.Scripts.Exert.BackSys
             var reply = await Request<Tokens>("/api/auth/" + (register ? "register" : "login"), "POST", new Credentials { LoginId = login, Password = password }, false);
             if (started != generation) throw new InvalidOperationException("AccountChanged");
             tokens = reply; LoginId = login;
+            try { ForgetLinkedGuest(); }
+            catch (Exception) { Debug.LogWarning("이 기기의 이전 게스트 정보를 지울 수 없습니다."); }
+        }
+        static void ForgetLinkedGuest()
+        {
+            if (LoginVault.Read("guest-owner") != UserId) return;
+            LoginVault.Save("guest", "");
+            LoginVault.Save("guest-owner", "");
+        }
+
+        public static async Task<bool> LinkGuest(string login, string password)
+        {
+            int started = generation;
+            if (!IsGuest || !HasGuest || LoginVault.Read("guest-owner") != UserId)
+                throw new GameApiException(403,"GuestLinkUnavailable");
+            await StageSync.Sync();
+            if (started != generation || !IsGuest) throw new InvalidOperationException("AccountChanged");
+            var reply = await Request<Tokens>("/api/auth/guest/link","POST",
+                new LinkInput { Secret=LoginVault.Read("guest"), LoginId=login, Password=password });
+            if (started != generation || reply.UserId != UserId) throw new InvalidOperationException("AccountChanged");
+            IsGuest = false;
+            LoginId = login;
+            UserInfo.userInfo.gamerId = login;
+            try
+            {
+                SetAutoLogin(remember);
+                ForgetLinkedGuest();
+                return true;
+            }
+            catch (Exception) { return false; } // Server already committed. Direct login still works.
+        }
+        [Serializable] public sealed class SocialOptions { public bool Google,Naver; }
+        [Serializable] public sealed class SocialLinks { public string[] Providers; }
+        [Serializable] public sealed class SocialStart { public string Url,Ticket; }
+        [Serializable] sealed class SocialProof { public string Ticket,Code,GuestKey; }
+        [Serializable] sealed class SocialReply { public string UserId,LoginId; public Tokens Tokens; }
+        public static Task<SocialOptions> SocialProviders() =>
+            Request<SocialOptions>("/api/social/providers",authenticated:false);
+        public static Task<SocialStart> BeginSocial(string provider,bool link) =>
+            Request<SocialStart>((link?"/api/me/social/":"/api/social/")+provider+"/begin","POST",null,link);
+        public static async Task FinishSocial(string ticket,string code,bool link)
+        {
+            int started=generation;
+            if (link) await StageSync.Sync();
+            if (started!=generation) throw new InvalidOperationException("AccountChanged");
+            var result=await Request<SocialReply>(link?"/api/me/social/finish":"/api/social/finish","POST",
+                new SocialProof { Ticket=ticket, Code=code, GuestKey=link && IsGuest ? LoginVault.Read("guest") : "" },link);
+            if (generation!=started || (link ? result.UserId!=UserId : result.Tokens?.UserId!=result.UserId))
+                throw new InvalidOperationException("AccountChanged");
+            if (!link) { Clear(); tokens=result.Tokens; }
+            LoginId=result.LoginId;
+            IsGuest=false;
+            if (link) UserInfo.userInfo.gamerId=LoginId;
+            try { SetAutoLogin(link ? remember : AutoLoginPreferred); ForgetLinkedGuest(); }
+            catch (Exception) { Debug.LogWarning("기기 로그인 저장 실패. 다음 실행 시 직접 로그인해 주세요."); }
         }
         static bool remember;
         public static bool IsGuest { get; private set; }
         public static bool AutoLoginEnabled => remember;
+        static string PreferenceKey => "MagicCushion.AutoLogin."+BaseUrl;
+        public static bool AutoLoginPreferred => PlayerPrefs.GetInt(PreferenceKey,1)!=0;
+        static string LoginNotice;
+        public static string TakeLoginNotice()
+        {
+            var message=LoginNotice;
+            LoginNotice=null;
+            return message;
+        }
+        public static void ChooseAutoLogin(bool enabled)
+        {
+            SetAutoLogin(enabled);
+            PlayerPrefs.SetInt(PreferenceKey,enabled?1:0);
+            PlayerPrefs.Save();
+        }
         public static bool HasGuest => !string.IsNullOrEmpty(LoginVault.Read("guest"));
 
         public static void SetAutoLogin(bool enabled)
@@ -91,7 +163,7 @@ namespace Assets.Scripts.Exert.BackSys
             remember = enabled;
         }
 
-        public static async Task GuestLogin()
+        public static async Task GuestLogin(bool restore=false)
         {
             Clear();
             int started = generation;
@@ -106,7 +178,7 @@ namespace Assets.Scripts.Exert.BackSys
             }
             var owner = LoginVault.Read("guest-owner");
             var reply = await Send<Tokens>("/api/auth/guest", "POST",
-                new GuestInput { Secret = key, Create = string.IsNullOrEmpty(owner) }, null);
+                new GuestInput { Secret = key, Create = string.IsNullOrEmpty(owner) }, null,restore);
             if (started != generation) throw new InvalidOperationException("AccountChanged");
             if (!string.IsNullOrEmpty(owner) && owner != reply.UserId) throw new InvalidOperationException("AccountChanged");
             if (string.IsNullOrEmpty(owner)) LoginVault.Save("guest-owner", reply.UserId);
@@ -117,6 +189,7 @@ namespace Assets.Scripts.Exert.BackSys
 
         public static async Task<bool> RestoreLogin()
         {
+            if (!AutoLoginPreferred) return false;
             var json = LoginVault.Read("session");
             if (string.IsNullOrEmpty(json)) return false;
             var saved = JsonUtility.FromJson<SavedLogin>(json);
@@ -124,14 +197,14 @@ namespace Assets.Scripts.Exert.BackSys
             {
                 if (!HasGuest || LoginVault.Read("guest-owner") != saved.User)
                     throw new InvalidOperationException("게스트 정보를 확인할 수 없습니다.");
-                await GuestLogin();
+                await GuestLogin(true);
             }
             else
             {
                 Clear();
                 int started = generation;
                 Tokens reply;
-                try { reply = await Send<Tokens>("/api/auth/refresh", "POST", new TokenInput { RefreshToken = saved.Refresh }, null); }
+                try { reply = await Send<Tokens>("/api/auth/refresh", "POST", new TokenInput { RefreshToken = saved.Refresh }, null,true); }
                 catch (GameApiException e) when (e.Status == 401 && started == generation)
                 {
                     SetAutoLogin(false);
@@ -146,9 +219,22 @@ namespace Assets.Scripts.Exert.BackSys
         }
 
         public static void Clear() { generation++; tokens = null; LoginId = ""; IsGuest = remember = false; Assets.Scripts.Exert.Network.MatchEquipmentRuntime.ClearLocal(); }
+        public static async Task LeaveAccount(bool switching)
+        {
+            if (IsGuest && (!HasGuest || LoginVault.Read("guest-owner")!=UserId))
+                throw new InvalidOperationException("GuestKeyUnavailable");
+            // Clear the saved session before disconnecting. The unlinked guest key is separate.
+            bool keepAutomatic=switching && remember;
+            if (remember || !string.IsNullOrEmpty(LoginVault.Read("session"))) SetAutoLogin(false);
+            PlayerPrefs.SetInt(PreferenceKey,keepAutomatic?1:0);
+            PlayerPrefs.Save();
+            LoginNotice=switching ? "다른 계정으로 로그인해 주세요." : "로그아웃했습니다. 자동 로그인이 꺼졌습니다.";
+            try { await Logout(); }
+            catch (Exception) { LoginNotice="기기에서 로그아웃했습니다. 서버 연결 종료는 확인하지 못했습니다."; }
+        }
         public static async Task Logout()
         {
-            try { if (tokens != null) await Request<object>("/api/auth/logout", "POST"); }
+            try { if (tokens!=null) await Request<object>("/api/auth/logout","POST"); }
             finally
             {
                 try { if (remember) SetAutoLogin(false); }
@@ -186,7 +272,7 @@ namespace Assets.Scripts.Exert.BackSys
                 return retried;
             }
         }
-        static async Task<T> Send<T>(string path, string method, object body, string access)
+        static async Task<T> Send<T>(string path, string method, object body, string access,bool restore=false)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (OfflineForDevelopmentTest) throw new GameApiException(0, "DevelopmentNetworkUnavailable");
@@ -194,6 +280,7 @@ namespace Assets.Scripts.Exert.BackSys
             using (var request = new UnityWebRequest(BaseUrl + path, method))
             {
                 request.downloadHandler = new DownloadHandlerBuffer(); request.timeout = 12;
+                if (restore) request.SetRequestHeader("X-Game-Restore","1");
                 if (body != null) { request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(JsonUtility.ToJson(body))); request.SetRequestHeader("Content-Type", "application/json"); }
                 if (!string.IsNullOrEmpty(access)) request.SetRequestHeader("Authorization", "Bearer " + access);
                 var completion = new TaskCompletionSource<bool>();

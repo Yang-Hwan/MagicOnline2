@@ -46,6 +46,15 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         public ScrollRect InningsScroll=>scroll;
         public RectTransform Panel=>panel;
         public RectTransform IconButton=>buttonRect;
+        bool replayActionSlots;
+        public RectTransform ReplayActionTop
+        {
+            get {
+                replayActionSlots=true;Layout();
+                buttonRect.gameObject.SetActive(false);angleButton.gameObject.SetActive(false);
+                return angleButton;
+            }
+        }
         public InningScoreHistory History=>source?.Invoke();
         public string PlayerName(int seat)=>playerName?.Invoke(seat)??("선수 "+(seat+1));
         public static InningScoreView RecordingSource(UnityEngine.SceneManagement.Scene scene)=>instances.Find(v=>v&&v.gameObject.scene==scene&&v.replaySeek==null&&v.History!=null);
@@ -240,7 +249,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                         float upperEdge=pointCenter.y-pointRadius;
                         // Center the complete stack in the gap below the contact-point UI.
                         // Practice sits above the score icon with its existing 10-unit gap.
-                        bool hasPractice=GameObject.Find("Practice Tools Toggle")!=null;
+                        bool hasPractice=replayActionSlots||GameObject.Find("Practice Tools Toggle")!=null;
                         float stackOffset=(buttonRect.sizeDelta.y+8*scale)*(hasPractice?1:.5f);
                         iconPosition.y=(center.y+upperEdge)*.5f-stackOffset;
                     }
@@ -250,7 +259,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             float iconMargin=buttonRect.sizeDelta.x*.5f+8*scale;
             iconPosition.x=Mathf.Clamp(iconPosition.x,-w*.5f+iconMargin,w*.5f-iconMargin);iconPosition.y=Mathf.Clamp(iconPosition.y,-h*.5f+iconMargin,h*.5f-100*scale);buttonRect.anchoredPosition=iconPosition;
             angleButton.sizeDelta=buttonRect.sizeDelta;
-            bool practiceVisible=GameObject.Find("Practice Tools Toggle")!=null;
+            bool practiceVisible=replayActionSlots||GameObject.Find("Practice Tools Toggle")!=null;
             angleButton.anchoredPosition=iconPosition+Vector2.up*(buttonRect.sizeDelta.y+8*scale)*(practiceVisible?2:1);
             angleButton.gameObject.SetActive(buttonRect.gameObject.activeSelf);
 

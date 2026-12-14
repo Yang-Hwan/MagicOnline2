@@ -117,7 +117,7 @@ namespace Assets.Scripts.Often
         internal void SuppressLive()
         {
             foreach(var g in root.scene.GetRootGameObjects().SelectMany(go=>go.GetComponentsInChildren<Graphic>(true))){
-                if(g.GetComponentInParent<GameplayViewport>()||g.gameObject.scene!=root.scene||g.transform.IsChildOf(root.transform)||controls&&g.transform.IsChildOf(controls)||AdditionalControls&&g.transform.IsChildOf(AdditionalControls))continue;
+                if((g.GetComponentInParent<UnityEngine.UI.Button>() is UnityEngine.UI.Button exitButton && exitButton.name=="BtnMatchEnd")||g.GetComponentInParent<GameplayViewport>()||g.gameObject.scene!=root.scene||g.transform.IsChildOf(root.transform)||controls&&g.transform.IsChildOf(controls)||AdditionalControls&&g.transform.IsChildOf(AdditionalControls))continue;
                 if(!suppressed.ContainsKey(g))suppressed.Add(g,g.enabled);g.enabled=false;
             }
             foreach(var r in root.scene.GetRootGameObjects().SelectMany(go=>go.GetComponentsInChildren<Renderer>(true))){

@@ -11,13 +11,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
 
         Image PlayerCuePlate(string name,Transform parent,float x,float y,float width,float height)
         {
-            if(!playerCuePanelSprite){
-                var texture=Resources.Load<Texture2D>("Menu/PlayerInfo/CuePanel");
-                if(texture)playerCuePanelSprite=Sprite.Create(texture,new Rect(0,0,texture.width,texture.height),new Vector2(.5f,.5f));
-            }
-            float insetX=width*.022f,insetY=height*.032f;
-            AttendancePaper(name+"OpaqueBacking",parent,x+insetX,y+insetY,width-insetX*2,height-insetY*2,new Color(.006f,.075f,.04f,1),Color.clear,Mathf.Min(width,height)*.045f,0);
-            var image=Box(name,parent,x,y,width,height,Color.white);image.sprite=playerCuePanelSprite;return image;
+            return PlayerPanel(name,parent,x,y,width,height);
         }
         Image PlayerCueIcon(string name,Transform parent,int index,float x,float y,float size)
         {

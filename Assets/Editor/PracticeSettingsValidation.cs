@@ -24,7 +24,8 @@ public static class PracticeSettingsValidation
             Check(view.GetComponentsInChildren<Button>().Count(b=>b.name.Length==7&&b.name.StartsWith("Single"))==3,"Exactly three single-player menu buttons");
             view.OpenPracticeSettings();
             var modal=view.DesignRoot.Find("Practice Settings Modal");
-            Check(Mathf.Abs(modal.Find("Shade").GetComponent<Image>().color.a-.9f)<.001f,"90 percent backdrop");
+            Check(Mathf.Abs(modal.Find("Shade").GetComponent<Image>().color.a-.96f)<.001f,"96 percent backdrop");
+            Check(!modal.Find("Dismiss hint"),"No outside dismissal caption");
             Check(view.PracticeSelectionReady&&view.PracticeBallSelection==4&&view.PracticeComputerSelection==false,"Default four-ball self selections");
             var start=modal.GetComponentsInChildren<Button>().Single(b=>b.name=="Start Practice");Check(start.interactable,"Start enabled for default selections");
             view.SelectPracticeOption(0);Check(start.interactable&&view.PracticeComputerSelection==false,"Changing ball count retains default opponent");

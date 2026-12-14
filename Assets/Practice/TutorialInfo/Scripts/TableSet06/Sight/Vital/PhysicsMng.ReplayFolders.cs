@@ -176,7 +176,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 float folderY = matchArchiveSaveMode ? 140 : 90;
                 SizeReplayControl(replayFolderAdd, replayPanel, new Vector2(226, folderY), new Vector2(76, 32));
                 SizeReplayControl(replayFolderDelete, replayPanel, new Vector2(305, folderY), new Vector2(70, 32));
-                if(!IsMatchReplayLayout) {
+                if(!IsMatchReplayLayout || IsMatchReplayBrowser) {
                     replayFolderRename=ReplayButton("Replay Folder Rename","변경",0,()=>ShowReplayFolderDialog(false,true));
                     SizeReplayControl(replayFolderRename,replayPanel,new Vector2(475,folderY),new Vector2(70,32));
                     SizeReplayControl(replayFolderAdd,replayPanel,new Vector2(315,folderY),new Vector2(70,32));

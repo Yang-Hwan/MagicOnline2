@@ -17,14 +17,12 @@ namespace Assets.Scripts.Sight.Surface.Consist
         {
             ClosePlayerDialog();
             playerDialog=Node("PlayerDialog",playerPage,0,0,Width,Height);
-            var shade=Box("Shade",playerDialog,0,0,Width,Height,new Color(0,0,0,.68f));
+            var shade=Box("Shade",playerDialog,0,0,Width,Height,new Color(0,0,0,.85f));
             var card=Node("PlayerDialogCard",playerDialog,(Width-width)/2,(Height-height)/2,width,height);
-            AttendancePaper("DialogOpaquePaper",card,16,31,width-32,height-57,PlayerCream,Color.clear,28);
-            AttendancePaper("DialogOpaqueHeader",card,width*.026f,height*.075f,width*.948f,height*.235f,PlayerGreen,Color.clear,28);
-            Art("PaperBoard",card,PlayerBoardArt,0,0,width,height);
-            ModalBackdrop.Attach(shade,card,ClosePlayerDialog);
-            Text("DialogTitle",card,title,40,58,width-80,height*.17f,41,Color.white);
-            Text("DismissHint",playerDialog,"바깥 영역을 누르면 닫힙니다",(Width-width)/2,(Height+height)/2+4,width,31,21,PlayerCream);
+            PlayerPanel("DialogFrame",card,0,0,width,height);
+            ModalBackdrop.Attach(shade,card,ClosePlayerDialog);shade.color=new Color(0,0,0,.85f);
+            Text("DialogTitle",card,title,40,32,width-80,70,41,Color.white);
+            Box("TitleRule",card,40,118,width-80,2,PlayerCyan);
             return card;
         }
         void OpenPlayerNickname()
@@ -32,20 +30,20 @@ namespace Assets.Scripts.Sight.Surface.Consist
             if(!playerPage || playerSaving)return;
             var card=PlayerDialog("닉네임 변경",930,550);
             string current=playerInformation?.Nickname??UserInfo.DisplayName??"";
-            Text("CurrentNicknameLabel",card,"현재 닉네임",70,196,230,48,27,AttendanceInk,TextAlignmentOptions.MidlineLeft);
-            Text("CurrentNickname",card,current,316,196,540,48,29,AttendanceInk,TextAlignmentOptions.MidlineLeft,true);
-            Text("NewNicknameLabel",card,"새 닉네임",70,270,230,55,27,AttendanceInk,TextAlignmentOptions.MidlineLeft);
+            Text("CurrentNicknameLabel",card,"현재 닉네임",70,196,230,48,27,PlayerInk,TextAlignmentOptions.MidlineLeft);
+            Text("CurrentNickname",card,current,316,196,540,48,29,PlayerInk,TextAlignmentOptions.MidlineLeft,true);
+            Text("NewNicknameLabel",card,"새 닉네임",70,270,230,55,27,PlayerInk,TextAlignmentOptions.MidlineLeft);
             var field=Node("NicknameInput",card,309,270,545,58);
-            AttendancePaper("InputFace",field,0,0,545,58,PlayerCream,PlayerGreen,12,2);
+            AttendancePaper("InputFace",field,0,0,545,58,PlayerNavy,PlayerCyan,12,2);
             var target=field.gameObject.AddComponent<Image>();target.color=Color.clear;
             var input=field.gameObject.AddComponent<TMP_InputField>();input.targetGraphic=target;
             var viewport=Node("TextViewport",field,14,4,515,50);viewport.gameObject.AddComponent<RectMask2D>();
-            var value=(TextMeshProUGUI)Text("Value",viewport,current,0,0,515,50,30,AttendanceInk,TextAlignmentOptions.MidlineLeft);
+            var value=(TextMeshProUGUI)Text("Value",viewport,current,0,0,515,50,30,PlayerInk,TextAlignmentOptions.MidlineLeft);
             input.textViewport=viewport;input.textComponent=value;input.fontAsset=font;
             input.characterLimit=24;input.lineType=TMP_InputField.LineType.SingleLine;input.richText=false;input.text=current;
-            input.caretColor=PlayerGreen;input.customCaretColor=true;input.selectionColor=new Color(.3f,.6f,.4f,.3f);
-            Text("NicknameHint",card,"1~24자까지 입력할 수 있어요.",309,336,545,34,22,AttendanceInk,TextAlignmentOptions.MidlineLeft);
-            var status=Text("NicknameStatus",card,"",70,378,790,38,20,AttendanceInk,TextAlignmentOptions.Center,true);
+            input.caretColor=PlayerCyan;input.customCaretColor=true;input.selectionColor=new Color(.3f,.6f,.4f,.3f);
+            Text("NicknameHint",card,"1~24자까지 입력할 수 있어요.",309,336,545,34,22,PlayerInk,TextAlignmentOptions.MidlineLeft);
+            var status=Text("NicknameStatus",card,"",70,378,790,38,20,PlayerInk,TextAlignmentOptions.Center,true);
             var button=PlayerButton("SaveNickname",card,"변경하기",264,433,405,57,()=>SavePlayerNickname(input,status));
         }
         async void SavePlayerNickname(TMP_InputField input,TMP_Text status)
@@ -78,29 +76,29 @@ namespace Assets.Scripts.Sight.Surface.Consist
         void DrawPlayerCharacters()
         {
             var owned=PlayerOwned("Character");
-            var basic=new ShopProductData{Id=0,Kind="Character",Name="기본 캐릭터",Owned=true,Equipped=!owned.Any(p=>p.Equipped),Emotions=Array.Empty<ShopEmotionData>()};
+            var basic=new ShopProductData{Id=0,Kind="Character",Name="기본 아바타",Owned=true,Equipped=!owned.Any(p=>p.Equipped),Emotions=Array.Empty<ShopEmotionData>()};
             var items=new[]{basic}.Concat(owned).ToArray();
             var selected=items.FirstOrDefault(p=>p.Id==playerCharacterId)??items[0];
             int pages=(items.Length+5)/6;playerCharacterPage=Mathf.Clamp(playerCharacterPage,0,pages-1);
-            var card=PlayerDialog("캐릭터 변경",1230,710);
-            Text("OwnedCharacters",card,$"보유 캐릭터 {owned.Length}개 · 기본 캐릭터 포함",52,233,580,35,23,AttendanceInk,TextAlignmentOptions.MidlineLeft,true);
+            var card=PlayerDialog("아바타 변경",1230,710);
+            Text("OwnedCharacters",card,$"보유 아바타 {owned.Length}개 · 기본 아바타 포함",52,152,580,35,23,PlayerInk,TextAlignmentOptions.MidlineLeft,true);
             for(int i=0;i<6 && playerCharacterPage*6+i<items.Length;i++){
-                var item=items[playerCharacterPage*6+i];float x=65+i%3*170,y=280+i/3*176;
-                AttendancePaper("CharacterSelection",card,x-9,y-9,146,172,item.Id==selected.Id?new Color(.82f,.93f,.72f):PlayerCream,item.Id==selected.Id?PlayerGreen:PlayerLine,14,2);
+                var item=items[playerCharacterPage*6+i];float x=65+i%3*170,y=201+i/3*184;
+                AttendancePaper("CharacterSelection",card,x-9,y-9,146,172,PlayerNavy,item.Id==selected.Id?Yellow:PlayerCyan,14,2);
                 PlayerPortrait("Character"+item.Id,card,item,x,y,128);
-                Text("CharacterName",card,item.Equipped?"장착 중":item.Name,x-5,y+132,140,30,20,AttendanceInk,TextAlignmentOptions.Center,true);
+                Text("CharacterName",card,item.Equipped?"장착 중":item.Name,x-5,y+132,140,30,20,PlayerInk,TextAlignmentOptions.Center,true);
                 Hit("SelectCharacter"+item.Id,card,x-10,y-10,150,172,()=>{playerCharacterId=item.Id;DrawPlayerCharacters();});
             }
-            if(pages>1){PlayerButton("PreviousCharacters",card,"‹",60,634,100,36,()=>{playerCharacterPage--;DrawPlayerCharacters();},false).interactable=playerCharacterPage>0;Text("CharacterPage",card,$"{playerCharacterPage+1} / {pages}",190,634,150,36,21,AttendanceInk);PlayerButton("NextCharacters",card,"›",400,634,100,36,()=>{playerCharacterPage++;DrawPlayerCharacters();},false).interactable=playerCharacterPage+1<pages;}
-            PlayerPortrait("CharacterPreview",card,selected,790,230,205);
-            Text("SelectedCharacterName",card,selected.Name,664,450,475,44,32,AttendanceInk,TextAlignmentOptions.Center,true);
+            if(pages>1){PlayerButton("PreviousCharacters",card,"‹",60,634,100,36,()=>{playerCharacterPage--;DrawPlayerCharacters();},false).interactable=playerCharacterPage>0;Text("CharacterPage",card,$"{playerCharacterPage+1} / {pages}",190,634,150,36,21,PlayerInk);PlayerButton("NextCharacters",card,"›",400,634,100,36,()=>{playerCharacterPage++;DrawPlayerCharacters();},false).interactable=playerCharacterPage+1<pages;}
+            PlayerPortrait("CharacterPreview",card,selected,790,178,205);
+            Text("SelectedCharacterName",card,selected.Name,664,400,475,44,32,PlayerInk,TextAlignmentOptions.Center,true);
             string[] expressions={"기본","환희","좌절"};
             for(int i=0;i<3;i++){
                 string emotion=expressions[i];float x=700+i*130;
-                PlayerPortrait("Emotion"+i,card,selected,x,508,88,emotion);
-                Text("EmotionLabel",card,emotion,x,600,88,29,21,AttendanceInk);
+                PlayerPortrait("Emotion"+i,card,selected,x,465,88,emotion);
+                Text("EmotionLabel",card,emotion,x,558,88,29,21,PlayerInk);
             }
-            PlayerButton("EquipCharacter",card,selected.Equipped?"장착 중":"장착하기",707,641,370,43,()=>SetPlayerEquipment(selected,true)).interactable=!selected.Equipped && !playerSaving;
+            PlayerButton("EquipCharacter",card,selected.Equipped?"장착 중":"장착하기",707,621,370,43,()=>SetPlayerEquipment(selected,true),!selected.Equipped).interactable=!selected.Equipped && !playerSaving;
         }
         static readonly int[] CueRowOrder={0,4,2,3};
         static readonly string[] CueRowNames={"파워","조준","스핀","시간"};
@@ -124,14 +122,14 @@ namespace Assets.Scripts.Sight.Surface.Consist
             PlayerCueGrade(card,CueShopPresentation.Grade(cue),530,17,86,"GradeLetter");
             Text("CueTitle",card,cue.Name,630,20,360,64,43,CueIvory,TextAlignmentOptions.MidlineLeft,true);
             var levels=CueLevels(cue);var ability=cue.CueAbility;
-            ModalBackdrop.Attach(shade,card,ClosePlayerDialog);
+            ModalBackdrop.Attach(shade,card,ClosePlayerDialog);shade.color=new Color(0,0,0,.85f);
             Box("ShowcaseDivider",card,24,118,1252,1,new Color(.76f,.66f,.36f,.45f));
             PlayerCueArt(card,cue,90,108,1120,178);
             CueButton("EquipCue",card,cue.Equipped?"장착해제":"장착하기",1010,30,240,58,()=>SetPlayerEquipment(cue,!cue.Equipped),true,!playerSaving);
             var growth=Node("GrowthPanel",card,0,0,1300,840);
-            Node("GrowthFrame",growth,20,290,1260,530);
-            CueChrome("GrowthTitleTab",growth,40,295,250,43,CueLockerGraphic.Finish.Cream);
-            var growthHeading=Text("GrowthTitle",growth,"큐대 성장",40,295,250,43,29,PlayerGreen,TextAlignmentOptions.Center,true);
+            PlayerPanel("GrowthFrame",growth,20,290,1260,530);
+            CueChrome("GrowthTitleTab",growth,40,295,250,43,CueLockerGraphic.Finish.Blue);
+            var growthHeading=Text("GrowthTitle",growth,"큐대 성장",40,295,250,43,29,PlayerInk,TextAlignmentOptions.Center,true);
             growthHeading.textWrappingMode=TextWrappingModes.NoWrap;growthHeading.overflowMode=TextOverflowModes.Overflow;
             long reach=Math.Max(1,ability?.Reach??1),progress=Math.Max(0,cue.CuePending)%reach;
             bool growthComplete=ability!=null&&CueRowOrder.All(i=>CueMaxed(cue,i));
@@ -140,14 +138,14 @@ namespace Assets.Scripts.Sight.Surface.Consist
             CueChrome("CueRoundTrack",growth,590,304,656,30,CueLockerGraphic.Finish.Inset);
             float progressRatio=growthComplete?1:ability==null?0:(float)progress/reach;
             CueChrome("CueRoundFill",growth,593,307,CueProgressWidth*progressRatio,CueProgressHeight,CueLockerGraphic.Finish.Gold);
-            CueChrome("GrowthTableHeader",growth,40,352,1220,44,CueLockerGraphic.Finish.Cream);
-            Text("AbilityHeading",growth,"능력치",55,352,180,44,25,PlayerGreen);
-            Text("MaximumHeading",growth,"현재 / 최대",640,352,180,44,25,PlayerGreen);
-            Text("PointsHeading",growth,"성장 포인트",860,352,200,44,25,PlayerGreen);
+            CueChrome("GrowthTableHeader",growth,40,352,1220,44,CueLockerGraphic.Finish.Blue);
+            Text("AbilityHeading",growth,"능력치",55,352,180,44,25,PlayerInk);
+            Text("MaximumHeading",growth,"현재 / 최대",640,352,180,44,25,PlayerInk);
+            Text("PointsHeading",growth,"성장 포인트",860,352,200,44,25,PlayerInk);
             var bowls=cue.CueBowls;
             for(int row=0;row<CueRowOrder.Length;row++){
                 int index=CueRowOrder[row];float y=402+row*68;bool maxed=CueMaxed(cue,index);
-                AttendancePaper("StatRow"+index,growth,40,y,1220,62,maxed?new Color(.04f,.07f,.045f,.5f):new Color(0,.055f,.025f,.48f),Color.clear,12,0);
+                AttendancePaper("StatRow"+index,growth,40,y,1220,62,maxed?new Color(.04f,.08f,.14f,.7f):new Color(.02f,.10f,.18f,.85f),Color.clear,12,0);
                 Box("StatDivider"+index,growth,52,y+64,1196,1,new Color(.72f,.65f,.32f,.24f));
                 PlayerCueIcon("AbilityIcon"+index,growth,row+1,63,y+8,43);
                 Text("StatLevel"+index,growth,CueRowNames[row],120,y+10,125,42,29,maxed?CueQuiet:CueIvory,TextAlignmentOptions.MidlineLeft);

@@ -11,16 +11,19 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
 {
     public sealed class MatchEquipmentChat : MonoBehaviour
     {
-        static readonly Color Ink = new Color32(24, 27, 35, 255);
+        static readonly Color Ink = new Color32(12, 18, 26, 255);
         static readonly Color Gold = new Color32(255, 201, 45, 255);
         PunNetwork network;
         TMP_FontAsset font;
         Sprite rounded;
+        Material chatTextMaterial;
+        const float MenuScale = 1.4f;
+        const float BubbleScale = 1.2f;
         RectTransform popup, ownAvatar, opponentAvatar;
         TMP_Text selfMessage, otherMessage, status;
         float selfUntil, otherUntil;
         Coroutine selection;
-        Button avatarButton, opponentButton, ownTimeButton, otherTimeButton;
+        Button avatarButton, opponentButton, ownTimeButton;
         MatchPlayerInfoWindow playerInfo;
         string displayedMatch;
         RectTransform Panel => (RectTransform)transform;
@@ -38,7 +41,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             opponentButton=Bind(opponentAvatar,ShowOtherInformation);
             // Bind the fixed track, not the shrinking fill, so it stays clickable near timeout.
             ownTimeButton=Bind((RectTransform)transform.Find("PlayerBoxs/PlayerSelf/TimeInning"),Toggle);
-            otherTimeButton=Bind((RectTransform)transform.Find("PlayerBoxs/PlayerOther/TimeInning"),Toggle);
+            // Only our own countdown opens the equipped-message chooser.
             selfMessage = Bubble("SelfChat", true);
             otherMessage = Bubble("OtherChat", false);
             network.EquippedMessageReceived += Receive;
@@ -74,17 +77,18 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
 
         TMP_Text Bubble(string name, bool self)
         {
-            var root = Rect(name, transform, 0, 0, 200, 54);
-            var tail = Rect("Tail", root, 0, 0, 18, 18);
+            var root = Rect(name, transform, 0, 0, 200 * BubbleScale, 54 * BubbleScale);
+            var tail = Rect("Tail", root, 0, 0, 18 * BubbleScale, 18 * BubbleScale);
             tail.anchorMin = tail.anchorMax = new Vector2(self ? 0 : 1, 1);
             tail.pivot = Vector2.one * .5f;
-            tail.anchoredPosition = new Vector2(self ? 28 : -28, -2);
+            tail.anchoredPosition = new Vector2(self ? 28 * BubbleScale : -28 * BubbleScale, -2);
             tail.localRotation = Quaternion.Euler(0, 0, 45);
             Fill(tail, Color.white, false, false);
             var face = Rect("Face", root, 0, 0, 0, 0);
             Stretch(face, 0); Fill(face, Color.white, false);
-            var label = Label(Rect("Text", root, 0, 0, 0, 0), "", 25, Ink);
-            Stretch(label.rectTransform, 9);
+            var label = Label(Rect("Text", root, 0, 0, 0, 0), "", 30, Color.black);
+            Stretch(label.rectTransform, 9 * BubbleScale);
+            label.enableAutoSizing = false; label.fontSize = 30;
             root.gameObject.SetActive(false);
             return label;
         }
@@ -105,8 +109,8 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             int count = Mathf.Min(MatchMessagePack.MaximumEquipped,packs?.Length ?? 0);
             int columns = Mathf.Max(1,count);
             const int rows = 6;
-            float width = Mathf.Min(244, (Panel.rect.width - 36) / columns - 8);
-            float height = 52 + rows * 45;
+            float width = Mathf.Min(244 * MenuScale, (Panel.rect.width - 36) / columns - 8);
+            float height = (52 + rows * 45) * MenuScale;
             float outerWidth = count == 0 ? 330 : 24 + count * (width + 8);
             popup = Rect("EquippedChatMenu", transform, 0, 0, outerWidth, height + 28);
             Fill(popup, Ink);
@@ -121,13 +125,13 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         {
             var card = Rect("Pack" + column, popup, 16 + column * (width + 8), 14, width, height);
             Fill(card, Color.white);
-            var title = Label(Rect("Name", card, 14, 3, width - 28, 41), pack.Name, 24, Ink);
+            var title = Label(Rect("Name", card, 14, 3, width - 28, 41 * MenuScale), pack.Name, 34, Color.black);
             title.fontStyle = FontStyles.Bold;
             title.alignment = TextAlignmentOptions.MidlineLeft;
-            Fill(Rect("Divider", card, 14, 44, width - 28, 2), new Color32(203, 205, 211, 255), false, false);
-            var viewport = Rect("Rows", card, 6, 48, width - 12, height - 52);
+            Fill(Rect("Divider", card, 14, 44 * MenuScale, width - 28, 2), new Color32(203, 205, 211, 255), false, false);
+            var viewport = Rect("Rows", card, 6, 48 * MenuScale, width - 12, height - 52 * MenuScale);
             viewport.gameObject.AddComponent<RectMask2D>();
-            var content = Rect("Content", viewport, 0, 0, width - 12, pack.Indices.Length * 45);
+            var content = Rect("Content", viewport, 0, 0, width - 12, pack.Indices.Length * 45 * MenuScale);
             var scroll = viewport.gameObject.AddComponent<ScrollRect>();
             scroll.viewport = viewport; scroll.content = content; scroll.horizontal = false;
             scroll.movementType = ScrollRect.MovementType.Clamped;
@@ -135,9 +139,9 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             for (int i = 0; i < pack.Indices.Length; i++)
             {
                 int index = pack.Indices[i];
-                var row = Rect("Entry" + index, content, 0, 45*i, width - 12, 43);
+                var row = Rect("Entry" + index, content, 0, 45 * MenuScale * i, width - 12, 43 * MenuScale);
                 var bg = Fill(row, Color.white);
-                var label = Label(Rect("Label", row, 8, 0, width - 28, 43), messages[index], 22, Ink);
+                var label = Label(Rect("Label", row, 8, 0, width - 28, 43 * MenuScale), messages[index], 31, Color.black);
                 label.alignment = TextAlignmentOptions.MidlineLeft;
                 var button = row.gameObject.AddComponent<Button>();
                 button.transition = Selectable.Transition.None;
@@ -171,8 +175,8 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             var box = (RectTransform)label.transform.parent;
             label.text = message;
             GameAudio.Play(SoundCue.Chat, .5f);
-            float width = Mathf.Clamp(label.GetPreferredValues(message).x + 40, 125, Mathf.Min(420, Panel.rect.width - 16));
-            box.sizeDelta = new Vector2(width, Mathf.Max(54, label.GetPreferredValues(message, width - 18, Mathf.Infinity).y + 20));
+            float width = Mathf.Clamp(label.GetPreferredValues(message).x + 40 * BubbleScale, 125 * BubbleScale, Mathf.Min(420 * BubbleScale, Panel.rect.width - 16));
+            box.sizeDelta = new Vector2(width, Mathf.Max(54 * BubbleScale, label.GetPreferredValues(message, width - 18 * BubbleScale, Mathf.Infinity).y + 20 * BubbleScale));
             Place(box, self ? ownAvatar : opponentAvatar, self);
             box.gameObject.SetActive(true);
             if (self) selfUntil = Time.unscaledTime + 3; else otherUntil = Time.unscaledTime + 3;
@@ -232,8 +236,30 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         {
             var text = root.gameObject.AddComponent<TextMeshProUGUI>(); text.font = font;
             text.text = value; text.richText = false; text.alignment = TextAlignmentOptions.Center;
-            text.color = color; text.raycastTarget = false; text.enableAutoSizing = true; text.fontSizeMin = 15; text.fontSizeMax = size;
+            text.color = color; text.raycastTarget = false; text.enableAutoSizing = true; text.fontSizeMin = Mathf.Min(21, size); text.fontSizeMax = size; text.fontSize = size;
+            text.fontSharedMaterial = ChatTextMaterial();
             return text;
+        }
+        Material ChatTextMaterial()
+        {
+            if (chatTextMaterial) return chatTextMaterial;
+            // The HUD font preset has a heavy offset underlay and outline. On a white
+            // speech bubble these merge the glyphs; keep a dedicated clean SDF material.
+            chatTextMaterial = new Material(font.material) { name = "Chat crisp text" };
+            chatTextMaterial.DisableKeyword("UNDERLAY_ON");
+            chatTextMaterial.DisableKeyword("UNDERLAY_INNER");
+            chatTextMaterial.DisableKeyword("GLOW_ON");
+            chatTextMaterial.DisableKeyword("BEVEL_ON");
+            chatTextMaterial.SetFloat("_OutlineWidth", 0);
+            chatTextMaterial.SetFloat("_OutlineSoftness", 0);
+            chatTextMaterial.SetFloat("_FaceDilate", 0);
+            // ModalSurface removes synthetic Bold and face dilation. Strengthen the
+            // normal glyph weight so small Korean strokes retain a solid black core.
+            chatTextMaterial.SetFloat("_WeightNormal", .5f);
+            chatTextMaterial.SetFloat("_WeightBold", .5f);
+            chatTextMaterial.SetFloat("_Sharpness", .35f);
+            chatTextMaterial.SetColor("_FaceColor", Color.white);
+            return chatTextMaterial;
         }
         static void Stretch(RectTransform rect, float inset)
         {
@@ -253,8 +279,9 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             if (avatarButton) avatarButton.onClick.RemoveListener(ShowSelfInformation);
             if (opponentButton) opponentButton.onClick.RemoveListener(ShowOtherInformation);
             if (ownTimeButton) ownTimeButton.onClick.RemoveListener(Toggle);
-            if (otherTimeButton) otherTimeButton.onClick.RemoveListener(Toggle);
+
             if (network) network.EquippedMessageReceived -= Receive;
+            if (chatTextMaterial) Destroy(chatTextMaterial);
             if (rounded) { Destroy(rounded.texture); Destroy(rounded); }
         }
     }
