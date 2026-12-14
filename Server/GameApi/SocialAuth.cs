@@ -117,8 +117,8 @@ public sealed class SocialAuth(IConfiguration config, IWebHostEnvironment enviro
             <!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
             <title>매직쿠션 인증</title><style nonce="{{nonce}}">body{background:#070d24;color:#fff;font:18px sans-serif;text-align:center;padding:12vh 24px}a{display:inline-block;background:#ffe234;color:#101426;padding:18px 32px;border-radius:12px;text-decoration:none}</style>
             <h1>매직쿠션</h1><h2>{{message}}</h2><p>게임으로 돌아가면 결과를 자동으로 확인합니다.</p>
-            <a href="{{HtmlEncoder.Default.Encode(url)}}">게임으로 돌아가기</a><p>자동으로 이동하지 않으면 위 버튼을 눌러 주세요.</p>
-            <script nonce="{{nonce}}">window.location.replace({{JsonSerializer.Serialize(url)}});</script></html>
+            <a href="{{HtmlEncoder.Default.Encode(url)}}">게임으로 돌아가기</a><p>자동으로 이동하지 않으면 위 버튼을 눌러 주세요. 자동으로 닫히지 않으면 이 창을 닫아도 됩니다.</p>
+            <script nonce="{{nonce}}">function closeAfterReturn(){if(document.hidden)window.close();}document.addEventListener('visibilitychange',closeAfterReturn);setTimeout(closeAfterReturn,1500);window.location.replace({{JsonSerializer.Serialize(url)}});</script></html>
             ""","text/html; charset=utf-8");
     }
     async Task<string> Identify(string p,string state,string code,string verifier)
