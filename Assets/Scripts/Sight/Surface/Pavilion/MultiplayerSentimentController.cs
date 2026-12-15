@@ -24,6 +24,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         readonly int[] previous = new int[10];
         readonly List<PracticeSentimentActor>[] animationGroups = new List<PracticeSentimentActor>[10];
         readonly int[] previousAnimation = new int[10];
+        SentimentVoices voices;
         readonly bool[] shown = new bool[10];
         readonly bool[] contacts = new bool[16];
         readonly Vector3[] startingPositions = new Vector3[16];
@@ -62,6 +63,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         {
             Instance=this;
             fourBall=Coach.Instance.matchBall==MatchBall.FourBall;
+            voices = new SentimentVoices();
             PracticeSentimentActor.EnsureAnxietyActors(actorRoot);
             Actors = actorRoot.GetComponentsInChildren<PracticeSentimentActor>(true);
             // ClothSpace is authored as the full playable width/depth, excluding the cushions.
@@ -307,7 +309,11 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             using var sample = PresentationMarker.Auto();
             using var timing = timingTrace.Begin(actor);
             Hide(); if(!actor) return;
-            if(!actor.ResourcesPrepared) { StartCoroutine(PlayWhenPrepared(actor,position,preview,presentationGeneration));return; }
+            var voice = voices?.Get(actor.name);
+            if(!actor.ResourcesPrepared || (voice && voice.loadState == AudioDataLoadState.Loading)) {
+                StartCoroutine(PlayWhenPrepared(actor,voice,position,preview,presentationGeneration));
+                return;
+            }
             if(actor.HasAnimation) {
                 active=actor;elapsed=0;
                 actor.PlayAnimation(position);
@@ -340,9 +346,9 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             image.color=Color.white;
             elapsed=0;earlyFade=-1;nextSafetyCheck=0;image.enabled=true;
             timing.VisualReady();
-            GameAudio.Emotion(actor.category, actor.name, actor.gameObject);
+            SentimentVoices.Play(image.gameObject, voice, actor.category, actor.gameObject);
             timing.AudioReady();
-                LogDisplayed(actor.category,$"{actor.name} · {actor.phrase}",preview);
+            LogDisplayed(actor.category,$"{actor.name} · {actor.phrase}",preview);
         }
         bool Project(Vector3 world,out Vector2 point)
         {
@@ -457,10 +463,10 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             }
             if(earlyFade>=0) {
                 earlyFade+=Time.unscaledDeltaTime;
-                if(earlyFade>=.18f){Hide();return;}
+                if(earlyFade>=.18f){HideVisual();return;}
             }
             float t=elapsed/active.duration;
-            if(t>=1) { Hide(); return; }
+            if(t>=1) { HideVisual(); return; }
             float pop=elapsed<.22f ? 1+.14f*Mathf.Sin(elapsed/.22f*Mathf.PI) : 1;
             imageRect.localScale=Vector3.one*pop;
             float shake=active.category==1 || active.category==4 || active.category==9 ? Mathf.Sin(elapsed*45)*3*(1-t) : 0;
@@ -469,12 +475,17 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             if(earlyFade>=0)alpha=Mathf.Min(alpha,1-earlyFade/.18f);
             image.color=new Color(1,1,1,alpha);
         }
-        System.Collections.IEnumerator PlayWhenPrepared(PracticeSentimentActor actor,Vector3 position,bool preview,int generation)
+        System.Collections.IEnumerator PlayWhenPrepared(PracticeSentimentActor actor,AudioClip voice,Vector3 position,bool preview,int generation)
         {
-            while(actor && !actor.ResourcesPrepared && generation==presentationGeneration && isActiveAndEnabled)yield return null;
+            while(actor && generation==presentationGeneration && isActiveAndEnabled &&
+                (!actor.ResourcesPrepared || (voice && voice.loadState==AudioDataLoadState.Loading)))yield return null;
             if(actor && actor.ResourcesPrepared && generation==presentationGeneration && isActiveAndEnabled)Play(actor,position,preview);
         }
         public void Hide() {
+            if (image) SentimentAudioPlayer.StopFor(image.gameObject);
+            HideVisual();
+        }
+        void HideVisual() {
             presentationGeneration++;
             if(active) { active.StopAnimation(); active.gameObject.SetActive(false); }
             active=null; if(image)image.enabled=false;

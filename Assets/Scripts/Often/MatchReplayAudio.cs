@@ -23,6 +23,8 @@ namespace Assets.Scripts.Often
         {
             events=Build(data);root=new GameObject("Replay audio");root.transform.SetParent(owner,false);
             foreach(var clip in Resources.LoadAll<AudioClip>("Audio"))clips[clip.name]=clip;
+            // New recordings reference phrase codes outside the original effects folder.
+            if(events.Any(e=>!clips.ContainsKey(e.sound.clip)))SentimentVoices.LoadInto(clips);
             for(int i=0;i<voices.Length;i++){voices[i]=root.AddComponent<AudioSource>();voices[i].playOnAwake=false;voices[i].spatialBlend=0;}
         }
         public static List<Entry> Build(MatchReplayPresentation data)
