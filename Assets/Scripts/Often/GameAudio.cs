@@ -24,6 +24,11 @@ namespace Assets.Scripts.Often
         readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
         readonly Dictionary<SoundCue, float> lastPlayed = new Dictionary<SoundCue, float>();
         readonly AudioSource[] voices = new AudioSource[12];
+        AudioSource scoreVoice;
+        // In order: 좋았어, 아싸, 나이스, 고마워, 땡큐, 휴~ 다행이다, 그럼 그렇지, 달달하네.
+        public static readonly string[] ScoreVoiceCodes = {
+            "s6_1", "s6_2", "s6_3", "s7_1", "s7_2", "s8_1", "s8_2", "s8_3"
+        };
         readonly List<RaycastResult> hits = new List<RaycastResult>();
         readonly System.Random random = new System.Random();
         AudioSource music;
@@ -66,6 +71,7 @@ namespace Assets.Scripts.Often
             focused = Application.isFocused;
             DontDestroyOnLoad(gameObject);
             music = Source(true);
+            scoreVoice = Source(false);
             for (int i = 0; i < voices.Length; i++) voices[i] = Source(false);
             foreach (var clip in Resources.LoadAll<AudioClip>("Audio")) clips[clip.name] = clip;
             SceneManager.activeSceneChanged += SceneChanged;
@@ -179,7 +185,7 @@ namespace Assets.Scripts.Often
         {
             var owner=instance;
             if(!owner || category<1 || category>8)yield break;
-            bool dedicated=SentimentAudioPlayer.Supports(code) && owner.clips.ContainsKey(code);
+            bool dedicated=(SentimentAudioPlayer.Supports(code) || System.Array.IndexOf(ScoreVoiceCodes,code)>=0) && owner.clips.ContainsKey(code);
             for(int variant=1;variant<=(dedicated ? 1 : 3);variant++) {
                 string key=dedicated ? code : ((SoundCue)((int)SoundCue.Anger+category-1))+"_"+variant;
                 yield return owner.PreparePresentationClip(key);
@@ -217,6 +223,22 @@ namespace Assets.Scripts.Often
         public static void Emotion(int category, string actorCode = null, GameObject actor = null)
         {
             if (!instance || category < 1 || category > 8) return;
+            if (category >= 6 && System.Array.IndexOf(ScoreVoiceCodes, actorCode) >= 0 &&
+                instance.clips.TryGetValue(actorCode, out var line))
+            {
+                // The bubble can disappear before the line ends. Keep speech on the audio host.
+                const float gain = .85f;
+                MatchReplayRecorder.RecordAudio(actorCode, gain);
+                if (!Muted && instance.focused)
+                {
+                    var source = instance.scoreVoice;
+                    source.Stop();
+                    source.clip = line;
+                    source.volume = GameVolume * gain;
+                    source.Play();
+                }
+                return;
+            }
             if (actor && SentimentAudioPlayer.Supports(actorCode) && instance.clips.TryGetValue(actorCode, out var clip))
             {
                 if (Application.isPlaying && ((!Muted && instance.focused) || MatchReplayRecorder.IsRecording)) SentimentAudioPlayer.Play(actor, clip);
@@ -263,6 +285,7 @@ namespace Assets.Scripts.Often
         void StopEffects()
         {
             SentimentAudioPlayer.StopAll();
+            if (scoreVoice) scoreVoice.Stop();
             foreach (var voice in voices) if (voice) voice.Stop();
             lastPlayed.Clear();
         }

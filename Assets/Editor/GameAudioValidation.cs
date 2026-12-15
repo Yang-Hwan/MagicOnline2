@@ -34,6 +34,7 @@ public static class GameAudioValidation
             }
             foreach (string name in new[] { "Lobby", "Lounge", "Match" }) Check(name, ref checkedClips);
             foreach (string code in SentimentAudioPlayer.Codes) Check("Sentiments/" + code, ref checkedClips);
+            foreach (string code in GameAudio.ScoreVoiceCodes) Check("ScoreVoices/" + code, ref checkedClips);
             var manifest = Resources.Load<TextAsset>("Audio/Sentiments/manifest");
             if (!manifest) throw new Exception("Missing sentiment audio timing manifest");
             var tracks = JsonUtility.FromJson<Soundtracks>(manifest.text).items;
@@ -59,7 +60,7 @@ public static class GameAudioValidation
                 Assets.Scripts.Sight.Surface.Pavilion.PracticeTableDemolition.ImpactTime(2));
             Times("s5_6", 0, .5f, 1.5f);
             Times("s5_8", 1.35f, 1.95f, 2.65f);
-            File.WriteAllText("Logs/Audio/validation.txt", "PASS: " + checkedClips + " imported non-silent clips. All SoundCue mappings and 12 actor-specific mappings present. Bomb/hammer/gun/glass/storm timing verified.");
+            File.WriteAllText("Logs/Audio/validation.txt", "PASS: " + checkedClips + " imported non-silent clips. All SoundCue mappings, 12 actor soundtracks and " + GameAudio.ScoreVoiceCodes.Length + " score voices present. Bomb/hammer/gun/glass/storm timing verified.");
             Debug.Log("Game audio validation passed: " + checkedClips + " clips");
         }
         catch (Exception error)

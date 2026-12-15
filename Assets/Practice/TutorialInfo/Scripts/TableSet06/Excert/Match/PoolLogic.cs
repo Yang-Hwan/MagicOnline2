@@ -263,7 +263,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Excert.Match
                 {
                     // 쿠션 목표 달성 체크
                     //Debug.Log($"cushion hit : {gameState.ballsHitBoardCount} .. matchcushion : {(int)PoolCoach.Instance.matchCushion}");
-                    if(gameState.ballsHitBoardCount >= (int)PoolCoach.Instance.matchCushion)
+                    if(gameState.ballsHitBoardCount >= PoolCoach.Instance.RequiredCushions)
                     {
                         gameState.hitKinds.Add(HitKind.Ball_2);
                         gameState.ballHitBall_2 = ballId;
@@ -297,6 +297,22 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Excert.Match
             }
         }
 
+        // Only settle at the end of the second player's visit, including a turn timeout.
+        // The first point above the target is the finish. Ties start another paired inning.
+        internal bool DecideFourBallInning()
+        {
+            var coach = PoolCoach.Instance;
+            if (coach.finishMission != FinishMission.Cushion3 || PoolPlayer.ord != 1) return false;
+            var a = PoolPlayer.mainPlayer;
+            var b = PoolPlayer.otherPlayer;
+            if (a.hitCnt == b.hitCnt || Math.Max(a.hitCnt, b.hitCnt) <= coach.targetHit) return false;
+            a.isWinner = a.hitCnt > b.hitCnt;
+            b.isWinner = b.hitCnt > a.hitCnt;
+            gameState.needToChangeTurn = false;
+            gameState.gameIsComplete = true;
+            return true;
+        }
+
         public void OnEndShot(out bool gameIsEnd, out bool isHit, out int reward, bool init = false)
         {
             reward = 0;
@@ -315,6 +331,8 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Excert.Match
                 return;
             }
 
+            // Snapshot before awarding this shot. Reaching the target only unlocks the next shot.
+            bool finishing = PoolCoach.Instance.IsFinishing(PoolPlayer.turnId);
             // Resolve fouls before awarding a pending point or checking for a win.
             if (PoolCoach.Instance.matchBall == MatchBall.FourBall &&
                 Assets.Scripts.Often.FourBallRules.Resolve(gameState.ballHitBall_1 != -1,
@@ -326,7 +344,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Excert.Match
                 gameState.shotFailed = true;
                 gameState.shotAchieve = false;
                 gameState.needToChangeTurn = true;
-                PoolPlayer.SetHitMinus(PoolPlayer.currentPlayer.playerId);
+                if (!finishing) PoolPlayer.SetHitMinus(PoolPlayer.currentPlayer.playerId);
                 PoolCoach.Instance.ScoreChanged(false, 0, RunPath.None);
             }
 
@@ -351,7 +369,12 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Excert.Match
                 }
 
                 // 다 맞쳐서 종료상태라면
-                if (PoolPlayer.currentPlayer.hitCnt >= PoolCoach.Instance.targetHit)
+                if (finishing)
+                {
+                    gameState.needToChangeTurn = true;
+                }
+                else if (PoolCoach.Instance.finishMission == FinishMission.None &&
+                         PoolPlayer.currentPlayer.hitCnt >= PoolCoach.Instance.targetHit)
                 {
                     gameState.shotAchieve = true;
                     gameState.gameIsComplete = true;
@@ -367,6 +390,8 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Excert.Match
                 gameState.needToChangeTurn = true;
             }
 
+
+            if (gameState.needToChangeTurn && DecideFourBallInning()) gameIsEnd = true;
 
             for (int i = 0; i < gameState.hitKinds.Count; i++)
             {

@@ -19,13 +19,14 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         GameObject controls;
         PracticeSentimentController sentiment;
         bool legacy;
+        internal Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital.PhysicsMng PracticePhysics { get; set; }
         void LateUpdate()
         {
             if (!controls) return;
-            // Keep the developer emotion browser hidden even when practice tools open.
-            // This component still initializes the automatic shot reactions below.
-            if (selection && selection.IsExpanded) selection.Hide();
-            if (controls.activeSelf) controls.SetActive(false);
+            bool visible = PracticePhysics && PracticePhysics.PracticeToolsVisible;
+            if (controls.activeSelf == visible) return;
+            if (!visible && selection && selection.IsExpanded) selection.Hide();
+            controls.SetActive(visible);
         }
 
         readonly List<MovStoryAni> legacyChoices = new List<MovStoryAni>();

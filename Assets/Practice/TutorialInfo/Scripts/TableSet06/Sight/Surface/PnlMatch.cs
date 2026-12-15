@@ -207,7 +207,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
                         ()=>PoolCoach.Instance.Configuration.LocalSeat);
                     if(PracticeSceneFlow.Configuration.Execution==Assets.Scripts.Often.MatchExecutionMode.Replay){var anchor=inningScores.ReplayActionTop;}
                 }
-                gameObject.AddComponent<Assets.Scripts.Sight.Surface.Pavilion.PracticeStoryPreview>();
+                gameObject.AddComponent<Assets.Scripts.Sight.Surface.Pavilion.PracticeStoryPreview>().PracticePhysics = physicsManager;
             }
             BindRuntimeEvents();
             //physicsManager.OnBallAllStop += PhysicsManager_OnBallAllStop;
@@ -253,7 +253,8 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
             PoolCoach.Instance.InningScores.Finish();
             Assets.Scripts.Sight.Surface.Pavilion.CushionCountMotion.Hide();
             if (!PoolCoach.Instance.isRulePractice || finishReturnRoutine != null) return;
-            matchFinish.PracticeResultView(PoolPlayer.currentPlayer.name, PoolCoach.Instance.targetHit, PoolCoach.Instance.PracticeTimedOut);
+            var winner = PoolPlayer.GetWinner() ?? PoolPlayer.currentPlayer;
+            matchFinish.PracticeResultView(winner.name, PoolCoach.Instance.targetHit, PoolCoach.Instance.PracticeTimedOut);
             finishReturnRoutine = StartCoroutine(ReturnAfterPracticeFinish());
         }
 
@@ -578,7 +579,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
             if(isHit && PoolCoach.Instance.isRulePractice && !physicsManager.IsStage && !physicsManager.IsPracticeReplay)
                 Assets.Scripts.Exert.Network.MatchEquipmentRuntime.RecordPracticePoint(PoolLogic.Instance.ShotPoints);
             if (isHit) ShowScoreFloat(PoolLogic.Instance.ShotPoints);
-            else if (PoolLogic.gameState.hitKinds.Contains(HitKind.Ball_Foul)) ShowScoreFloat(-1);
+            else if (!PoolCoach.Instance.IsFinishing(playerId) && PoolLogic.gameState.hitKinds.Contains(HitKind.Ball_Foul)) ShowScoreFloat(-1);
             if (PoolCoach.Instance.isRulePractice)
             {
                 if (isHit) aniCtrl.AniAchieve(-1, runPath, coin);
@@ -730,8 +731,11 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
             hitCntOther = PoolPlayer.otherPlayer.hitCnt;
             if(practiceHud)
             {
-                practiceHud.SetScore(0,hitCntSelf);
-                practiceHud.SetScore(1,hitCntOther);
+                // Only the extra point above target completes a finish. A tied reply reopens both labels.
+                practiceHud.SetScore(0,hitCntSelf,finishMission:PoolCoach.Instance.IsFinishing(0),
+                    finishCompleted:hitCntSelf > hitTarget && hitCntSelf > hitCntOther);
+                practiceHud.SetScore(1,hitCntOther,finishMission:PoolCoach.Instance.IsFinishing(1),
+                    finishCompleted:hitCntOther > hitTarget && hitCntOther > hitCntSelf);
             }
             txtHitCntSelf.text = hitCntSelf.ToString();
             txtHitCntOther.text = hitCntOther.ToString();

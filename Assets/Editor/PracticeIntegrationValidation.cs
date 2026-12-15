@@ -285,7 +285,7 @@ public static class PracticeIntegrationValidation
                     var cue = physics.ballcs[PoolPlayer.turnId];
                     for (int attempt = 0; !PoolLogic.gameState.gameIsComplete && attempt <= coach.targetHit; attempt++)
                     {
-                        if (physics.ballcs.Length == 3)
+                        if (coach.RequiredCushions == 3)
                             for (int i = 0; i < 3; i++)
                                 PoolLogic.Instance.OnBallHitBoard(cue, Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital.CushionDir.T);
                         PoolLogic.Instance.OnCueBallHitBall(cue, physics.ballcs[physics.ballcs.Length == 3 ? 1 - PoolPlayer.turnId : 3]);
@@ -293,6 +293,9 @@ public static class PracticeIntegrationValidation
                         typeof(PoolCoach).GetMethod("PhysicsManager_OnBallAllStop",
                             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(coach, new object[] { "" });
                     }
+                    if (physics.ballcs.Length == 4 && !PoolLogic.gameState.gameIsComplete && PoolPlayer.ord == 1)
+                        typeof(PoolCoach).GetMethod("PhysicsManager_OnBallAllStop",
+                            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(coach, new object[] { "" });
                     if (!PoolLogic.gameState.gameIsComplete) throw new Exception("Synthetic winning shot did not complete");
                     VerifyFinishPopup();
                     ScreenCapture.CaptureScreenshot("Logs/practice-victory-" + physics.ballcs.Length + "-balls.png");
@@ -956,12 +959,46 @@ public static class PracticeIntegrationValidation
         Require(PoolPlayer.turnId == 0 && PoolPlayer.mainPlayer.hitCnt == 1 && PoolPlayer.otherPlayer.hitCnt == 1,
             "Miss/foul changed scores or selected the wrong player");
         for (int i = 0; i < 6; i++) Score();
+        if (physics.ballcs.Length == 4)
+        {
+            Require(!PoolLogic.gameState.gameIsComplete && PoolPlayer.turnId == 0 && coach.RequiredCushions == 3,
+                "Reaching the target must retain the turn and unlock a separate finishing shot");
+            void FinishAttempt(int rails)
+            {
+                var cue = physics.ballcs[PoolPlayer.turnId];
+                PoolLogic.Instance.OnCueBallHitBall(cue, physics.ballcs[2]);
+                for (int i = 0; i < rails; i++)
+                    PoolLogic.Instance.OnBallHitBoard(cue, Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital.CushionDir.T);
+                PoolLogic.Instance.OnCueBallHitBall(cue, physics.ballcs[3]);
+                FinishShot();
+            }
+            FinishAttempt(2);
+            Require(!PoolLogic.gameState.gameIsComplete && PoolPlayer.turnId == 1 && coach.RequiredCushions == 0 &&
+                PoolPlayer.mainPlayer.hitCnt == coach.targetHit, "Two rails must miss without changing the opponent's rules");
+            FinishShot();
+            FinishShot();
+            Require(PoolPlayer.turnId == 1 && coach.IsFinishing(0) && PoolPlayer.mainPlayer.hitCnt == coach.targetHit,
+                "A foul must pass the turn without removing the finish mission");
+            FinishShot();
+            FinishAttempt(3);
+            Require(!PoolLogic.gameState.gameIsComplete && PoolPlayer.turnId == 1 && PoolPlayer.GetWinner() == null,
+                "First player finishing must allow a reply");
+            for (int i = PoolPlayer.otherPlayer.hitCnt; i < coach.targetHit; i++) Score();
+            Require(PoolPlayer.turnId == 1 && coach.RequiredCushions == 3, "Reply continues through normal scoring");
+            FinishAttempt(3);
+            Require(!PoolLogic.gameState.gameIsComplete && PoolPlayer.turnId == 0 && coach.RequiredCushions == 3,
+                "Equal finishes start another paired inning");
+            FinishAttempt(3);
+            Require(!PoolLogic.gameState.gameIsComplete && PoolPlayer.turnId == 1, "Extra inning requires a reply");
+            FinishAttempt(2);
+        }
         Require(PoolLogic.gameState.gameIsComplete && PoolPlayer.mainPlayer.isWinner &&
             !coach.calculateTime && !ShotCtrl.canControl && PoolPlayer.mainPlayer.coin == 0 && PoolPlayer.otherPlayer.coin == 0,
-            "Seven points must finish the practice match without wallet settlement");
+            "Practice must finish after the target and any required mission without wallet settlement");
         VerifyFinishPopup();
+        int lastSeat = PoolPlayer.turnId;
         coach.Update(coach.maxPlayTime * 2);
-        Require(PoolPlayer.turnId == 0, "Completed match must not time out");
+        Require(PoolPlayer.turnId == lastSeat, "Completed match must not time out");
         coach.MatchReset();
         coach.RestorePracticeTurn(0, coach.timeInningSec);
         panel.RefreshAfterPracticeUndo(); // Cancel feedback created by synthetic scoring.

@@ -189,13 +189,20 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         public void ResetScores(int target)
         {
             if(quickMotion)quickMotion.Hide();quickPulse=-10;
-            foreach(var counter in Counters){counter.Target=Mathf.Max(1,target);counter.Actual=counter.Desired=counter.Displayed=0;counter.Moving=-1;}for(int i=0;i<2;i++)if(scoreTotals[i])scoreTotals[i].text="0 / "+Counters[i].Target;
+            foreach(var counter in Counters){counter.Target=Mathf.Max(1,target);counter.Actual=counter.Desired=counter.Displayed=0;counter.Moving=-1;}
+            for(int i=0;i<2;i++)if(scoreTotals[i]){
+                scoreTotals[i].color=Gold;
+                scoreTotals[i].text="0 / "+Counters[i].Target;
+            }
             if(graphic)graphic.SetVerticesDirty();
         }
-        public void SetScore(int side,int score,bool animate=true)
+        public void SetScore(int side,int score,bool animate=true,bool finishMission=false,bool finishCompleted=false)
         {
             var counter=Counters[side];counter.Actual=Mathf.Max(0,score);counter.Desired=Mathf.Clamp(score,0,counter.Target);
-            if(scoreTotals[side])scoreTotals[side].text=counter.Actual+" / "+counter.Target;
+            if(scoreTotals[side]){
+                scoreTotals[side].color=finishMission && finishCompleted ? new Color(1,1,1,.15f) : Gold;
+                scoreTotals[side].text=finishMission ? "3쿠션" : counter.Actual+" / "+counter.Target;
+            }
             if(!animate){counter.Displayed=counter.Desired;counter.Moving=-1;}
             else if(counter.Moving<0)BeginRing(counter);
             if(graphic)graphic.SetVerticesDirty();

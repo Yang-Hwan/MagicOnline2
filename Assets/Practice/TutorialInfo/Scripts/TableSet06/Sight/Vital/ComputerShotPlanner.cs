@@ -226,7 +226,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             int targets=balls.Length==4 ? 12 : ((1<<balls.Length)-1)&~(1<<seat);
             int hit=prediction.HitBallMask&targets;
             if(balls.Length==4 && (prediction.HitBallMask&(1<<(1-seat)))!=0)return -10000-power;
-            if(hit==targets && (balls.Length==4 || prediction.RailsAtSecondBall>=cushions))return 10000+100*(1-power);
+            if(hit==targets && prediction.RailsAtSecondBall>=cushions)return 10000+100*(1-power);
             if(hit==targets)return -100; // two balls before the required rails is a definite miss
             if(hit==0)return -1000+10/(.05f+prediction.ClosestFirstBallDistance);
             float near=prediction.ClosestSecondBallDistance;

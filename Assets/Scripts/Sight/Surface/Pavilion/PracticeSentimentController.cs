@@ -227,10 +227,10 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             }
             if(fourBall && FoulRisk()) { Emit(9); return; }
             // Both reds have been contacted, but a later opponent-cue contact can still invalidate it.
-            if(fourBall && state.ballHitBall_2>=0)return;
+            if(fourBall && (state.ballHitBall_2>=0 || state.shotFailed))return;
             // Only track a near miss after the three-ball cushion requirement is met.
             // Discard earlier approaches so a pre-cushion pass cannot trigger disappointment later.
-            if(!fourBall && state.ballsHitBoardCount<(int)coach.matchCushion) {
+            if(state.ballsHitBoardCount<coach.RequiredCushions) {
                 nearest=float.MaxValue;
                 approaching=false;
                 return;
@@ -250,7 +250,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                 float across=(delta-velocity.normalized*along).magnitude;
                 float contactRadius=cue.ballRadius+target.ballRadius;
                 // Four-ball has no cushion minimum; three-ball retains its configured minimum.
-                if(across<contactRadius*1.25f && (fourBall || state.ballsHitBoardCount>=(int)coach.matchCushion) && DirectTarget(velocity.normalized,distance)) {
+                if(across<contactRadius*1.25f && DirectTarget(velocity.normalized,distance)) {
                     approaching=true; Emit(2);
                 }
             } else if((approaching || nearest<.35f) && distance<.65f) {

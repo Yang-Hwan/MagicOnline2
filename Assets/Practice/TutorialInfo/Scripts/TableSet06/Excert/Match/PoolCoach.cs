@@ -84,6 +84,11 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Excert.Match
             Assets.Scripts.Often.PracticeSceneFlow.Configuration;
         public bool isRulePractice => Configuration.Execution == Assets.Scripts.Often.MatchExecutionMode.LocalPractice;
         public double PracticeSecondsLeft { get; private set; }
+        // Derive per-seat progress from the score so undo and turn changes restore it too.
+        public bool IsFinishing(int seat) => finishMission == FinishMission.Cushion3 && targetHit > 0 &&
+            PoolPlayer.players != null && seat >= 0 && seat < PoolPlayer.players.Length &&
+            PoolPlayer.players[seat] != null && PoolPlayer.players[seat].hitCnt >= targetHit;
+        public int RequiredCushions => IsFinishing(PoolPlayer.turnId) ? 3 : (int)matchCushion;
         public bool PracticeTimedOut => isRulePractice && PracticeSecondsLeft <= 0;
         public int practiceAttempts { get; private set; }
         public int practiceStreak { get; private set; }
@@ -262,7 +267,10 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Excert.Match
             matchCushion = (MatchCushion)configuration.CushionCount;
             playType = configuration.Execution == Assets.Scripts.Often.MatchExecutionMode.OnlineMatch ? PlayType.OnLine :
                 configuration.Execution == Assets.Scripts.Often.MatchExecutionMode.Replay ? PlayType.Replay : PlayType.Single;
-            finishMission = FinishMission.None;         // 마무 리없음
+            finishMission = isRulePractice && matchBall == MatchBall.FourBall &&
+                Assets.Scripts.Often.PracticeSceneFlow.SelectedMode != Assets.Scripts.Often.PracticeSceneFlow.Mode.Stage &&
+                !(_physicsMng && _physicsMng.IsStage)
+                ? FinishMission.Cushion3 : FinishMission.None;
             isBallStopAfterJudge = matchBall == MatchBall.FourBall;
             practiceAttempts = 0;
             practiceStreak = 0;
@@ -338,8 +346,23 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Excert.Match
             //PoolPlayer.ChangeTurnReady();
             practiceStreak = 0;
             SetMatchInfo($"{PoolPlayer.currentPlayer.name} 시간 초과");
+            if (PoolLogic.Instance.DecideFourBallInning())
+            {
+                CompleteMatch();
+                return;
+            }
             PoolLogic.Instance.ShotEnded();
             ChangeTurnReady();
+        }
+
+        void CompleteMatch()
+        {
+            calculateTime = false;
+            ShotCtrl.canControl = false;
+            _shotCtrl.CuePutAside();
+            var winner = PoolPlayer.GetWinner() ?? PoolPlayer.currentPlayer;
+            SetMatchInfo($"{winner.name} 승리 · 목표 {targetHit}점 달성");
+            OnMatchComplite?.Invoke();
         }
 
         // 턴변경 준비(시간초과, 득점실패)
@@ -502,7 +525,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Excert.Match
 
                 int before=PoolLogic.gameState.ballsHitBoardCount;
                 PoolLogic.Instance.OnBallHitBoard(ball, cushion);
-                if ((int)matchBall != 4 && PoolLogic.gameState.ballHitBall_2 == -1 && !PoolLogic.gameState.shotFailed &&
+                if (RequiredCushions > 0 && PoolLogic.gameState.ballHitBall_2 == -1 && !PoolLogic.gameState.shotFailed &&
                     !PoolLogic.gameState.gameIsComplete && !PoolLogic.gameState.hitKinds.Contains(HitKind.Ball_Foul) &&
                     PoolLogic.gameState.ballsHitBoardCount > before)
                     Assets.Scripts.Sight.Surface.Pavilion.CushionCountMotion.Show(PoolLogic.gameState.ballsHitBoardCount);
@@ -556,11 +579,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Excert.Match
             // 게임종료
             if (gameIsEnd)
             {
-                calculateTime = false;
-                ShotCtrl.canControl = false;
-                _shotCtrl.CuePutAside();
-                SetMatchInfo($"{PoolPlayer.currentPlayer.name} 승리 · 목표 {targetHit}점 달성");
-                OnMatchComplite?.Invoke();
+                CompleteMatch();
                 return;
             }
 

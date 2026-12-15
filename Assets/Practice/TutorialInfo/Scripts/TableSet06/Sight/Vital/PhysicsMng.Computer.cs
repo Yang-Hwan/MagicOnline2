@@ -87,7 +87,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 if(!Valid())yield break;
                 computerPrediction=new ShotPrediction(this);
                 var directCandidates=new List<MatchShotCommand>();var bankCandidates=new List<MatchShotCommand>();
-                ComputerShotPlanner.Candidates(ballcs,1,ComputerShotPlanner.PlayingArea(this),PoolCoach.Instance.Configuration.CushionCount,directCandidates,bankCandidates);
+                ComputerShotPlanner.Candidates(ballcs,1,ComputerShotPlanner.PlayingArea(this),PoolCoach.Instance.RequiredCushions,directCandidates,bankCandidates);
                 // Try visible, centre-ball fallback shots first. They still go through
                 // the same collision/thickness validation as every scoring route.
                 directCandidates.InsertRange(0,ComputerShotPlanner.SafeFallbacks(ballcs,1));
@@ -127,7 +127,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                     if(!tested.Add(key))continue;
                     if(!Valid())yield break;
                     computerPrediction.Begin(1,shotController.BuildOnlineImpulse(candidate),24f,80f,
-                        caromCushions:PoolCoach.Instance.Configuration.CushionCount);
+                        caromCushions:PoolCoach.Instance.RequiredCushions);
                     bool interrupted=false;
                     while(!computerPrediction.Advance(System.Math.Max(.1,FrameBudget()-FrameMs()),2048))
                     {
@@ -137,7 +137,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                         {interrupted=true;ComputerSearchTimedOut=true;break;}
                     }
                     if(interrupted)break; // An unfinished path cannot beat a verified shot.
-                    float score=ComputerShotPlanner.Score(computerPrediction,ballcs,1,candidate.power,PoolCoach.Instance.Configuration.CushionCount);
+                    float score=ComputerShotPlanner.Score(computerPrediction,ballcs,1,candidate.power,PoolCoach.Instance.RequiredCushions);
                     ComputerCandidatesEvaluated++;ComputerCandidatesCompleted++;
                     ComputerFreeFlightSteps+=computerPrediction.FreeFlightSteps;
                     bool isBank=computerPrediction.RailsBeforeFirstObject>0;
@@ -184,7 +184,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 var inaccurate=ComputerShotPlanner.ApplyAccuracy(best,computerAccuracyRandom,ComputerSkill);
                 if(!ReferenceEquals(inaccurate,best)) {
                     computerPrediction.Begin(1,shotController.BuildOnlineImpulse(inaccurate),24f,80f,
-                        caromCushions:PoolCoach.Instance.Configuration.CushionCount);
+                        caromCushions:PoolCoach.Instance.RequiredCushions);
                     bool accuracyComplete=false;
                     while(Time.realtimeSinceStartup<deadline) {
                         if(computerPrediction.Advance(FrameBudget(),2048)){accuracyComplete=true;break;}
