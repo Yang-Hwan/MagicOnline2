@@ -11,10 +11,24 @@ public static class GameAudioValidation
     [Serializable] sealed class Soundtrack { public string code; public float duration; public float[] events; }
     [Serializable] sealed class Soundtracks { public Soundtrack[] items; }
     const string Request = "Logs/Audio/run.request";
+    static readonly string[] Voices = {
+        "s1_1", "s1_2", "s1_3", "s3_1", "s3_2", "s3_3", "s4_3", "s6_1",
+        "s6_2", "s6_3", "s6_4", "s7_1", "s7_2", "s8_1", "s8_2", "s8_3"
+    };
+    static AudioClip[] pending;
+    static double deadline;
     static GameAudioValidation() { EditorApplication.update += Tick; }
     static void Tick()
     {
-        if (!File.Exists(Request) || EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlaying) return;
+        if (EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlaying) return;
+        if (pending != null)
+        {
+            if (EditorApplication.timeSinceStartup < deadline && Array.Exists(pending, clip => clip && clip.loadState == AudioDataLoadState.Loading)) return;
+            pending = null;
+            Validate();
+            return;
+        }
+        if (!File.Exists(Request)) return;
         File.Delete(Request);
         Run();
     }
@@ -23,6 +37,17 @@ public static class GameAudioValidation
     public static void Run()
     {
         Directory.CreateDirectory("Logs/Audio");
+        pending = Resources.LoadAll<AudioClip>("Audio");
+        var voices = Resources.LoadAll<AudioClip>("PracticeVoices");
+        int start = pending.Length;
+        Array.Resize(ref pending, start + voices.Length);
+        voices.CopyTo(pending, start);
+        foreach (var clip in pending) clip.LoadAudioData();
+        deadline = EditorApplication.timeSinceStartup + 30;
+    }
+
+    static void Validate()
+    {
         try
         {
             int checkedClips = 0;
@@ -34,7 +59,7 @@ public static class GameAudioValidation
             }
             foreach (string name in new[] { "Lobby", "Lounge", "Match" }) Check(name, ref checkedClips);
             foreach (string code in SentimentAudioPlayer.Codes) Check("Sentiments/" + code, ref checkedClips);
-            foreach (string code in GameAudio.ScoreVoiceCodes) Check("ScoreVoices/" + code, ref checkedClips);
+            foreach (string code in Voices) Check(code, ref checkedClips, "PracticeVoices/");
             var manifest = Resources.Load<TextAsset>("Audio/Sentiments/manifest");
             if (!manifest) throw new Exception("Missing sentiment audio timing manifest");
             var tracks = JsonUtility.FromJson<Soundtracks>(manifest.text).items;
@@ -60,7 +85,7 @@ public static class GameAudioValidation
                 Assets.Scripts.Sight.Surface.Pavilion.PracticeTableDemolition.ImpactTime(2));
             Times("s5_6", 0, .5f, 1.5f);
             Times("s5_8", 1.35f, 1.95f, 2.65f);
-            File.WriteAllText("Logs/Audio/validation.txt", "PASS: " + checkedClips + " imported non-silent clips. All SoundCue mappings, 12 actor soundtracks and " + GameAudio.ScoreVoiceCodes.Length + " score voices present. Bomb/hammer/gun/glass/storm timing verified.");
+            File.WriteAllText("Logs/Audio/validation.txt", "PASS: " + checkedClips + " imported non-silent clips. All SoundCue mappings, 12 actor soundtracks and " + Voices.Length + " emotion voices present. Bomb/hammer/gun/glass/storm timing verified.");
             Debug.Log("Game audio validation passed: " + checkedClips + " clips");
         }
         catch (Exception error)
@@ -70,9 +95,9 @@ public static class GameAudioValidation
         }
     }
 
-    static void Check(string name, ref int checkedClips)
+    static void Check(string name, ref int checkedClips, string folder = "Audio/")
     {
-        var clip = Resources.Load<AudioClip>("Audio/" + name);
+        var clip = Resources.Load<AudioClip>(folder + name);
         if (!clip || clip.length <= .02f) throw new Exception("Missing or empty sound " + name);
         if (name == "Strike" || name.StartsWith("Ball_", StringComparison.Ordinal))
         {

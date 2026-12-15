@@ -179,7 +179,10 @@ namespace Assets.Scripts.Sight.Surface.Consist
             Text("AccountId",panel,!loggedIn?"로그인하면 계정을 관리할 수 있습니다.":guest?"기기 저장 · 계정 연동하기 ›":social?"연동된 서비스로 기록을 복구할 수 있습니다.":"아이디 : "+loginId,
                 373,339,400,41,23,new Color(.78f,.82f,.94f),TextAlignmentOptions.MidlineLeft,true);
             var account=Hit("Account",panel,196,268,608,128,()=>{if(!busy)GuestAccount();});account.interactable=loggedIn;
-            var notice=Text("SettingsStatus",panel,"",196,898,1280,35,20,Yellow,autoSize:true);
+            var notice=Text("SettingsStatus",panel,"",196,898,950,35,20,Yellow,autoSize:true);
+            var revision=Text("GitRevision",panel,"",1160,898,328,35,22,Color.white,TextAlignmentOptions.MidlineRight,true);
+            revision.raycastTarget=false;
+            GitRevision.Show(this,revision);
             Text("AutoLoginLabel",panel,"자동 로그인",223,416,300,48,29,Color.white,TextAlignmentOptions.MidlineLeft);
             SettingsSwitch(panel,"ToggleAutoLogin",655,421,()=>GameApiClient.AutoLoginEnabled,()=>{
                 if(!loggedIn||busy)return;
