@@ -58,18 +58,39 @@ var registration = new { RequestId = match, OpponentUserId = bu, HallId = 2, Rul
 Check((await Call("/api/matches", registration, at)).Status == HttpStatusCode.OK, "match registration from server chart");
 Check((await Call("/api/matches", registration, at)).Status == HttpStatusCode.OK, "registration retry idempotent");
 Check(!(await Call($"/api/matches/{match}/ready", new { Rules = rules }, at)).Body.GetProperty("Playing").GetBoolean(), "one readiness cannot debit both users");
-await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Call($"/api/matches/{match}/ready", new { Rules = rules }, bt)));
-Check((await Call("/api/me", token: at, method: "GET")).Body.GetProperty("Coin").GetInt64() == signupCoin - 1, "entry debit A exactly once");
-Check((await Call("/api/me", token: bt, method: "GET")).Body.GetProperty("Coin").GetInt64() == signupCoin - 1, "entry debit B exactly once");
+var ready = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Call($"/api/matches/{match}/ready", new { Rules = rules }, bt)));
+Check(ready.All(r => r.Status == HttpStatusCode.OK && r.Body.GetProperty("Playing").GetBoolean()), "concurrent ready replies confirm play");
+// Pavilion reserves ScoreTransfer entry in match state and debits at settlement.
+long playingCoin = rules.CoinPolicy == (int)CoinPolicy.ScoreTransfer ? signupCoin : signupCoin - rules.EntryCoin;
+Check((await Call("/api/me", token: at, method: "GET")).Body.GetProperty("Coin").GetInt64() == playingCoin, "entry reservation A");
+Check((await Call("/api/me", token: bt, method: "GET")).Body.GetProperty("Coin").GetInt64() == playingCoin, "entry reservation B");
 var report = new { ScoreA = 3, ScoreB = 0, WinnerSeat = 0 };
 Check((await Call($"/api/matches/{match}/result", new { ScoreA=0, ScoreB=3, WinnerSeat=0 },at)).Status == HttpStatusCode.Conflict, "winner contradicting score rejected");
 Check((await Call($"/api/matches/{match}/result", new { ScoreA=0, ScoreB=0, WinnerSeat=1 },at)).Status == HttpStatusCode.Conflict, "tie with a winner rejected");
 Check((await Call($"/api/matches/{match}/result", new { ScoreA=1, ScoreB=0, WinnerSeat=-1 },at)).Status == HttpStatusCode.Conflict, "unequal-score draw rejected");
 Check((await Call($"/api/matches/{match}",token:at,method:"GET")).Body.GetProperty("Phase").GetString() == "Playing" &&
-    (await Call("/api/me",token:at,method:"GET")).Body.GetProperty("Coin").GetInt64() == signupCoin - 1, "invalid results preserve active match and wallet");
+    (await Call("/api/me",token:at,method:"GET")).Body.GetProperty("Coin").GetInt64() == playingCoin, "invalid results preserve active match and wallet");
 await Call($"/api/matches/{match}/result", report, at);
 var settles = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Call($"/api/matches/{match}/result", report, bt)));
 Check(settles.All(r => r.Status == HttpStatusCode.OK), "parallel settlement retries all return receipt");
+var board = await Call("/api/rankings?period=alltime&ball=4", token:at, method:"GET");
+Check(board.Status == HttpStatusCode.OK && board.Body.GetProperty("Me").GetProperty("Wins").GetInt32()==1,
+    "concurrent settlements count one ranking win");
+Check((await Call("/api/rankings",method:"GET")).Status==HttpStatusCode.Unauthorized,"rankings require login");
+foreach (var period in new[]{"weekly","monthly","alltime"})
+foreach (var ball in new[]{"all","3","4"}) {
+    var page = await Call($"/api/rankings?period={period}&ball={ball}&limit=100",token:at,method:"GET");
+    var me = page.Body.GetProperty("Me");
+    Check(page.Status==HttpStatusCode.OK && page.Body.GetProperty("Top").GetArrayLength()<=100 &&
+        (ball=="3" ? me.ValueKind==JsonValueKind.Null :
+        me.GetProperty("PlayerId").GetString()==au && me.GetProperty("Wins").GetInt32()==1 &&
+        me.GetProperty("WinRate").GetDecimal()==100 && me.GetProperty("Rp").GetInt64()>0 &&
+        me.GetProperty("Portrait").ValueKind==JsonValueKind.String && me.GetProperty("AvatarIdx").GetInt32()>=0) &&
+        !page.Body.GetRawText().Contains("LoginId") && !page.Body.GetRawText().Contains("Email"),
+        $"ranking {period}/{ball} uses public fields and session owner");
+}
+foreach (string filter in new[]{"period=daily","ball=5","limit=101","limit=0"})
+    Check((await Call("/api/rankings?"+filter,token:at,method:"GET")).Status==HttpStatusCode.BadRequest,"reject "+filter);
 var pa = (await Call("/api/me", token: at, method: "GET")).Body; var pb = (await Call("/api/me", token: bt, method: "GET")).Body;
 Check(pa.GetProperty("Coin").GetInt64() == signupCoin + 1 && pb.GetProperty("Coin").GetInt64() == signupCoin - 1, "winner paid entry pool once");
 Check(pa.GetProperty("Ball_4_Win").GetInt32() == 1 && pb.GetProperty("Ball_4_Lose").GetInt32() == 1 && pa.GetProperty("Ball_3_Win").GetInt32() == 0, "4-ball and 3-ball stats separated");
@@ -127,18 +148,26 @@ await using (var privateCheck = source.CreateCommand("SELECT count(*) FROM settl
 foreach (var table in new[] { "match_history", "user_match_history" })
 {
     await using var expire = source.CreateCommand($"UPDATE {table} SET expires_at=now()-interval '1 day' WHERE match_id=$1");
-    expire.Parameters.AddWithValue(draw); await expire.ExecuteNonQueryAsync();
+    expire.Parameters.AddWithValue(match); await expire.ExecuteNonQueryAsync();
 }
-await using (var age = source.CreateCommand("UPDATE settlement_receipts SET settled_at=now()-interval '7 months' WHERE match_id=$1")) { age.Parameters.AddWithValue(draw); await age.ExecuteNonQueryAsync(); }
+await using (var age = source.CreateCommand("UPDATE settlement_receipts SET settled_at=now()-interval '7 months' WHERE match_id=$1")) { age.Parameters.AddWithValue(match); await age.ExecuteNonQueryAsync(); }
 bool removed = false;
 for (int i=0;i<15;i++)
 {
     await using var query = source.CreateCommand("SELECT NOT EXISTS(SELECT 1 FROM match_history WHERE match_id=$1) AND NOT EXISTS(SELECT 1 FROM user_match_history WHERE match_id=$1) AND NOT EXISTS(SELECT 1 FROM matches WHERE id=$1 AND state->'Registration' ? 'RulesSnapshot')");
-    query.Parameters.AddWithValue(draw); removed = (bool)(await query.ExecuteScalarAsync())!;
+    query.Parameters.AddWithValue(match); removed = (bool)(await query.ExecuteScalarAsync())!;
     if(removed) break; await Task.Delay(1000);
 }
 Check(removed, "maintenance removes expired detail and scrubs rules/names");
-Check(service.ConfirmResult(draw,au,new ResultReport(2,2,-1))?.Reason == "MutualConfirmation", "old receipt prevents re-settlement after history cleanup");
+Check(service.ConfirmResult(match,au,new ResultReport(3,0,0))?.Reason == "MutualConfirmation", "old receipt prevents re-settlement after history cleanup");
+await using (var audit = source.CreateCommand("SELECT count(*) FROM ranking_changes WHERE match_id=$1"))
+{
+    audit.Parameters.AddWithValue(match);
+    var retained = await Call("/api/rankings?period=alltime&ball=4",token:at,method:"GET");
+    Check((long)(await audit.ExecuteScalarAsync())! == 12 &&
+        retained.Body.GetProperty("Me").GetProperty("Rp").GetInt64()==board.Body.GetProperty("Me").GetProperty("Rp").GetInt64(),
+        "six months cleanup preserves RP and all twelve ledger rows");
+}
 await using (var query = source.CreateCommand("SELECT coin=(SELECT sum(coin_delta) FROM wallet_ledger WHERE user_id=$1) FROM wallets WHERE user_id=$1"))
 { query.Parameters.AddWithValue(Guid.Parse(au)); Check((bool)(await query.ExecuteScalarAsync())!, "wallet equals persistent ledger"); }
 Check((await Call("/api/auth/logout", token: at)).Status == HttpStatusCode.NoContent, "logout succeeds");

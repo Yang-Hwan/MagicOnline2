@@ -23,6 +23,7 @@ builder.Services.AddSingleton<Mailbox>();
 builder.Services.AddSingleton<Friends>();
 builder.Services.AddSingleton<Guilds>();
 builder.Services.AddSingleton<GuildLeague>();
+builder.Services.AddSingleton<PlayerRanking>();
 builder.Services.AddHostedService<GuildLeagueMaintenance>();
 builder.Services.AddSingleton<ShopPurchases>();
 builder.Services.AddSingleton<ShopImages>();
@@ -123,6 +124,9 @@ app.MapPost("/api/me/device", (ClaimsPrincipal user, DeviceReport report, Databa
     report.Record(db,UserId(user),Guid.Parse(user.FindFirstValue("session")!))).RequireAuthorization();
 app.MapPost("/api/auth/logout", async (ClaimsPrincipal user, Accounts accounts) => { await accounts.Logout(Guid.Parse(user.FindFirstValue("session")!)); return Results.NoContent(); }).RequireAuthorization();
 app.MapGet("/api/me", (ClaimsPrincipal user, GameData data) => data.Profile(UserId(user))).RequireAuthorization();
+app.MapGet("/api/rankings", (ClaimsPrincipal user, PlayerRanking ranking, TimeProvider clock,
+    string? period, string? ball, int? limit) =>
+    ranking.Board(period ?? "weekly", ball ?? "all", limit ?? 100, UserId(user), clock.GetUtcNow())).RequireAuthorization();
 app.MapPost("/api/me/bust-support", async (ClaimsPrincipal user, BustSupport support, GameData data) => { var id = UserId(user); var result = await support.CheckResult(id); return new { result.Granted, result.Remaining, Profile = await data.Profile(id) }; }).RequireAuthorization();
 app.MapPatch("/api/me/profile", async (ClaimsPrincipal user, ProfileEdit edit, GameData data) => { await data.EditProfile(UserId(user), edit); return await data.Profile(UserId(user)); }).RequireAuthorization();
 app.MapGet("/api/players/{id:guid}", async (Guid id, GameData data) => {
@@ -151,5 +155,13 @@ if (args.Contains("--create-admin"))
     await app.DisposeAsync();
     return;
 }
-if (!args.Contains("--migrate-only")) await app.RunAsync();
+if (!args.Contains("--migrate-only"))
+{
+    try {
+        await app.Services.GetRequiredService<PlayerRanking>().LogStartup(app.Services.GetRequiredService<GameData>(), app.Logger);
+    } catch (Exception ex) {
+        app.Logger.LogWarning(ex, "Player ranking startup check failed");
+    }
+    await app.RunAsync();
+}
 static Guid UserId(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);

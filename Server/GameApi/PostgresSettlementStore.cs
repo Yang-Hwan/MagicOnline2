@@ -30,6 +30,7 @@ public sealed class PostgresSettlementStore(Database db) : ISettlementStore
         { int count = 0; while (rows.Read()) count++; if (count != 2) throw new ApiFault(409, "UnavailableMatchParticipant"); }
         GuildLeague.Bind(c,r);
         using (var add = Database.Command(c, "INSERT INTO matches(id,user_a,user_b,state) VALUES($1,$2,$3,$4::jsonb)", r.MatchId, Guid.Parse(r.UserA), Guid.Parse(r.UserB), Serialize(match))) add.ExecuteNonQuery();
+        PlayerRanking.Bind(c,match);
         // Reserve only the caller's slot. An unaccepted invitation cannot block its recipient.
         foreach (var id in new[] { r.UserA, r.UserB }.Order(StringComparer.Ordinal))
         {
@@ -112,6 +113,7 @@ public sealed class PostgresSettlementStore(Database db) : ISettlementStore
         {
             var receipt = context.Receipt;
             GuildLeague.Apply(c,receipt);
+            PlayerRanking.Apply(c,match,receipt);
             CueProgress.Settle(c,match,receipt);
             if (receipt.ResultA is "Win" or "Lose" or "Draw" && receipt.ResultB is "Win" or "Lose" or "Draw")
             {

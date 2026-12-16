@@ -1,0 +1,46 @@
+@page "/admin/rankings"
+@model MagicOnline.GameApi.Pages.Admin.RankingsModel
+@using static MagicOnline.GameApi.Pages.Admin.RankingsModel
+@using MagicOnline.GameApi
+<div class="breadcrumb">대전 / 개인 순위</div>
+<div class="page-head"><div><h1>개인 순위</h1><p class="muted">경기 정산 시각 기준 · 한국 시간</p></div>
+<a class="button" href="/admin/rankings/policy">RP 정책 및 변경 이력</a></div>
+<form class="filters" method="get">
+<label>기간 <select asp-for="Period"><option value="weekly">주간</option><option value="monthly">월간</option><option value="alltime">누적</option></select></label>
+<label>종목 <select asp-for="Ball"><option value="all">전체</option><option value="3">3구</option><option value="4">4구</option></select></label>
+<label>주·월 기준일 <input asp-for="Day" type="date" asp-format="{0:yyyy-MM-dd}" /></label>
+<label>회원 ID <input asp-for="Member" placeholder="회원 UUID" /></label>
+<label>경기 ID <input asp-for="Match" placeholder="증감 내역만 필터" maxlength="200" /></label>
+<button class="primary">조회</button><a href="/admin/rankings">초기화</a>
+</form>
+<section class="panel"><div class="panel-head"><h2>상위 100명</h2><a href="#history">경기별 증감 내역 보기</a></div>
+<p class="hint">@Kst(Model.Board.Start) 부터 @(Model.Board.End is {} end ? Kst(end)+" 전까지" : "현재까지")</p>
+@if(Model.Member != null) {
+    <p class="notice">선택 회원 · @Model.Member · @(Model.Board.Me is {} me ? $"{me.NickName} · {me.Rank}위 · {me.Rp:N0} RP · {me.Wins}승 {me.Draws}무 {me.Losses}패 · {me.WinRate:0.#}%" : "미참가 또는 비공개")</p>
+}
+@if(Model.Board.Top.Count == 0){ <p class="empty">참가자가 없습니다.</p> }
+else {
+<div class="table-scroll"><table><thead><tr><th>순위</th><th>닉네임</th><th>RP</th><th>승</th><th>무</th><th>패</th><th>승률</th><th>현재 / 최고 연승</th></tr></thead>
+<tbody>@foreach(var row in Model.Board.Top){
+<tr><td>@row.Rank</td><td><a href="/admin/members/@row.PlayerId">@row.NickName</a></td><td><strong>@row.Rp.ToString("N0")</strong></td><td>@row.Wins</td><td>@row.Draws</td><td>@row.Losses</td><td>@(row.WinRate.ToString("0.#"))%</td><td>@row.Streak / @row.BestStreak</td></tr>
+}</tbody></table></div>
+}
+</section>
+<section class="panel" id="history"><h2>경기별 증감 내역</h2>
+<p class="hint">선택한 기간·종목에서의 RP입니다. 회원 조회 시 상대방 내역도 함께 표시합니다.</p>
+@if(Model.Entries.Count == 0){ <p class="empty">정산 내역이 없습니다.</p> }
+else {
+<div class="table-scroll"><table><thead><tr><th>정산 시각 / 경기</th><th>종목 / 정책</th><th>선수</th><th>판정</th><th>처리 결과</th><th>이전 RP</th><th>기본</th><th>보너스</th><th>실제 증감</th><th>이후 RP</th><th>연승</th></tr></thead>
+<tbody>@foreach(var e in Model.Entries.Take(2*PlayerRanking.AuditPageSize)){
+<tr><td>@Kst(e.Time)<br/><a href="/admin/matches/@Uri.EscapeDataString(e.Match)">@e.Match</a></td>
+<td>@(e.Ball)구 · @(e.Tier is int t ? Tiers[t] : "등급 없음") · v@(e.Version?.ToString() ?? "—")
+@if(e.Note=="DefaultTier"){<br/><span class="badge">등급 누락 · 입문 적용</span>}</td>
+<td><a href="/admin/members/@e.Player">@e.Name</a></td><td>@Label(e.Result) · @Label(e.Reason)</td><td>@Label(e.Exclusion)</td>
+<td>@e.Before</td><td>@e.Points</td><td>@e.Bonus</td><td><strong>@e.Delta?.ToString("+0;-0;0")</strong></td><td>@e.After</td><td>@e.Streak</td></tr>
+}</tbody></table></div>
+}
+<div class="pagination">
+@if(Model.Cursor>1){<a href="@Model.AuditUrl(Model.Cursor-1)">이전</a>}
+<span>@Model.Cursor 쪽</span>
+@if(Model.Entries.Count>2*PlayerRanking.AuditPageSize){<a href="@Model.AuditUrl(Model.Cursor+1)">다음</a>}
+</div></section>

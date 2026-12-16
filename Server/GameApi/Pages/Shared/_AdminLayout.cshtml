@@ -1,7 +1,7 @@
 @{
     var path = Context.Request.Path.Value ?? "";
     var authPage = path is "/admin/login" or "/admin/setup";
-    var menus = new[] { ("dashboard","대시보드"), ("members","회원 관리"), ("charts","차트 관리"), ("matches","대전 관리"), ("wallet","재화 관리"), ("payments","결제 관리"), ("operations","운영 관리"), ("support","고객 지원"), ("stats","통계"), ("system","시스템 관리") };
+    var menus = new[] { ("dashboard","대시보드"), ("members","회원 관리"), ("charts","차트 관리"), ("matches","대전 관리"), ("rankings","개인 순위"), ("wallet","재화 관리"), ("payments","결제 관리"), ("operations","운영 관리"), ("support","고객 지원"), ("stats","통계"), ("system","시스템 관리") };
 }
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>@ViewData["Title"] · Magic Online 관리자</title><link rel="stylesheet" href="~/admin-assets/admin.css" asp-append-version="true"></head>

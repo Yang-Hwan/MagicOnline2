@@ -13,7 +13,7 @@ public sealed partial class AdminChartService(Database db)
 {
     public static ChartField[] Fields(string name) => name switch {
         "PostReward" => PostRewardChart.Fields,
-        "SkillMatch" => [new("HallIdx","경기장 코드"), new("MatchBall","종목 (3 / 4)"), new("TargetHit","목표 점수"), new("PrizeCoin","입장료 (Coin)"), new("MaxCoin","최대 Coin"), new("HallName","경기장 이름",false), new("ArenaTier","경기장 표시 등급"), new("ArenaImage","경기장 입구 이미지",false,true), new("MatchTotMin","경기 시간 (분)"), new("MatchCushion","쿠션 수 (0~3)"), new("FinishMission","마무리 미션 (0~3)")],
+        "SkillMatch" => [new("HallIdx","경기장 코드"), new("MatchBall","종목 (3 / 4)"), new("TargetHit","목표 점수"), new("PrizeCoin","입장료 (Coin)"), new("MaxCoin","최대 Coin"), new("HallName","경기장 이름",false), new("ArenaTier","경기장 등급 (개인 순위 RP)"), new("ArenaImage","경기장 입구 이미지",false,true), new("MatchTotMin","경기 시간 (분)"), new("MatchCushion","쿠션 수 (0~3)"), new("FinishMission","마무리 미션 (0~3)")],
         "Attendance" => [new("DayNum","출석 일차"), new("RewardType","보상 종류 (1: Coin / 2: Jem)"), new("RewardVal","보상 수량")],
         "CommonCode" => [new("GrpCd","그룹 코드",false), new("ComCd","공통 코드",false), new("Ord","그룹 내 정렬 순서 (Ord)"), new("ComVal","값 1"), new("ComVal2","값 2"), new("Info","설명",false), new("IsUse","사용 여부 (Y / N)",false)],
         _ => throw new ApiFault(404,"차트를 찾을 수 없습니다.")

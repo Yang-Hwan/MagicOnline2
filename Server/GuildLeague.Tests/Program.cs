@@ -6,7 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Npgsql;
 using System.Text.Json;
 
-var config=new ConfigurationBuilder().AddUserSecrets<Database>().Build();var cs=new NpgsqlConnectionStringBuilder(config.GetConnectionString("GameDb"));
+var config=new ConfigurationBuilder().AddUserSecrets<Database>().AddEnvironmentVariables().Build();var cs=new NpgsqlConnectionStringBuilder(config.GetConnectionString("GameDb"));
 if(cs.Host is not ("localhost" or "127.0.0.1"))throw new Exception("Local DB only");
 await using var root=NpgsqlDataSource.Create(cs.ConnectionString);string schema="league_"+Guid.NewGuid().ToString("N");
 await using(var q=root.CreateCommand($"CREATE SCHEMA {schema}"))await q.ExecuteNonQueryAsync();
@@ -42,6 +42,8 @@ try
     Check(won.MyGames==1 && won.MyPoints==24 && won.MyRank==1,"personal contribution follows authenticated result");
     Check(won.Rankings.First().GuildId==ga.ToString() && won.Recent.Single().Result=="Win","ranking and recent results reflect settlement");
     Check(await Scalar("SELECT count(*) FROM guild_wars WHERE settled_at IS NOT NULL")==1,"receipt retries do not duplicate league settlement");
+    Check(await Scalar("SELECT count(*) FROM ranking_match_events WHERE exclusion='GuildWar'")==1 &&
+        await Scalar("SELECT count(*) FROM ranking_totals")==0,"official matches stay out of individual rankings");
     await league.Queue(a,hall.HallIdx);Check((await league.Queue(b,hall.HallIdx)).State=="Searching","same opponent cannot score twice on same day");await league.Cancel(a);await league.Cancel(b);
     for(int i=0;i<4;i++)
     {
