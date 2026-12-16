@@ -12,8 +12,8 @@ public static class GameAudioValidation
     [Serializable] sealed class Soundtracks { public Soundtrack[] items; }
     const string Request = "Logs/Audio/run.request";
     static readonly string[] Voices = {
-        "s1_1", "s1_2", "s1_3", "s3_1", "s3_2", "s3_3", "s4_3", "s6_1",
-        "s6_2", "s6_3", "s6_4", "s7_1", "s7_2", "s8_1", "s8_2", "s8_3"
+        "s1_1", "s1_2", "s1_3", "s3_1", "s3_2", "s3_3", "s4_3", "s5_1", "s5_3", "s6_1",
+        "s6_2", "s6_3", "s6_4", "s7_1", "s7_2", "s7_4", "s8_1", "s8_2", "s8_3"
     };
     static AudioClip[] pending;
     static double deadline;
@@ -55,7 +55,7 @@ public static class GameAudioValidation
             {
                 bool variants = cue == SoundCue.Ball || cue == SoundCue.Cushion || (cue >= SoundCue.Anger && cue <= SoundCue.Relief);
                 if (variants) for (int i = 1; i <= 3; i++) Check(cue + "_" + i, ref checkedClips);
-                else Check(cue.ToString(), ref checkedClips);
+                else Check(cue.ToString(), ref checkedClips, cue >= SoundCue.ResultVictoryMusic ? "Audio/Results/" : "Audio/");
             }
             foreach (string name in new[] { "Lobby", "Lounge", "Match" }) Check(name, ref checkedClips);
             foreach (string code in SentimentAudioPlayer.Codes) Check("Sentiments/" + code, ref checkedClips);

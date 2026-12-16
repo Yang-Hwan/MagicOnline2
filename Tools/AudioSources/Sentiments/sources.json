@@ -176,11 +176,11 @@
     },
     {
       "name": "user_s5_11",
-      "source_filename": "GOMCAM 20261129_0619490412.mp4",
-      "source_sha256": "28697d5f3eb3e413f403ee8ae603347ebd409a94ddd4344c6544144d8163549d",
+      "source_filename": "tearCry.mp3",
+      "source_sha256": "06c9f635b1bd4114c46a271ce9d863ea3f10f78d9892465be733d22afb2a6d56",
       "license": "User-provided recording; not CC0",
-      "retrieved": "2026-11-29",
-      "duration": 3.3066666666666666,
+      "retrieved": "2026-12-16",
+      "duration": 1.28,
       "usage": "s5_11.wav; full extracted audio, original pitch and speed, matched effect volume"
     }
   ]

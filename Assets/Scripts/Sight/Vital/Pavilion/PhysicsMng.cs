@@ -362,7 +362,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
             }
 
 
-            //Debug.Log($"InitRandPosFlutter myturn : {PoolLogic.controlInNetwork} .. ballLen : {ballLen}");
+            GameAudio.Play(SoundCue.BallStrew);
 
             for (int i = 0; i < ballLen; i++)
             {

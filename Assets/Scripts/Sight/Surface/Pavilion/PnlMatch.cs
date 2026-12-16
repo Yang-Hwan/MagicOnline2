@@ -1421,6 +1421,8 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         async UniTaskVoid PresentConfirmedResult()
         {
             PoolCoach.Instance.SetCalculateTimeEnable(false);
+            var coach = PoolCoach.Instance;
+            popMatchFinish.SetResultScores(coach.InningScores, coach.targetHit, 0, coach.EndedByDeparture);
 
             if (NetworkManager.TryGetExistingNetwork(out var net) && net is PunNetwork pun && pun.HasLegacyMatch)
             {
@@ -1458,6 +1460,8 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                     if (token.IsCancellationRequested || !this || !isActiveAndEnabled || pun.LegacyMatchId != matchId) return;
                     if (ApplyConfirmedResult(pun, matchId, state))
                     {
+                        if (state.Receipt?.Reason == "Surrender" || state.Receipt?.Reason == "DisconnectForfeit")
+                            popMatchFinish.SetResultScores(coach.InningScores, coach.targetHit, 0, true);
                         popMatchFinish.MatchStatusView(pun.ConfirmedResultText, state.Disputed ?
                             "양쪽 점수가 일치하지 않아 정산을 보류했습니다." : "서버에서 경기 결과를 확인했습니다.");
                         var award = !state.Disputed && state.Receipt.ResultA != "Void"
@@ -1508,7 +1512,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         {
             var token = matchViewLifetime.Token;
             if(await UniTask.WaitUntil(()=>!popMatchFinish.ResultPending,cancellationToken:token).SuppressCancellationThrow())return;
-            if (await UniTask.Delay(TimeSpan.FromSeconds(3f), ignoreTimeScale: true, cancellationToken: token).SuppressCancellationThrow()) return;
+            if (await UniTask.Delay(TimeSpan.FromSeconds(Assets.Scripts.Often.MatchResultSound.Duration), ignoreTimeScale: true, cancellationToken: token).SuppressCancellationThrow()) return;
             if (award != null && award.Level > 0)
             {
                 popMatchFinish.ShowLevelUp(award);

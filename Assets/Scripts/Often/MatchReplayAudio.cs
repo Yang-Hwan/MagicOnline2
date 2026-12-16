@@ -84,6 +84,8 @@ namespace Assets.Scripts.Often
         void Play(ReplaySound sound,float speed)
         {
             if(!clips.TryGetValue(sound.clip,out var clip))return;
+            if (MatchResultSound.IsMusic(sound.clip))
+                GameAudio.LowerMusicForResult((MatchResultSound.Duration - .1f) / Mathf.Max(.1f, speed));
             int index=next;for(int i=0;i<voices.Length;i++){int candidate=(next+i)%voices.Length;if(!voices[candidate].isPlaying){index=candidate;break;}}
             var voice=voices[index];voice.Stop();voice.clip=clip;playing[index]=sound;voice.volume=Mathf.Clamp01(sound.gain)*(sound.ui?GameAudio.UiVolume:GameAudio.GameVolume);voice.pitch=Mathf.Clamp(sound.pitch*speed,.1f,3);voice.Play();next=(index+1)%voices.Length;
         }

@@ -1,7 +1,7 @@
 """Build the 12 actor-specific emotion soundtracks (numpy/scipy; no downloads).
 
-Physical/animal/voice sounds use the bundled CC0 recordings, except s5_5 and s5_9,
-which use the user's supplied video recordings. Summoning and beautiful
+Physical/animal/voice sounds use the bundled CC0 recordings, except s5_5, s5_9
+and s5_11, which use the user's supplied recordings. Summoning and beautiful
 chimes are original sound designs.
 """
 from pathlib import Path
@@ -171,7 +171,7 @@ def main():
     save('s5_10', '큰 망치로 벽을 강하게 3번 타격', x, [.35, 1, 1.65], 'CC0 sledgehammer wall-demolition recording edit', peak=.72)
 
     save('s5_11', '울음 (사용자 제공 음원)', read('user_s5_11'), [0],
-         'Full audio from user-provided GOMCAM 20261129_0619490412.mp4; original pitch and speed')
+         'Full audio from user-provided tearCry.mp3; original pitch and speed')
 
     x = np.zeros(round(1.25 * RATE)); mix(x, cut('crow', 0, .633), .2)
     save('s5_4', '까마귀 까아', x, [.2], 'CC0 recording edit')

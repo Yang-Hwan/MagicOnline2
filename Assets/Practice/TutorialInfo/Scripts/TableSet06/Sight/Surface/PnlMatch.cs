@@ -60,8 +60,11 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
                 UpdateEggPosition(eggBoxOther, i, previousOther, hitCntOther, false);
             }
             if (result.Finished)
+            {
+                matchFinish.SetResultScores(result.InningScores, config.TargetScore, self);
                 matchFinish.OnlineResultView(result.Winner == -2 ? 0 : result.Winner == self ? 1 : -1,
                     hitCntSelf, hitCntOther);
+            }
         }
 
         public void UpdateOnlineClock(Assets.Scripts.Often.MatchResultSession result, int turn, bool aiming, double now)
@@ -254,14 +257,18 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
             Assets.Scripts.Sight.Surface.Pavilion.CushionCountMotion.Hide();
             if (!PoolCoach.Instance.isRulePractice || finishReturnRoutine != null) return;
             var winner = PoolPlayer.GetWinner() ?? PoolPlayer.currentPlayer;
-            matchFinish.PracticeResultView(winner.name, PoolCoach.Instance.targetHit, PoolCoach.Instance.PracticeTimedOut);
+            var coach = PoolCoach.Instance;
+            // Local two-player practice celebrates the winner. Against the CPU use the human's perspective.
+            int self = physicsManager.ComputerOpponentEnabled ? coach.Configuration.LocalSeat : winner.playerId;
+            matchFinish.SetResultScores(coach.InningScores, coach.targetHit, self);
+            matchFinish.PracticeResultView(winner.name, coach.targetHit, coach.PracticeTimedOut, winner.playerId != self);
             finishReturnRoutine = StartCoroutine(ReturnAfterPracticeFinish());
         }
 
         System.Collections.IEnumerator ReturnAfterPracticeFinish()
         {
             while(matchFinish && matchFinish.ResultPending)yield return null;
-            yield return new WaitForSecondsRealtime(3f);
+            yield return new WaitForSecondsRealtime(Assets.Scripts.Often.MatchResultSound.Duration);
             finishReturnRoutine = null;
             Assets.Scripts.Often.PracticeSceneFlow.ReturnToMenu();
         }

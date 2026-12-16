@@ -26,6 +26,38 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         VictoryConfetti victoryConfetti;
         bool victoryPresented;
         string soundedResult;
+        InningScoreHistory resultScores;
+        int resultTarget, resultSeat;
+        bool resultForfeit;
+        Coroutine resultAudio;
+
+        public void SetResultScores(InningScoreHistory scores, int target, int self, bool forfeit = false)
+        {
+            resultScores = scores;
+            resultTarget = target;
+            resultSeat = self;
+            resultForfeit = forfeit;
+        }
+
+        System.Collections.IEnumerator PlayResultAudio(int outcome)
+        {
+            var line = MatchResultSound.Line(outcome, resultScores, resultTarget, resultSeat, resultForfeit);
+            GameAudio.LowerMusicForResult(MatchResultSound.Duration);
+            yield return new WaitForSecondsRealtime(.1f);
+            GameAudio.Play(outcome > 0 ? SoundCue.ResultVictoryMusic :
+                outcome < 0 ? SoundCue.ResultDefeatMusic : SoundCue.ResultDrawMusic, .45f);
+            yield return new WaitForSecondsRealtime(.4f);
+            GameAudio.Play(line);
+            resultAudio = null;
+        }
+
+        void ResetResultAudio()
+        {
+            if (resultAudio != null) StopCoroutine(resultAudio);
+            resultAudio = null;
+            soundedResult = null;
+            resultScores = null;
+        }
         ModalBackdrop resultBackdrop;
         Image[] legacyPanels;
         bool[] legacyPanelEnabled;
@@ -43,10 +75,11 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                 title.Contains("패배") ? "match-defeat" :
                 title.Contains("비겼") || title.Contains("무승부") ? "match-draw" : null;
             if (asset != null) MatchReplayRecorder.ResultShown(gameObject.scene);
-            if (asset != null && soundedResult != asset)
+            if (asset != null && soundedResult == null)
             {
                 soundedResult = asset;
-                GameAudio.Play(asset == "match-victory" ? SoundCue.Victory : asset == "match-defeat" ? SoundCue.Defeat : SoundCue.Draw);
+                if (Application.isPlaying)
+                    resultAudio = StartCoroutine(PlayResultAudio(asset == "match-victory" ? 1 : asset == "match-defeat" ? -1 : 0));
             }
             if (asset == "match-victory")
             {
@@ -174,8 +207,8 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             =>PresentResult(()=>MatchResultViewNow(isWin,matchCoin,inning,minute,average,highRun));
         public void MatchStatusView(string title,string detail)
             =>PresentResult(()=>MatchStatusViewNow(title,detail));
-        public void PracticeResultView(string winnerName,int targetHit,bool timedOut=false)
-            =>PresentResult(()=>PracticeResultViewNow(winnerName,targetHit,timedOut),timedOut);
+        public void PracticeResultView(string winnerName,int targetHit,bool timedOut=false,bool lost=false)
+            =>PresentResult(()=>PracticeResultViewNow(winnerName,targetHit,timedOut,lost),timedOut);
         public void OnlineResultView(int outcome,int ownScore,int otherScore)
             =>PresentResult(()=>OnlineResultViewNow(outcome,ownScore,otherScore));
 
@@ -284,15 +317,15 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             if (victoryConfetti) victoryConfetti.Stop();
             victoryPresented = false;
         }
-        void OnDisable() { soundedResult = null; CancelPendingResult(); ClearLevelUp(); StopVictoryConfetti(); }
+        void OnDisable() { ResetResultAudio(); CancelPendingResult(); ClearLevelUp(); StopVictoryConfetti(); }
 
 
-        void PracticeResultViewNow(string winnerName, int targetHit, bool timedOut = false)
+        void PracticeResultViewNow(string winnerName, int targetHit, bool timedOut, bool lost)
         {
             BindView();
             rectTransform.anchoredPosition = Vector2.zero;
             if (timedOut) GameAudio.Play(SoundCue.Timeout);
-            txtResult.text = timedOut ? "연습 종료" : "승리하였습니다";
+            txtResult.text = timedOut ? "연습 종료" : lost ? "패배하였습니다" : "승리하였습니다";
             txtBrief.text = timedOut ? "연습 시간이 종료되었습니다" : $"{winnerName} · 목표 {targetHit}점 달성";
             ShowResultArtwork(txtResult.text);
             OpenResultBackdrop();
@@ -366,7 +399,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         {
             showingLoading = false;
             if (loadingView) loadingView.SetVisible(false);
-            soundedResult = null;
+            ResetResultAudio();
             StopVictoryConfetti();
             CancelPendingResult();
             if(resultBackdrop)resultBackdrop.gameObject.SetActive(false);

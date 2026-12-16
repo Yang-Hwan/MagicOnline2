@@ -32,7 +32,7 @@ namespace Assets.Scripts.Often
         {
             foreach (var recorder in FindObjectsByType<MatchReplayRecorder>(FindObjectsSortMode.None))
                 if (recorder.gameObject.scene == scene && !recorder.stopped && recorder.resultEndAt < 0)
-                    recorder.resultEndAt = Time.unscaledTime + 3f;
+                    recorder.resultEndAt = Time.unscaledTime + MatchResultSound.Duration;
         }
         public static void RecordShotClockBell(Scene scene,int stage,float volume)
         {

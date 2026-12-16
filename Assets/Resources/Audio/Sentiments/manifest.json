@@ -24,11 +24,11 @@
     {
       "code": "s5_11",
       "label": "울음 (사용자 제공 음원)",
-      "duration": 3.3066666666666666,
+      "duration": 1.28,
       "events": [
         0
       ],
-      "kind": "Full audio from user-provided GOMCAM 20261129_0619490412.mp4; original pitch and speed"
+      "kind": "Full audio from user-provided tearCry.mp3; original pitch and speed"
     },
     {
       "code": "s5_4",

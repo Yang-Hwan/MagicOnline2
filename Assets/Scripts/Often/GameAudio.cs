@@ -13,7 +13,10 @@ namespace Assets.Scripts.Often
         Score, Combo, Foul, Victory, Defeat, Draw, Count, CountDone, Coin,
         LevelUp, Reward, Attendance, Equip, Spark, Pulse, Flame,
         Anger, Encourage, Disappoint, Grumble, Despair, Joy, Thanks, Relief, ScoreCoin,
-        MatchReady, MatchGo, MatchFinish, TurnLocal, TurnOther
+        MatchReady, MatchGo, MatchFinish, TurnLocal, TurnOther, BallStrew,
+        ResultVictoryMusic, ResultDefeatMusic, ResultDrawMusic,
+        ResultWinNormal, ResultWinClose, ResultWinWide, ResultWinReversal,
+        ResultLossNormal, ResultLossClose, ResultLossWide, ResultLossReversal, ResultDrawLine
     }
 
     // All sounds are local presentation. Never consume Unity's gameplay random state.
@@ -38,7 +41,11 @@ namespace Assets.Scripts.Often
             PlayerPrefs.Save();
             if (instance) Music(instance.requestedMusic);
         }
-        float musicGain, duckUntil;
+        float musicGain, duckUntil, resultDuckUntil;
+        public static void LowerMusicForResult(float duration)
+        {
+            if (instance) instance.resultDuckUntil = Time.unscaledTime + duration;
+        }
         bool focused = true;
         Button pressed;
         Vector2 pressPosition;
@@ -253,6 +260,7 @@ namespace Assets.Scripts.Often
 
         void SceneChanged(Scene previous, Scene current)
         {
+            resultDuckUntil = 0;
             presentationAudioTrace.Save("score-audio");
             StopEffects();
             pressed = null;
@@ -271,8 +279,9 @@ namespace Assets.Scripts.Often
         {
             presentationAudioTrace.Tick();
             if (saveAt >= 0 && Time.unscaledTime >= saveAt) { PlayerPrefs.Save(); saveAt = -1; }
-            float target = Muted || !focused ? 0 : MusicVolume * (Time.unscaledTime < duckUntil ? .25f : 1);
-            musicGain = Mathf.MoveTowards(musicGain, target, Time.unscaledDeltaTime * .7f);
+            bool result = Time.unscaledTime < resultDuckUntil;
+            float target = Muted || !focused ? 0 : MusicVolume * (result ? .15f : Time.unscaledTime < duckUntil ? .25f : 1);
+            musicGain = Mathf.MoveTowards(musicGain, target, Time.unscaledDeltaTime * (result ? 6f : .7f));
             music.volume = musicGain;
             // Only raycast on input transitions, including dynamically created popup buttons.
             if (Input.GetMouseButtonDown(0)) { pressPosition = Input.mousePosition; pressed = ButtonAt(pressPosition); }

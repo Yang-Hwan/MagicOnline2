@@ -156,6 +156,7 @@ namespace Assets.Scripts.Exert.Match
         public void MatchReset()
         {
             completionNotified = false;
+            EndedByDeparture = false;
             calculateTime = false;
             playTime = 0;
             isMatchTimePlay = false;
@@ -633,6 +634,7 @@ namespace Assets.Scripts.Exert.Match
 
         public void SelfAbort()
         {
+            EndedByDeparture = true;
             PoolLogic.Instance.OnMatchAbort(false);
             calculateTime = false;
             Debug.Log($"PoolCoach.SelfAbort ~~~~~~ ");
@@ -641,6 +643,7 @@ namespace Assets.Scripts.Exert.Match
         // 상대가 떠남. 
         public void OtherLefted()
         {
+            EndedByDeparture = true;
             ClearNonScoringFinishEffects();
             PoolLogic.Instance.OnMatchAbort(true);
             Debug.Log($"PoolCoach.OtherLefted ~~~~~~ ");
@@ -653,6 +656,7 @@ namespace Assets.Scripts.Exert.Match
             Assets.Scripts.Sight.Surface.Pavilion.ScoreFloatMotion.Hide();
         }
 
+        public bool EndedByDeparture { get; private set; }
         bool completionNotified;
         public void CallOnGameComplite()
         {

@@ -815,6 +815,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
 
             float minSpeed = Mathf.Max(0.1f, Mathf.Min(scatterMinSpeed, scatterMaxSpeed));
             float maxSpeed = Mathf.Max(minSpeed, scatterMaxSpeed);
+            GameAudio.Play(SoundCue.BallStrew);
             foreach (BallC ball in ballcs)
             {
                 float angle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
