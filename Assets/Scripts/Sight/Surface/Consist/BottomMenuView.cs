@@ -225,35 +225,6 @@ namespace Assets.Scripts.Sight.Surface.Consist
             legacyRooms.GotoWaitRoom(hall.HallIdx);
         }
 
-        void Ranking()
-        {
-            string[] tabs = { "전체", "3구", "4구" };
-            for (int i = 0; i < 3; i++)
-            {
-                int f = i;
-                SolidButton(tabs[i], body, 452 + i * 253, 207, 245, 48, () => { rankFilter = f; SelectPage(3); }, rankFilter == i);
-            }
-            Text("ColumnRank", body, "순위", 390, 280, 150, 43, 28, Color.white);
-            Text("ColumnName", body, "닉네임", 615, 280, 250, 43, 28, Color.white);
-            Text("ColumnWins", body, "승리", 932, 280, 160, 43, 28, Color.white);
-            Text("ColumnRate", body, "승률", 1130, 280, 170, 43, 28, Color.white);
-            for (int i = 0; i < 5; i++)
-            {
-                Text("Rank" + i, body, (i + 1).ToString(), 442, 334 + 72 * i, 58, 54, 34, i < 3 ? Color.black : Color.white);
-                Text("RankEmpty" + i, body, "—", 620, 334 + 72 * i, 650, 54, 28, new Color(.55f, .55f, .55f));
-            }
-            Box("RankStatusBackground", body, 593, 448, 690, 92, new Color(.03f, .03f, .03f, .97f));
-            Text("RankStatus", body, "순위 서비스 준비 중", 600, 450, 670, 88, 33, Color.white);
-            var data = BackendGame.Instance.UserMainData;
-            int wins = rankFilter == 1 ? data.Ball_3_Win : rankFilter == 2 ? data.Ball_4_Win : data.Win + data.Ball_3_Win + data.Ball_4_Win;
-            int losses = rankFilter == 1 ? data.Ball_3_Lose : rankFilter == 2 ? data.Ball_4_Lose : data.Lose + data.Ball_3_Lose + data.Ball_4_Lose;
-            int draws = rankFilter == 1 ? data.Ball_3_Draw : rankFilter == 2 ? data.Ball_4_Draw : data.Ball_3_Draw + data.Ball_4_Draw;
-            Text("MyRank", body, "내 기록", 352, 704, 120, 51, 29, Yellow);
-            Text("MyName", body, UserInfo.DisplayName ?? "플레이어", 502, 704, 400, 51, 30, Color.white, autoSize: true);
-            Text("MyWins", body, wins + "승", 929, 704, 165, 51, 31, Color.white);
-            Text("MyRate", body, (wins + losses + draws == 0 ? 0 : 100f * wins / (wins + losses + draws)).ToString("F0") + "%", 1131, 704, 170, 51, 31, Yellow);
-        }
-
         void OpenPopup(GesPopConsist.Pop popup)
         {
             // Legacy scene popup slots are empty. Use the existing API/cache with
@@ -319,7 +290,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             headerPortrait.SetProfile(new MatchEquipmentProfile { Emotions = new[] { new MatchEquipmentEmotion { Code = "기본", Asset = asset } } });
             headerPortrait.Show("기본", headerFallback);
         }
-        void UserDataChanged() { RefreshUser(); if(playerPage){DrawPlayerHeader();return;} if (CurrentPage == 2) RefreshArenaCards(); else if (CurrentPage == 3) SelectPage(3); }
+        void UserDataChanged() { RefreshUser(); if(playerPage){DrawPlayerHeader();return;} if (CurrentPage == 2) RefreshArenaCards(); else if (CurrentPage == 3 && rankingOwner != GameApiClient.UserId) SelectPage(3); }
         void RoomCountsChanged(Dictionary<int, int> counts)
         {
             roomCounts.Clear(); foreach (var pair in counts) roomCounts[pair.Key] = pair.Value;
@@ -336,9 +307,10 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 subscribedNetwork = network; network.OnNetworkRoomUpdate += RoomCountsChanged; network.GetRoomsInfo();
             }
         }
-        void OnEnable() { FriendSocial.Menu=this; if(FriendSocial.Instance){FriendSocial.Instance.FriendsChanged+=RefreshFriends;FriendSocial.Instance.GuildChanged+=RefreshGuild;} if (initialized) { RefreshUser(); Subscribe(); nextWalletRefresh = 0; if (CurrentPage == 2) CheckBustOnMultiplayerEntry(); RefreshWalletFromServer(); } }
+        void OnEnable() { FriendSocial.Menu=this; if(FriendSocial.Instance){FriendSocial.Instance.FriendsChanged+=RefreshFriends;FriendSocial.Instance.GuildChanged+=RefreshGuild;} if (initialized) { RefreshUser(); Subscribe(); nextWalletRefresh = 0; if (CurrentPage == 2) CheckBustOnMultiplayerEntry(); if (CurrentPage == 3) SelectPage(3); else RefreshWalletFromServer(); } }
         void OnDisable()
         {
+            rankingRequest++;
             ClosePlayerPage();
             headerRequest++;
             headerOwner = null;

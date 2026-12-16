@@ -20,6 +20,13 @@ public static class BottomMenuValidation
         EditorApplication.update += () =>
         {
             const string request = "Logs/bottom-menu-validation.request";
+            const string ranks = "Logs/ranking-validation.request";
+            if (File.Exists(ranks) && !EditorApplication.isCompiling && !EditorApplication.isUpdating && !EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                File.Delete(ranks);
+                RunRanking();
+                return;
+            }
             const string homeRequest="Logs/home-replay-preview.request";
             if(File.Exists(homeRequest)&&!EditorApplication.isCompiling&&!EditorApplication.isUpdating&&!EditorApplication.isPlayingOrWillChangePlaymode){File.Delete(homeRequest);Run(true);return;}
             if (!File.Exists(request) || EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlayingOrWillChangePlaymode) return;
@@ -31,7 +38,10 @@ public static class BottomMenuValidation
     {
         Run(false);
     }
-    static void Run(bool homeOnly)
+    [MenuItem("Tools/Magic Online/Validate Player Ranking")]
+    public static void RunRanking() => Run(false, true);
+
+    static void Run(bool homeOnly, bool rankingOnly = false)
     {
         var preview = default(UnityEngine.SceneManagement.Scene);
         var savedHalls = BackendChart.skillMatchData;
@@ -41,7 +51,7 @@ public static class BottomMenuValidation
         try
         {
             Directory.CreateDirectory("Logs/BottomMenu");
-            foreach (string name in new[] { "home", "single", "multiplayer", "ranking", "shop" })
+            if (!rankingOnly) foreach (string name in new[] { "home", "single", "multiplayer", "ranking", "shop" })
             {
                 var importer = (TextureImporter)AssetImporter.GetAtPath("Assets/Resources/Menu/" + name + ".png");
                 importer.textureType = TextureImporterType.Default; importer.mipmapEnabled = false;
@@ -62,6 +72,40 @@ public static class BottomMenuValidation
             camera.rect = new Rect(0, 0, 1, 1); camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = Color.black;
             canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = camera; canvas.planeDistance = 1;
             var events = roots.SelectMany(r => r.GetComponentsInChildren<EventSystem>(true)).First();
+            if (rankingOnly)
+            {
+                view.SelectPage(3);
+                var body = view.DesignRoot.Find("PageContent");
+                foreach (string period in new[] { "주간", "월간", "누적" })
+                foreach (string ball in new[] { "전체", "3구", "4구" })
+                {
+                    body.Find(period).GetComponent<Button>().onClick.Invoke();
+                    body.Find(ball).GetComponent<Button>().onClick.Invoke();
+                    Require(body.Find(period+"Fill").GetComponent<Image>().color == body.Find(ball+"Fill").GetComponent<Image>().color, "Independent tabs");
+                }
+                var draw = typeof(BottomMenuView).GetMethod("DrawRanking", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                var root = body.Find("Ranking");
+                void Show(object page) => draw.Invoke(view, new object[] { root, page });
+                object Parse(string json) => JsonUtility.FromJson(json, draw.GetParameters()[1].ParameterType);
+                Require(root.Find("Loading"), "Loading state");
+                Show(null);
+                Require(root.Find("다시 시도"), "Retry button");
+                Show(Parse("{\"Top\":[],\"Me\":null}"));
+                Require(root.Find("Empty") && root.Find("Unranked"), "Empty / no rank");
+                string Row(int i) => $"{{\"Rank\":{i},\"NickName\":\"선수{i}\",\"AvatarIdx\":{1+i%2},\"Wins\":20,\"Draws\":1,\"Losses\":4,\"WinRate\":80,\"Rp\":{2900-i*10}}}";
+                Show(Parse("{\"Top\":[" + string.Join(",", Enumerable.Range(1,100).Select(Row)) + "],\"Me\":" + Row(101) + "}"));
+                Require(root.Find("Podium1/Player") && root.Find("Podium3/Player"), "Profile targets");
+                Render(1920,1080,"Logs/BottomMenu/ranking.png");
+                Render(2340,1080,"Logs/BottomMenu/ranking-wide.png");
+                var scroll = root.Find("RankScroll").GetComponent<ScrollRect>();
+                scroll.verticalNormalizedPosition = 0;
+                scroll.onValueChanged.Invoke(Vector2.zero);
+                Render(1024,768,"Logs/BottomMenu/ranking-end.png");
+                Require(scroll.content.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "100위"), "Last rank");
+                Require(root.Find("Me/Rank").GetComponent<TMP_Text>().text.Contains("101위"), "Pinned outside top 100");
+                Debug.Log("Player ranking validation passed");
+                return;
+            }
             if(homeOnly){
                 view.SelectPage(0);
                 Render(1672,941,"Logs/BottomMenu/home-replay.png");

@@ -1,29 +1,29 @@
 # 매직쿠션 개인 랭킹 설계 및 개발 인수인계
 
-작성일 2026-12-16 · 소스 확인 기준 main `1d74050` · **기획 단계, 개인 랭킹 미구현**
+작성·갱신 2026-12-16 · 서버 main `d659d27` · **운영 서버 적용 완료, Unity 클라이언트 테스트 단계**
 
-다른 기기에서는 `main` 브랜치의 최신 변경을 받은 뒤 `Docs/PlayerRanking.ko.md`를 열면 된다. 이 문서에 필요한 맥락을 담았으며 별도의 대화 기록은 필요 없다.
+다른 기기에서는 `main`의 최신 변경을 받은 뒤 8절의 Unity 순위 화면과 에디터 검증 파일이 함께 있는지 확인한다.
 
 ## 1. 다음 작업 시작점
 
 **목표는 정산이 확정된 멀티플레이 한 경기에서 양쪽 선수의 랭킹 포인트(RP)를 한 번씩 계산하고, 순위 화면과 관리자사이트에서 같은 결과를 조회하는 것이다.** 승패, 전적, 코인 정산은 기존 서버가 계속 담당한다.
 
-1. 작업 기기에서 `git status -sb`와 `git log -1 --oneline`으로 브랜치와 변경 사항을 확인한다. 기준 커밋 이후 바뀐 정산 코드와 마이그레이션을 먼저 대조한다.
-2. 3절의 점수표와 4절의 **미확정 운영 규칙**을 검토한다. 특히 연승 보너스, 반복 대결, 길드전, 집계 시작일을 먼저 결정한다.
-3. 첫 구현은 로컬에서 RP 계산 함수와 테스트부터 시작한다. 이어서 DB → 정산 연결 → 조회 API → Unity → 관리자 순서로 진행한다. 8절의 체크리스트를 갱신한다.
+1. `git status -sb`와 `git log -1 --oneline`으로 작업 상태를 확인하고 8절 검증 결과와 남은 과제를 확인한다.
+2. 운영 서버와 관리자 페이지는 배포됐다. 8절의 검증 기록을 참고해 실제 로그인 및 Android 확인 후 클라이언트를 배포한다.
+3. 로컬에서 재검증하려면 6절을 참고한다. 새 DB에 039가 적용되면 최초 정책이 자동으로 활성화된다.
 
-**1차 범위**는 등급별 RP, 연승, 주간·월간·누적, 전체·3구·4구, 상위 100명 및 내 순위, 관리자 설정과 조회다. 기존 회원의 전적을 유지한다. 순위 보상과 별도 부문은 2차로 미룬다. 이 문서 작성 시점에 DB 변경, 서버 배포, 보상 지급은 하지 않았다.
+**1차 범위**는 등급별 RP, 연승, 주간·월간·누적, 전체·3구·4구, 상위 100명 및 내 순위, 관리자 설정과 조회다. 기존 회원의 전적을 유지한다. 순위 변동 스냅샷, 보상과 별도 부문은 2차로 미룬다. 검증 DB와 운영 DB에 039를 적용했다.
 
 ## 2. 현재 소스에서 확인한 내용
 
 | 위치 | 현재 동작과 다음 작업 |
 |---|---|
-| [Unity BottomMenuView.Ranking()](../Assets/Scripts/Sight/Surface/Consist/BottomMenuView.cs) | 하단 순위 메뉴에 전체·3구·4구 탭, 빈 행 5개, ‘순위 서비스 준비 중’, 하단 내 기록이 있다. 실제 순위 조회로 교체한다. |
+| [Unity BottomMenuView.Ranking()](../Assets/Scripts/Sight/Surface/Consist/BottomMenuView.Ranking.cs) | 하단 순위에서 기간과 종목을 각각 선택한다. 상위 3명과 스크롤 목록, 고정된 내 순위, 공개 선수 정보를 표시한다. |
 | [기존 DB 정의](../Server/GameApi/Migrations/001_initial.sql) | `user_stats`에 `ball_3_win/lose/draw`, `ball_4_win/lose/draw`가 있다. 개인 RP와 기간별 순위는 별도로 관리한다. |
-| [경기장 관리](../Server/GameApi/Admin/AdminChartService.cs) | `SkillMatch`의 `HallIdx`, `MatchBall`, `ArenaTier`를 이용할 수 있다. 현재 등급은 표시용이며 RP 연결은 신규 작업이다. |
+| [경기장 관리](../Server/GameApi/Admin/AdminChartService.cs) | `SkillMatch`의 `HallIdx`, `MatchBall`, `ArenaTier`를 이용한다. 경기 등록 시점의 등급에 따라 RP를 계산한다. |
 | [경기 등록과 정리](../Server/GameApi/Matches.cs) | 서버가 경기장 차트를 조회하고 등록 시점의 경기장 JSON을 `RulesSnapshot`으로 저장한다. 경기 중 등급이 바뀌어도 등록 당시 값을 사용할 수 있다. |
 | [정산 판정](../Server/MatchSettlement/SettlementService.cs) | `Apply`가 양쪽 결과와 코인을 결정하고 `Increment`가 종목별 전적을 갱신한다. 4구 마무리 성공은 표시 점수가 같아도 승패가 갈릴 수 있다. |
-| [PostgreSQL 정산 저장](../Server/GameApi/PostgresSettlementStore.cs) | 기존 정산 트랜잭션에서 `GuildLeague.Apply`, `CueProgress.Settle`, 정산 영수증 및 경기 기록 저장이 이뤄진다. 개인 랭킹도 같은 트랜잭션에 연결할 후보 지점이다. |
+| [PostgreSQL 정산 저장](../Server/GameApi/PostgresSettlementStore.cs) | 정산 트랜잭션 안에서 `GuildLeague.Apply` 직후 `PlayerRanking.Apply`를 호출한다. 영수증이 이미 있는 경기는 다시 반영하지 않는다. |
 | [API 진입점](../Server/GameApi/Program.cs) · [로컬 통합 테스트](../Server/GameApi.Tests/Program.cs) | API 등록 및 로컬 HTTP·PostgreSQL 검증 위치다. [길드 리그](GuildLeague.ko.md) 순위와 개인 순위는 별도다. |
 
 **보존 기간에 주의한다.** 경기 상세와 회원별 경기 기록은 6개월 뒤 정리 대상이다. 영구 정산 영수증에는 상세 데이터가 모두 남지 않는다. 기존 누적 전적만으로 과거의 경기별 등급과 연승 순서를 정확히 복구하기 어렵다. 새 RP는 시행 시점부터 적립하고 과거 전적은 기존 회원정보에 그대로 보존하는 방안을 권장한다.
@@ -66,19 +66,19 @@
 - 승률은 기존 화면과 같은 `승 / (승 + 무 + 패) × 100`으로 계산한다. 전체 탭은 종목별 승률의 평균을 사용하지 않는다. 목록과 내 기록은 같은 기간의 서버 응답을 사용한다.
 - 로딩, 참가자 없음, 조회 실패와 재시도를 구분한다. 빠르게 탭을 바꿔도 이전 응답으로 새 목록을 덮지 않는다. 순위 변동 화살표는 비교 기준 기록이 있을 때만 표시한다.
 
-## 4. 구현 전 결정할 운영 규칙
+## 4. 운영 서버에 적용한 초기 규칙
 
-아래 값은 개발을 이어가기 위한 **권장 초안**이다. 운영 기본값으로 확정된 사항은 아니다.
+아래 권장안을 **운영 최초 정책 v1**에 적용했다. 첫 버전은 039 실행 시각에 시작한다. 이후 관리자 저장 시 새 버전을 만들고 다음 경기 등록부터 적용한다. 이미 등록된 경기에는 소급하지 않는다. 등급이 없거나 범위 밖이면 입문으로 기록하고 `DefaultTier` 표시를 남긴다. 제외 계정은 관리자가 회원 UUID로 지정하며 초기 목록은 비어 있다.
 
 | 결정 항목 | 권장 초안 |
 |---|---|
-| 시행일과 과거 기록 | 운영 개시 시각을 설정한다. 이후 등록된 경기부터 RP 0점에서 시작한다. 기존 승·무·패는 그대로 둔다. |
+| 시행일과 과거 기록 | 2026-12-16 14:55:39.734 KST 이후 등록한 경기부터 시작한다. 기존 승·무·패는 그대로 둔다. |
 | 기간 경계 | 한국시간 월요일 00시, 매월 1일 00시를 시작으로 다음 시작 시각 직전까지 집계한다. DB는 UTC로 저장하고 정산 확정 시각을 기준으로 한다. |
 | 연승 보너스 | 매 승리마다 도달한 최고 구간 하나만 적용한다. 4승은 +5, 6~9승은 +10, 10승 이후 매 승리는 +20이다. 무승부와 패배는 연승을 0으로 만든다. |
 | 연승과 RP 구분 | 기간과 종목 조합별로 독립 계산한다. 3구 한 경기는 주간·월간·누적 각각의 전체와 3구에 반영된다. 전체 RP는 종목별 RP의 단순 합과 다를 수 있다. |
-| 반복 대결 | 한국시간 하루, 같은 두 계정 간 종목 합산 첫 3경기까지만 랭킹 반영하는 안을 검토한다. 초과 경기는 양쪽 RP·연승·랭킹 전적 모두 제외하고 일반 전적과 코인 정산은 유지한다. 초기 이용자 수에 따라 완화할 수 있다. |
+| 반복 대결 | 한국시간 하루, 같은 두 계정 간 종목 합산 첫 3경기까지만 랭킹에 반영한다. 초과 경기는 양쪽 RP·연승·랭킹 전적 모두 제외하고 일반 전적과 코인 정산은 유지한다. 초기 이용자 수에 따라 완화할 수 있다. |
 | 기권·연결 종료 | `Surrender`, `DisconnectForfeit`가 승패로 확정되면 일반 승패 점수를 적용한다. 양쪽 이탈로 무효가 된 경기는 제외한다. |
-| 길드전·테스트 계정 | 길드 공식전은 별도 리그이므로 개인 순위 대상에서 우선 제외한다. 테스트 계정 제외 기준도 정한다. 단순히 입장료 0으로 친선 여부를 판단하지 않는다. |
+| 길드전·테스트 계정 | 길드 공식전은 별도 리그이므로 개인 순위 대상에서 우선 제외한다. 테스트 계정은 관리자 정책에 등록된 UUID로 판별한다. 단순히 입장료 0으로 친선 여부를 판단하지 않는다. |
 | 동점 | RP 내림차순 → 승수 내림차순 → 승률 내림차순 → 해당 RP 도달 시각 오름차순 → 내부 회원 ID 순으로 고정한다. 동일 기준으로 정확히 100명을 반환한다. |
 | 순위 변동 | 전날 한국시간 00시의 같은 기간·종목 순위와 비교한다. 첫날과 신규 진입은 변동값을 비운다. 비교 기록이 없다면 2차로 미룬다. |
 | 정책 변경 | 경기 등록 때 등급과 정책 버전을 고정한다. 변경은 이후 등록 경기부터 적용하고 진행 중인 경기와 지난 기간은 재계산하지 않는다. |
@@ -87,7 +87,7 @@
 
 ## 5. 서버와 DB 구현안
 
-아래 테이블명과 API 경로는 제안이다. 마이그레이션은 작업 기기에서 최신 번호를 확인하고 새 파일로 추가한다.
+[039_player_rankings.sql](../Server/GameApi/Migrations/039_player_rankings.sql)에 아래 네 테이블과 경기 등록 당시의 등급·정책·비고를 저장하는 열을 추가했다. 스냅샷 테이블은 2차 후보이다.
 
 | 테이블 | 역할과 주요 키 |
 |---|---|
@@ -108,7 +108,7 @@
 
 ### 조회 API와 관리자사이트
 
-- 제안 요청은 `GET /api/rankings?period=weekly&ball=all&limit=100`이다. 기간은 `weekly/monthly/alltime`, 종목은 `all/3/4`로 제한한다.
+- 인증 후 `GET /api/rankings?period=weekly&ball=all&limit=100`으로 조회한다. 기간은 `weekly/monthly/alltime`, 종목은 `all/3/4`, 목록 수는 1~100으로 제한한다. 변동값은 비교 스냅샷이 생길 때까지 null이다.
 - 응답에는 기간 시작·종료, 집계 시각, 상위 목록과 내 순위를 함께 담는다. 각 행에 순위, 공개 프로필 식별자, 닉네임, 아바타, 승무패, 승률, RP, 변동값을 담는다. 본인은 로그인 세션으로 판별한다.
 - 필터에 해당하는 전체 참가자에게 순위를 계산한 뒤 상위 100명과 본인을 추출한다. 100명으로 먼저 자르면 101위부터 내 순위가 사라진다. 공개 목록에는 로그인 ID, 이메일, 기기 정보를 넣지 않는다.
 - 관리자는 기간·종목·회원별 순위, 경기별 증감 근거, 제외 사유를 조회한다. 등급 점수와 연승·반복 제한은 별도 정책 화면에서 변경한다. 변경 전후 값과 적용 시각을 기록한다.
@@ -128,14 +128,16 @@
 | 경기 도중 등급·배점 변경, 6개월 기록 정리 | 등록 당시 정책 적용. 과거 누적 RP와 집계 근거 보존 |
 | 게스트 계정 연동, 닉네임 변경 | 같은 회원 ID의 순위 유지. 현재 공개 정보로 표시 |
 
-기존 로컬 검증은 프로젝트 루트에서 아래 명령을 참고한다. 테스트는 로컬 전용 API·DB를 사용하고 신규 랭킹 케이스를 추가한 뒤 실행한다. 운영 DB를 대상으로 실행하지 않는다.
+프로젝트 루트에서 전용 로컬 PostgreSQL에 연결하는 `ConnectionStrings__GameDb` 환경 변수를 설정한다. API와 테스트가 같은 로컬 DB를 사용해야 한다. 운영 DB를 대상으로 실행하지 않는다.
 
 ```powershell
 dotnet build Server/GameApi/GameApi.csproj
+dotnet run --project Server/Ranking.Tests/Ranking.Tests.csproj -- --integration
+dotnet run --project Server/GuildLeague.Tests/GuildLeague.Tests.csproj
 dotnet run --project Server/GameApi.Tests/GameApi.Tests.csproj -- http://127.0.0.1:5081
 ```
 
-두 번째 명령은 해당 주소에서 로컬 API가 실행 중이어야 한다. 기존 테스트는 개발용 회원을 생성한다.
+순위 테스트에서 `--integration`을 빼면 DB 없이 계산만 검사한다. 순위 통합·길드 검사는 임시 스키마를 사용한다. 마지막 명령은 해당 주소에서 로컬 API가 실행 중이어야 하며 개발 회원을 생성한다. 이번 검증의 API 포트는 5189였다. Unity의 `Tools → Magic Online → Validate Player Ranking`은 미리보기 장면에 검사용 데이터를 넣고 `Logs/BottomMenu/ranking*.png`를 생성한다.
 
 ## 7. 2차 확장 후보
 
@@ -154,11 +156,42 @@ dotnet run --project Server/GameApi.Tests/GameApi.Tests.csproj -- http://127.0.0
 
 ## 8. 이어서 작업할 체크리스트
 
-- [ ] 4절 운영 규칙 확정 및 시행 시각 기록
-- [ ] RP 계산 함수, 연승 구간과 0점 하한 단위 테스트
-- [ ] 로컬 DB 마이그레이션, 서버 정산 연동 및 중복·동시성 검사
-- [ ] 상위 100명과 내 순위 API, 기간·종목 9개 조합 검증
-- [ ] Unity 순위 화면과 선수정보 연결, PC·Android 화면 확인
-- [ ] 관리자 설정·조회·감사 기록 구현
-- [ ] 기존 정산과 회원 전적 회귀 검사, 운영 반영 범위 확인 후 배포
-- [ ] 실제 변경 파일, 검증 결과, 마지막 커밋과 남은 과제를 이 문서에 갱신
+- [x] 4절 초안으로 로컬 정책 설정 및 검증용 시행 시각 기록
+- [x] RP 계산 함수, 연승 구간과 0점 하한 단위 테스트
+- [x] 로컬 DB 마이그레이션, 서버 정산 연동 및 중복·동시성 검사
+- [x] 상위 100명과 내 순위 API, 기간·종목 9개 조합 검증
+- [x] Unity 순위 화면과 공개 선수정보 연결, PC 에디터의 화면비별 미리보기 검사
+- [x] 관리자 설정·조회·감사 기록 구현
+- [x] 기존 정산과 회원 전적 회귀 검사
+- [x] 실제 변경 파일, 검증 결과, 마지막 커밋과 남은 과제 갱신
+- [ ] 로그인한 실제 클라이언트에서 공개 선수정보 열기, 빠른 탭 전환과 통신 재시도 확인. Android 기기에서 스크롤과 터치 확인
+- [x] Railway production에 039, 정산·조회 API, 관리자 페이지 배포 및 기동 확인
+- [x] Android 및 Windows 테스트 빌드 준비
+- [ ] 실기기 검증 후 Unity 클라이언트 정식 배포
+
+### 2026-12-16 구현 기록
+
+서버 배포 커밋은 `main`의 `d659d27`이다. 검증용 임시 DB에서 변경한 하루 한도 4경기는 운영에 반영되지 않았다. 운영 최초 한도는 3경기다. 기존 개발 DB는 변경하지 않았다.
+
+| 구분 | 변경 파일 |
+|---|---|
+| 정산 | [RankingRules.cs](../Server/GameApi/RankingRules.cs), [039_player_rankings.sql](../Server/GameApi/Migrations/039_player_rankings.sql), [PostgresSettlementStore.cs](../Server/GameApi/PostgresSettlementStore.cs), [PlayerRanking.Settlement.cs](../Server/GameApi/PlayerRanking.Settlement.cs) |
+| 조회 | [Program.cs](../Server/GameApi/Program.cs), [PlayerRanking.Read.cs](../Server/GameApi/PlayerRanking.Read.cs), [PlayerRanking.Admin.cs](../Server/GameApi/PlayerRanking.Admin.cs) |
+| Unity | [BottomMenuView.cs](../Assets/Scripts/Sight/Surface/Consist/BottomMenuView.cs), [BottomMenuView.Ranking.cs](../Assets/Scripts/Sight/Surface/Consist/BottomMenuView.Ranking.cs)와 .meta, [BottomMenuValidation.cs](../Assets/Editor/BottomMenuValidation.cs) |
+| 관리자 | [메뉴](../Server/GameApi/Pages/Shared/_AdminLayout.cshtml), [경기장 차트](../Server/GameApi/Admin/AdminChartService.cs), [순위](../Server/GameApi/Pages/Admin/Rankings.cshtml)와 [조회 처리](../Server/GameApi/Pages/Admin/Rankings.cshtml.cs), [정책](../Server/GameApi/Pages/Admin/RankingPolicy.cshtml)과 [저장 처리](../Server/GameApi/Pages/Admin/RankingPolicy.cshtml.cs) |
+| 테스트 | [Ranking.Tests](../Server/Ranking.Tests/)의 프로젝트 파일·Program.cs·RankingIntegration.cs, [GameApi.Tests](../Server/GameApi.Tests/Program.cs), [GuildLeague.Tests](../Server/GuildLeague.Tests/Program.cs) |
+
+### 검증 결과
+
+- GameApi 빌드 경고 0건, 오류 0건. 순위 42개(계산 18개, DB 24개), API·정산 64개, 길드 리그 33개가 통과했다.
+- 같은 경기 동시 보고, 순위 저장 실패 시 정산 롤백, 등록 시점 배점 유지, 게스트 연동, 등급 누락, 101위 본인 조회, 6개월 정리 후 12개 증감 행 보존을 확인했다. 친선전은 장비 스냅샷만 만들고 정산에 등록하지 않는다.
+- API 검사에서 경기 시작 시 잔액 기대값을 현행 정책에 맞췄다. ScoreTransfer는 정산 시, EntryPool은 경기 시작 시 차감한다. 코인과 일반 전적 계산 코드는 변경하지 않았다.
+- 개발 관리자 `/admin/rankings`와 `/admin/rankings/policy`로 조회·저장·변경 전후 감사 기록을 확인했다. Owner와 Operator만 저장할 수 있고 이전 버전의 양식을 재전송하면 HTTP 409로 거절한다.
+- Unity 6000.5.7f1에서 1920×1080, 2340×1080, 1024×768 화면을 검사용 데이터로 렌더링했다. 필터, 빈 화면, 실패 시 재시도 버튼, 100위까지 스크롤과 하단 101위 고정을 확인했다. ADB에서 연결된 기기가 없어 Android 실기기 검사는 남아 있다.
+
+### 운영 배포 결과
+
+- 2026-12-16 Railway GameApi production에서 039와 관리자 순위 페이지를 적용했다. 최초 정책 시행 시각은 2026-12-16 14:55:39.734 KST다. 정산이 확정된 대상 경기만 반영하고 이전 전적은 소급하지 않는다.
+- 배포 시점 운영 경기장 9곳 모두 유효한 `ArenaTier`가 없어 입문으로 처리됐다. 승 +10, 무 +2, 패 −3 RP이며 연승 보너스는 별도다. 등급 차등이 필요한 곳은 경기장 차트에서 설정한다. 변경한 등급은 이후 등록하는 경기부터 적용한다.
+- 서버 시작 시 실제 누적 순위 조회와 경기장 등급 집계에 성공했다. 비로그인 요청에서 순위 API는 401, 두 관리자 경로는 로그인 이동을 반환했다. 운영 계정이나 경기를 생성하지 않았다.
+- Railway 요금제에서 수동 DB 백업을 지원하지 않아 별도 배포 전 스냅샷은 없다. 039는 신규 테이블과 열을 추가하며 기존 전적을 변경하지 않는다.
