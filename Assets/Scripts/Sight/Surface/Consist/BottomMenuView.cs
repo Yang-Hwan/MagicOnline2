@@ -29,7 +29,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
         readonly Texture2D[] plates = new Texture2D[5];
         readonly List<TMP_Text> navLabels = new List<TMP_Text>();
         readonly Dictionary<int, int> roomCounts = new Dictionary<int, int>();
-        RectTransform design, body, modal, progress, selection;
+        RectTransform design, body, modal, selection;
+        PlayerHeaderProgress progress;
         TMP_FontAsset font;
         Material textMaterial;
         TMP_Text nickname, level, gems, coins;
@@ -102,8 +103,9 @@ namespace Assets.Scripts.Sight.Surface.Consist
             nickname.enableAutoSizing = true; nickname.fontSizeMin = 22; nickname.fontSizeMax = 39;
             level = Text("Level", design, "", 184, 72, 78, 27, 23, Color.black, TextAlignmentOptions.Center);
             level.enableAutoSizing=true;level.fontSizeMin=15;level.fontSizeMax=23;
-            progress=Node("ProgressFill",design,274,76,0,20);
-            progress.gameObject.AddComponent<PlayerHeaderProgress>().raycastTarget=false;
+            progress=Node("ProgressFill",design,259,76,0,20).gameObject.AddComponent<PlayerHeaderProgress>();
+            progress.SlantedStart=true;
+            progress.raycastTarget=false;
             // Replace the compact painted currency slots with wider native slots.
             // Keep the approved gem/coin/+ artwork using UVs from the shared header.
             Box("WalletBackground", design, 775, 8, 760, 86, new Color(.015f, .015f, .02f));
@@ -143,6 +145,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             SelectPage(Mathf.Clamp(initial, 0, 4));
             if (PracticeSceneFlow.ReturnToPracticeMenu && PracticeSceneFlow.SelectedMode == PracticeSceneFlow.Mode.Stage) OpenStages();
             if (Application.isPlaying) PracticeSceneFlow.ConsumeMenuReturn();
+            if (Application.isPlaying && CurrentPage==0) SuggestAccountLink();
         }
 
         public void SelectPage(int page)
@@ -263,7 +266,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             gems.text = data.Jem.ToString("N0", CultureInfo.InvariantCulture);
             coins.text = data.Coin.ToString("N0", CultureInfo.InvariantCulture);
             int perLevel = BackendChart.commonCodeData.FirstOrDefault(c => c.ComCd == "LvPlayMax" && c.IsUse == "Y")?.ComVal ?? 0;
-            progress.sizeDelta = new Vector2(283 * (perLevel > 0 ? Mathf.Clamp01((float)data.LvProc / perLevel) : 0), 20);
+            progress.SetHeaderProgress(perLevel > 0 ? (float)data.LvProc / perLevel : 0);
         }
         async void ReadHeaderPortrait(string owner)
         {

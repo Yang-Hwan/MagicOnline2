@@ -26,7 +26,7 @@ public static class StarryLoginValidation
         UnityEngine.SceneManagement.Scene preview = default;
         try
         {
-            var importer = (TextureImporter)AssetImporter.GetAtPath("Assets/Resources/Login/SocialLoginBackplate.png");
+            var importer = (TextureImporter)AssetImporter.GetAtPath("Assets/Resources/Login/StarrySky.png");
             importer.textureType = TextureImporterType.Default; importer.mipmapEnabled = false;
             importer.npotScale = TextureImporterNPOTScale.None;
             importer.maxTextureSize = 2048; importer.textureCompression = TextureImporterCompression.Uncompressed;
@@ -40,9 +40,9 @@ public static class StarryLoginValidation
             var login = panel.transform.Find("BtnLogin").GetComponent<Button>();
             var register = panel.transform.Find("BtnEntry").GetComponent<Button>();
             var msg = roots.SelectMany(r => r.GetComponentsInChildren<TextMeshProUGUI>(true)).Single(t => t.name == "TxtRetMsg");
-            Require(StarryLoginView.Apply(panel, id, pw, login, register, msg), "View apply failed");
+            Require(StarryLoginView.Apply(panel, id, pw, login, register, msg, "google"), "View apply failed");
             var guest = panel.transform.Find("BtnGuest").GetComponent<Button>();
-            Require(guest.gameObject.activeSelf && guest.GetComponentInChildren<TMP_Text>().text.Contains("게스트로 시작하기"), "Guest button missing");
+            Require(guest.gameObject.activeSelf && guest.GetComponentInChildren<TMP_Text>().text.Contains("바로 시작하기"), "Guest button missing");
             var view=panel.GetComponent<StarryLoginView>();
             Require(view.NaverButton && view.GoogleButton, "Social buttons missing");
             Require(!view.NaverButton.interactable && !view.GoogleButton.interactable, "Unconfigured providers must be disabled");
@@ -61,11 +61,15 @@ public static class StarryLoginValidation
             Require(!panel.transform.Find("BtnLoginTemp").gameObject.activeSelf, "Test login 1 must stay hidden");
             Require(!panel.transform.Find("BtnLoginTemp2").gameObject.activeSelf, "Test login 2 must stay hidden");
             Require(pw.contentType == TMP_InputField.ContentType.Password, "Password is not masked");
+            var popup=panel.transform.Find("Credentials");
+            Require(!popup.gameObject.activeSelf && !panel.transform.Find("SocialHeading"),"Credentials must start closed");
+            register.onClick.Invoke();
+            Require(popup.gameObject.activeSelf && !guest.interactable && !view.GoogleButton.interactable,"Credentials did not isolate input");
             var authenticate = typeof(PnlLogin).GetMethod("Authenticate", BindingFlags.Instance | BindingFlags.NonPublic);
             id.text = ""; pw.text = ""; authenticate.Invoke(panel, new object[]{false,false,false,false});
             Require(msg.text.Contains("아이디"), "Empty login validation failed");
-            id.text = "preview_user"; authenticate.Invoke(panel, new object[]{true,false,false,false});
-            Require(msg.text.Contains("비밀번호"), "Empty registration validation failed");
+            id.text = "preview_user"; authenticate.Invoke(panel, new object[]{false,false,false,false});
+            Require(msg.text.Contains("비밀번호"), "Empty password validation failed");
             id.text = ""; pw.text = ""; msg.text = "";
             id.GetComponent<Image>().color = Color.clear; pw.GetComponent<Image>().color = Color.clear;
             var canvas = panel.GetComponentInParent<Canvas>();
@@ -73,11 +77,17 @@ public static class StarryLoginValidation
             camera.scene = preview;
             canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = camera; canvas.planeDistance = 1;
             camera.rect = new Rect(0, 0, 1, 1); camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = Color.black;
+            Render(1920,1080,"Logs/login-credentials.png");
+            pw.text="preview";
+            popup.Find("Card/Reveal").GetComponent<Button>().onClick.Invoke();
+            Require(pw.inputType==TMP_InputField.InputType.Standard,"Reveal failed");
+            typeof(StarryLoginView).GetMethod("ShowCredentials",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(view,new object[]{false});
+            Require(!popup.gameObject.activeSelf && pw.text=="" && pw.inputType==TMP_InputField.InputType.Password && guest.interactable,"Close failed");
             Render(1920, 1080, "Logs/login-starry-actual.png");
             Render(1024, 768, "Logs/login-starry-4x3.png");
             Render(1000, 800, "Logs/login-social-free-aspect.png");
             Render(2560, 1080, "Logs/login-social-wide.png");
-            File.WriteAllText("Logs/login-starry-validation.json", "{\"passed\":true,\"emptyLogin\":true,\"emptyRegistration\":true,\"passwordMasked\":true,\"socialAvailability\":true,\"renders\":4}");
+            File.WriteAllText("Logs/login-starry-validation.json", "{\"passed\":true,\"emptyLogin\":true,\"emptyPassword\":true,\"passwordMasked\":true,\"socialAvailability\":true,\"renders\":5}");
             if (Application.isBatchMode) EditorApplication.Exit(0);
 
             void Render(int width, int height, string path)
@@ -88,6 +98,7 @@ public static class StarryLoginValidation
                 Canvas.ForceUpdateCanvases();
                 foreach(var control in new Selectable[]{id,pw,login,register,guest,view.NaverButton,view.GoogleButton})
                 {
+                    if(!control.gameObject.activeInHierarchy)continue;
                     var corners=new Vector3[4];((RectTransform)control.transform).GetWorldCorners(corners);
                     foreach(var corner in corners)
                     {

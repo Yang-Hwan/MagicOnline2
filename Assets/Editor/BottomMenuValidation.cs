@@ -110,7 +110,14 @@ public static class BottomMenuValidation
                 view.SelectPage(0);
                 Render(1672,941,"Logs/BottomMenu/home-replay.png");
                 Render(2340,1080,"Logs/BottomMenu/home-replay-wide.png");
-                var fill=(RectTransform)view.DesignRoot.Find("ProgressFill");fill.sizeDelta=new Vector2(283*.6f,20);
+                var fill=view.DesignRoot.Find("ProgressFill").GetComponent<PlayerHeaderProgress>();
+                fill.SetHeaderProgress(0);
+                Require(fill.rectTransform.rect.width==0,"Empty progress");
+                fill.SetHeaderProgress(.01f);
+                Render(1672,941,"Logs/BottomMenu/header-start.png");
+                fill.SetHeaderProgress(1);
+                Render(1672,941,"Logs/BottomMenu/header-end.png");
+                fill.SetHeaderProgress(.6f);
                 view.DesignRoot.Find("Level").GetComponent<TMP_Text>().text="Lv.12";
                 Render(1672,941,"Logs/BottomMenu/header-progress-preview.png");
                 return;

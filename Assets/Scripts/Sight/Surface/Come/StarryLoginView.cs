@@ -1,3 +1,6 @@
+using Assets.Scripts.Exert.BackSys;
+using Assets.Scripts.Often;
+using Assets.Scripts.Sight.Surface.Consist;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -21,9 +24,9 @@ namespace Assets.Scripts.Sight.Surface.Come
         bool busy;
 
         public static bool Apply(PnlLogin owner, TMP_InputField id, TMP_InputField password,
-            Button login, Button register, TextMeshProUGUI message)
+            Button login, Button register, TextMeshProUGUI message, string previewMethod = null)
         {
-            var texture = Resources.Load<Texture2D>("Login/SocialLoginBackplate");
+            var texture = Resources.Load<Texture2D>("Login/StarrySky");
             if (!texture) { Debug.LogError("Login background is missing."); return false; }
             var root = (RectTransform)owner.transform;
             var view = owner.gameObject.AddComponent<StarryLoginView>();
@@ -37,36 +40,150 @@ namespace Assets.Scripts.Sight.Surface.Come
             var art = plate.GetComponent<RawImage>(); art.texture = texture; art.raycastTarget = false;
             Place(plate.GetComponent<RectTransform>(), 0, 0, Width, Height);
 
-            Input(id, 330, 406, 465, 69, "아이디");
-            Input(password, 330, 494, 465, 69, "비밀번호");
-            password.contentType = TMP_InputField.ContentType.Password;
-            id.characterLimit = 32; password.characterLimit = 128;
-            Action(login, 330, 591, 465, 78, "로그인", new Color(.03f, .04f, .08f), 37);
-            Action(register, 330, 685, 465, 44, "<u>회원가입</u>", new Color(.86f, .89f, 1), 27);
-            var guest = root.Find("BtnGuest").GetComponent<Button>();
-            Action(guest, 878, 603, 470, 68, "게스트로 시작하기", Color.white, 29);
-            Label(root, id.fontAsset, "GuestNotice", "게스트 기록은 계정 연동으로 보관하세요", 878, 686, 470, 38, 21, new Color(.78f,.82f,.94f));
-            view.NaverButton = SocialButton(root, id.fontAsset, "Naver Login", 406, "네이버로 시작하기", Color.white);
-            view.GoogleButton = SocialButton(root, id.fontAsset, "Google Login", 500, "Google로 시작하기", new Color(.04f,.05f,.1f));
-            view.SetSocialAvailability(false, false);
+            var atlas = Resources.Load<Texture2D>("Login/SocialLoginBackplate");
+            var font = id.fontAsset;
+            view.guest = root.Find("BtnGuest").GetComponent<Button>();
+            view.GoogleButton = NewButton(root,font,"Google Login",558,327,556,80,"Google로 시작하기",Ink,35);
+            view.NaverButton = NewButton(root,font,"Naver Login",558,422,556,80,"네이버로 시작하기",Color.white,35);
+            Skin(view.GoogleButton,atlas,877,498,473,81,125);
+            Skin(view.NaverButton,atlas,877,404,473,80,125);
+            foreach(var button in new[]{view.GoogleButton,view.NaverButton})
+                Stretch(button.GetComponentInChildren<TMP_Text>().rectTransform,128,28);
+            Action(view.guest,558,527,556,81,"바로 시작하기  >>",Ink,38);
+            Skin(view.guest,atlas,326,588,473,81);
+            Action(register,598,620,476,66,"<u>기존 계정 로그인</u>",Color.white,30);
+            register.onClick.AddListener(()=>view.ShowCredentials(true));
+            view.SetSocialAvailability(false,false);
             root.Find("BtnLoginTemp").gameObject.SetActive(false);
             root.Find("BtnLoginTemp2").gameObject.SetActive(false);
-            Label(root, id.fontAsset, "LoginHeading", "아이디 로그인", 450, 327, 235, 54, 35, Color.white);
-            Label(root, id.fontAsset, "SocialHeading", "간편 로그인", 1010, 327, 205, 54, 35, Color.white);
+            var last = previewMethod ?? PlayerPrefs.GetString(RecentKey);
+            Button recent = last=="google" ? view.GoogleButton : last=="naver" ? view.NaverButton :
+                last=="guest" ? view.guest : last=="password" ? register : null;
+            if(recent)
+            {
+                var badge = Capsule(recent.transform,"Recent",recent==register?357:431,recent==register?13:-16,132,38,Color.white);
+                var fill = Capsule(badge,"Blue",2,2,128,34,new Color(.03f,.33f,.85f));
+                Label(fill,font,"Caption","최근 로그인",0,0,128,34,21,Color.white);
+            }
+            view.message = message;
             message.transform.SetParent(root, false);
-            Place(message.rectTransform, 310, 785, 1052, 68);
-            message.text = ""; message.fontSize = 24; message.enableAutoSizing = true;
+            Place(message.rectTransform, 310, 701, 1052, 68);
+            message.text = ""; message.enableAutoSizing = true;
             message.fontSizeMin = 18; message.fontSizeMax = 24;
             message.alignment = TextAlignmentOptions.Center; message.color = new Color(1, .85f, .55f);
             message.raycastTarget = false;
-            var navigation = new Navigation { mode = Navigation.Mode.Explicit };
-            navigation.selectOnDown = password; id.navigation = navigation;
-            navigation.selectOnUp = id; navigation.selectOnDown = login; password.navigation = navigation;
-            navigation.selectOnUp = password; navigation.selectOnDown = register; login.navigation = navigation;
-            navigation.selectOnUp = login; navigation.selectOnDown = guest; register.navigation = navigation;
-            navigation.selectOnUp = register; navigation.selectOnDown = id; guest.navigation = navigation;
+            view.BuildCredentials(atlas);
             view.Resize();
             return true;
+        }
+
+        static readonly Color Ink = new Color(.025f,.03f,.07f);
+        static string RecentKey => "MagicCushion.RecentLogin."+GameApiClient.BaseUrl;
+        public static void Remember(string method)
+        {
+            PlayerPrefs.SetString(RecentKey,method);
+            PlayerPrefs.Save();
+        }
+        RectTransform popup, card;
+        TMP_Text message;
+        Button guest, reveal, remember;
+        public bool AutoLogin {get; private set;}
+
+        static RectTransform Capsule(Transform parent,string name,float x,float y,float w,float h,Color color)
+        {
+            var shape=new GameObject(name,typeof(RectTransform),typeof(ArenaRoundedGraphic)).GetComponent<ArenaRoundedGraphic>();
+            shape.transform.SetParent(parent,false);
+            Place(shape.rectTransform,x,y,w,h);
+            shape.Radius=h*.5f;
+            shape.color=color;
+            shape.raycastTarget=false;
+            return shape.rectTransform;
+        }
+
+        static RectTransform Box(Transform parent,string name,float x,float y,float w,float h,Color color)
+        {
+            var rect = new GameObject(name,typeof(RectTransform),typeof(Image)).GetComponent<RectTransform>();
+            rect.SetParent(parent,false);
+            Place(rect,x,y,w,h);
+            var image=rect.GetComponent<Image>();
+            image.color=color; image.raycastTarget=false;
+            return rect;
+        }
+
+        // Reuse the original button and field artwork without its surrounding two-column panel.
+        static void Skin(Selectable control,Texture2D atlas,float x,float y,float width,float height,float iconWidth=0)
+        {
+            var rect=(RectTransform)control.transform;
+            float icon=iconWidth*rect.sizeDelta.y/height;
+            if(icon>0) Slice(x,iconWidth,0,icon);
+            Slice(x+iconWidth,width-iconWidth,icon,rect.sizeDelta.x-icon);
+            void Slice(float source,float span,float offset,float size)
+            {
+                var art=new GameObject(control.name+" Art",typeof(RectTransform),typeof(RawImage)).GetComponent<RawImage>();
+                art.transform.SetParent(rect.parent,false);
+                art.transform.SetSiblingIndex(rect.GetSiblingIndex());
+                Place(art.rectTransform,rect.anchoredPosition.x+offset,-rect.anchoredPosition.y,size,rect.sizeDelta.y);
+                art.texture=atlas; art.raycastTarget=false;
+                art.uvRect=new Rect(source/Width,1-(y+height)/Height,span/Width,height/Height);
+            }
+        }
+
+        void BuildCredentials(Texture2D atlas)
+        {
+            var font=id.fontAsset;
+            popup=new GameObject("Credentials",typeof(RectTransform)).GetComponent<RectTransform>();
+            popup.SetParent(root,false); Stretch(popup);
+            var shade=Box(popup,"Shade",0,0,Width,Height,Color.black);
+            card=Box(popup,"Card",503,187,666,567,new Color(.39f,.46f,.97f));
+            Box(card,"Surface",3,3,660,561,new Color(.025f,.05f,.14f));
+            ModalBackdrop.Attach(shade.GetComponent<Image>(),card,()=>ShowCredentials(false));
+            Stretch(shade);
+            Label(card,font,"Title","기존 계정 로그인",30,24,606,62,39,Color.white);
+            id.transform.SetParent(card,false); password.transform.SetParent(card,false);
+            Input(id,55,108,556,79,"아이디");
+            Input(password,55,207,556,79,"비밀번호");
+            Skin(id,atlas,329,404,469,73);
+            Skin(password,atlas,329,492,469,73);
+            id.characterLimit=32; password.characterLimit=128;
+            password.contentType=TMP_InputField.ContentType.Password;
+            Stretch(password.textViewport,113,108);
+            reveal=NewButton(card,font,"Reveal",505,208,105,77,"보기",Color.white,24);
+            reveal.onClick.AddListener(()=>Mask(password.inputType!=TMP_InputField.InputType.Password));
+            remember=NewButton(card,font,"Remember",49,300,254,64,"",Color.white,26);
+            remember.onClick.AddListener(()=>SetRemember(!AutoLogin));
+            login.transform.SetParent(card,false);
+            Action(login,55,389,556,85,"로그인",Ink,37);
+            Skin(login,atlas,326,588,473,81);
+            popup.gameObject.SetActive(false);
+        }
+
+        void SetRemember(bool value)
+        {
+            AutoLogin=value;
+            remember.GetComponentInChildren<TMP_Text>(true).text=value ? "자동 로그인  <color=#FFDF36>ON</color>" : "자동 로그인  OFF";
+        }
+
+        void Mask(bool mask)
+        {
+            password.inputType=mask ? TMP_InputField.InputType.Password : TMP_InputField.InputType.Standard;
+            password.ForceLabelUpdate();
+            reveal.GetComponentInChildren<TMP_Text>(true).text=mask?"보기":"숨김";
+        }
+
+        void ShowCredentials(bool open)
+        {
+            if(busy || root.Find("SocialVerification")) return;
+            popup.gameObject.SetActive(open);
+            SetSocialInteractable(idle);
+            message.text="";
+            message.transform.SetParent(open?card:root,false);
+            if(open) Place(message.rectTransform,30,481,606,72);
+            else Place(message.rectTransform,310,701,1052,68);
+            password.text="";
+            Mask(true);
+            SetRemember(GameApiClient.AutoLoginPreferred);
+            if(Application.isPlaying && UnityEngine.EventSystems.EventSystem.current)
+                UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
         }
 
         static TMP_Text Label(Transform parent, TMP_FontAsset font, string name, string text,
@@ -81,15 +198,13 @@ namespace Assets.Scripts.Sight.Surface.Come
             return label;
         }
 
-        static Button SocialButton(Transform parent, TMP_FontAsset font, string name, float y, string text, Color color)
+        static Button NewButton(Transform parent,TMP_FontAsset font,string name,float x,float y,float w,float h,string text,Color color,float size)
         {
-            var obj = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
-            obj.transform.SetParent(parent, false);
-            Label(obj.transform, font, "Label", text, 0, 0, 470, 78, 29, color);
-            var button = obj.GetComponent<Button>();
-            Action(button, 878, y, 470, 78, text, color, 29);
-            var label = button.GetComponentInChildren<TMP_Text>();
-            Stretch(label.rectTransform, 130, 14);
+            var obj=new GameObject(name,typeof(RectTransform),typeof(Image),typeof(Button));
+            obj.transform.SetParent(parent,false);
+            Label(obj.transform,font,"Label",text,0,0,w,h,size,color);
+            var button=obj.GetComponent<Button>();
+            Action(button,x,y,w,h,text,color,size);
             return button;
         }
 
@@ -101,8 +216,10 @@ namespace Assets.Scripts.Sight.Surface.Come
         public void SetSocialInteractable(bool interactable)
         {
             idle = interactable;
-            if (NaverButton) NaverButton.interactable = idle && naverAvailable;
-            if (GoogleButton) GoogleButton.interactable = idle && googleAvailable;
+            bool available = idle && (!popup || !popup.gameObject.activeSelf);
+            guest.interactable=register.interactable=available;
+            if (NaverButton) NaverButton.interactable = available && naverAvailable;
+            if (GoogleButton) GoogleButton.interactable = available && googleAvailable;
         }
         public void SetBusy(bool value)
         {
@@ -163,7 +280,7 @@ namespace Assets.Scripts.Sight.Surface.Come
             field.transition = Selectable.Transition.None;
             var image = field.GetComponent<Image>(); image.sprite = null; image.color = Color.clear;
             image.raycastTarget = true;
-            Stretch(field.textViewport, 96, 18);
+            Stretch(field.textViewport, 113, 18);
             Stretch(field.textComponent.rectTransform);
             field.textComponent.fontSize = 27; field.textComponent.enableAutoSizing = false;
             field.textComponent.color = Color.white; field.textComponent.alignment = TextAlignmentOptions.MidlineLeft;
@@ -204,8 +321,11 @@ namespace Assets.Scripts.Sight.Surface.Come
         }
         void Update()
         {
-            if (busy || !InputKeyTab()) return;
-            var order = new Selectable[] { id, password, login, register, NaverButton, GoogleButton, root.Find("BtnGuest").GetComponent<Button>() };
+            if (busy || root.Find("SocialVerification")) return;
+            if (popup.gameObject.activeSelf && UnityEngine.Input.GetKeyDown(KeyCode.Escape)) { ShowCredentials(false); return; }
+            if (!InputKeyTab()) return;
+            var order = popup.gameObject.activeSelf ? new Selectable[]{id,password,reveal,remember,login}
+                : new Selectable[]{GoogleButton,NaverButton,guest,register};
             var selected = UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject;
             int index = System.Array.FindIndex(order, item => item && item.gameObject == selected);
             int direction = UnityEngine.Input.GetKey(KeyCode.LeftShift) || UnityEngine.Input.GetKey(KeyCode.RightShift) ? -1 : 1;

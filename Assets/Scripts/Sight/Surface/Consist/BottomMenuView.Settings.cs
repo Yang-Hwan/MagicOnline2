@@ -8,6 +8,41 @@ namespace Assets.Scripts.Sight.Surface.Consist
 {
     public sealed partial class BottomMenuView
     {
+        async void SuggestAccountLink()
+        {
+            var user=GameApiClient.UserId;
+            if (string.IsNullOrEmpty(user) || GameApiClient.IsGuest ||
+                string.IsNullOrEmpty(GameApiClient.LoginId) || GameApiClient.LoginId.Contains(":")) return;
+            var key="MagicCushion.LinkNotice."+GameApiClient.BaseUrl+"."+user;
+            if (PlayerPrefs.HasKey(key)) return;
+            try
+            {
+                var links=await GameApiClient.Request<GameApiClient.SocialLinks>("/api/me/social");
+                if (!this || user!=GameApiClient.UserId || links?.Providers==null || links.Providers.Length!=0) return;
+                var options=await GameApiClient.SocialProviders();
+                if (!this || !isActiveAndEnabled || user!=GameApiClient.UserId || CurrentPage!=0 ||
+                    modal || playerPage || (!options.Google && !options.Naver) || PlayerPrefs.HasKey(key)) return;
+                var service=options.Google && options.Naver ? "Google 또는 네이버" : options.Google ? "Google" : "네이버";
+                modal=Node("LinkNotice",design,0,0,Width,Height);
+                var shade=Box("Shade",modal,0,0,Width,Height,Color.black);
+                var card=Node("Card",modal,(Width-820)/2,(Height-400)/2,820,400);
+                PlayerPanel("Frame",card,0,0,820,400);
+                ModalBackdrop.Attach(shade,card,()=>{ if(!card.Find("SocialVerification")) CloseModal(); });
+                Text("Title",card,"계정 연동 안내",30,38,760,64,39,Yellow);
+                Text("Info",card,service+" 계정을 연동하면\n다른 기기에서도 간편하게 로그인할 수 있어요.",25,112,770,110,30,Color.white);
+                var actions=Node("Actions",card,0,269,820,78);
+                PlayerButton("Later",actions,"나중에",72,0,280,78,CloseModal,false);
+                PlayerButton("Link",actions,"계정 연동하기",373,0,375,78,()=>{
+                    actions.gameObject.SetActive(false);
+                    SocialPanel.Buttons(card,font,options,links.Providers,options.Google && options.Naver ? 80 : 250,
+                        274,false,()=>user==GameApiClient.UserId,CloseModal);
+                });
+                PlayerPrefs.SetInt(key,1);
+                PlayerPrefs.Save();
+            }
+            catch (System.Exception) { Debug.LogWarning("계정 연동 안내를 준비하지 못했습니다."); }
+        }
+
         async void AccountProviders(RectTransform card,System.Func<bool> idle)
         {
             try
@@ -44,7 +79,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 bool socialOnly=GameApiClient.LoginId.Contains(":");
                 if (socialOnly) info.text="연동된 서비스로 로그인하면 기존 기록을 복구할 수 있습니다.";
                 Text("AccountId",card,socialOnly ? UserInfo.DisplayName : GameApiClient.LoginId,35,190,750,68,37,Yellow,TextAlignmentOptions.Center,true);
-                Text("RestoreHelp",card,socialOnly ? "다른 기기의 로그인 화면에서 아래에 연동된 서비스를 선택하세요." : "로그인 화면에서 아이디와 비밀번호를 입력하고\n‘로그인 · 계정 복구’를 눌러 주세요.",35,267,750,104,27,Color.white);
+                Text("RestoreHelp",card,socialOnly ? "다른 기기의 로그인 화면에서 아래에 연동된 서비스를 선택하세요." : "로그인 화면에서 ‘기존 계정 로그인’을 선택하고\n아이디와 비밀번호를 입력해 주세요.",35,267,750,104,27,Color.white);
                 var notice=Text("SyncStatus",card,saved ? "" : "연동은 완료됐지만 기기 저장에 실패했습니다. 다음 실행 시 직접 로그인해 주세요.",20,390,780,50,21,Yellow);
                 PlayerButton("Sync",card,"스테이지 동기화",82,466,312,74,async ()=>{
                     if (busy) return;

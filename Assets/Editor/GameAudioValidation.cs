@@ -12,7 +12,7 @@ public static class GameAudioValidation
     [Serializable] sealed class Soundtracks { public Soundtrack[] items; }
     const string Request = "Logs/Audio/run.request";
     static readonly string[] Voices = {
-        "s1_1", "s1_2", "s1_3", "s3_1", "s3_2", "s3_3", "s4_3", "s5_1", "s5_3", "s6_1",
+        "s1_1", "s1_2", "s1_3", "s3_1", "s3_2", "s3_3", "s4_3", "s5_1", "s5_2", "s5_3", "s6_1",
         "s6_2", "s6_3", "s6_4", "s7_1", "s7_2", "s7_4", "s8_1", "s8_2", "s8_3"
     };
     static AudioClip[] pending;

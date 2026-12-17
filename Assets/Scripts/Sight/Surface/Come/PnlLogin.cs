@@ -25,8 +25,7 @@ namespace Assets.Scripts.Sight.Surface.Come
             btnLoginTemp = transform.Find("BtnLoginTemp").GetComponent<Button>(); btnLoginTemp2 = transform.Find("BtnLoginTemp2").GetComponent<Button>();
             btnGuest = transform.Find("BtnGuest").GetComponent<Button>(); btnEntry = transform.Find("BtnEntry").GetComponent<Button>(); btnHashKey = transform.Find("BtnHashKey").GetComponent<Button>();
             btnLogin.onClick.AddListener(() => Authenticate(false));
-            // Existing entry button now registers the credentials entered above.
-            btnEntry.onClick.AddListener(() => Authenticate(true));
+            btnEntry.onClick.RemoveAllListeners();
             foreach (var button in new[] { btnLoginTemp, btnLoginTemp2 })
             {
                 button.onClick.RemoveAllListeners();
@@ -44,16 +43,6 @@ namespace Assets.Scripts.Sight.Surface.Come
         void Start()
         {
             ShowSocialButtons();
-            try
-            {
-                if (GameApiClient.HasGuest)
-                    btnGuest.GetComponentInChildren<TMP_Text>(true).text = "게스트 이어하기";
-            }
-            catch (Exception)
-            {
-                SetMessage("기기에서 게스트 정보를 읽지 못했습니다. 앱을 다시 열어 주세요.");
-                return;
-            }
             var notice=GameApiClient.TakeLoginNotice();
             if (!string.IsNullOrEmpty(notice)) { SetMessage(notice); return; }
             Authenticate(false, restore:true);
@@ -64,9 +53,9 @@ namespace Assets.Scripts.Sight.Surface.Come
             var view=GetComponent<StarryLoginView>();
             if (!view) return;
             Assets.Scripts.Often.SocialPanel.BindLogin(view.NaverButton,(RectTransform)transform,inpId.fontAsset,
-                "naver","네이버",()=>!busy,()=>Authenticate(false,social:true));
+                "naver","네이버",()=>!busy,()=>SocialLogin("naver"));
             Assets.Scripts.Often.SocialPanel.BindLogin(view.GoogleButton,(RectTransform)transform,inpId.fontAsset,
-                "google","구글",()=>!busy,()=>Authenticate(false,social:true));
+                "google","구글",()=>!busy,()=>SocialLogin("google"));
             try
             {
                 var options=await GameApiClient.SocialProviders();
@@ -74,6 +63,13 @@ namespace Assets.Scripts.Sight.Surface.Come
                 view.SetSocialAvailability(options.Naver,options.Google);
             }
             catch (Exception) { Debug.LogWarning("간편 로그인 목록을 불러오지 못했습니다."); }
+        }
+
+        string provider;
+        void SocialLogin(string method)
+        {
+            provider=method;
+            Authenticate(false,social:true);
         }
 
         void SetLoginButtonsInteractable(bool interactable)
@@ -95,10 +91,10 @@ namespace Assets.Scripts.Sight.Surface.Come
         public void BtnGuest_Click() => Authenticate(false, guest:true);
         async void Authenticate(bool register, bool guest=false, bool restore=false,bool social=false)
         {
-            if (busy) return;
+            if (busy || register) return;
             ResetUI(imgId,imgPw);
             if (!social && !guest && !restore && (IsFieldDataEmpty(imgId,inpId.text,"아이디") || IsFieldDataEmpty(imgPw,inpPw.text,"비밀번호"))) return;
-            string step = restore ? "자동 로그인" : guest ? "게스트 로그인" : register ? "회원 가입" : "로그인";
+            string step = restore ? "자동 로그인" : guest ? "게스트 로그인" : "로그인";
             try
             {
                 await RunLogin(async ()=>{
@@ -107,17 +103,22 @@ namespace Assets.Scripts.Sight.Surface.Come
                     {
                         if (!await GameApiClient.RestoreLogin())
                         {
-                            SetMessage("게스트는 설정에서 계정을 연동해야 다른 기기에서 복구할 수 있습니다.");
+                            SetMessage("");
                             return false;
                         }
                     }
                     else if (!social)
                     {
                         if (guest) await GameApiClient.GuestLogin();
-                        else await GameApiClient.Login(inpId.text,inpPw.text,register);
-                        try { GameApiClient.SetAutoLogin(GameApiClient.AutoLoginPreferred); }
+                        else await GameApiClient.Login(inpId.text,inpPw.text);
+                        try
+                        {
+                            if (guest) GameApiClient.SetAutoLogin(GameApiClient.AutoLoginPreferred);
+                            else GameApiClient.ChooseAutoLogin(GetComponent<StarryLoginView>().AutoLogin);
+                        }
                         catch (Exception) { Debug.LogWarning("이 기기에 자동 로그인 정보를 저장할 수 없습니다."); }
                     }
+                    if (!restore) StarryLoginView.Remember(social ? provider : guest ? "guest" : "password");
                     step = "스테이지 기록 복구";
                     DevicePresence.StartReporting();
                     try { await StageSync.Sync(); }

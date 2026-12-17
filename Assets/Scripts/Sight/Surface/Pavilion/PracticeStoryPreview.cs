@@ -47,6 +47,13 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             sentiment.Initialize(sentimentRoot);
             sentiment.Emotion+=OnEmotion;
             sentiment.ShotStarted+=StopStory;
+#if PRACTICE_EMOTION_PREVIEW
+            CreatePreviewControls();
+#endif
+        }
+
+        void CreatePreviewControls()
+        {
             var root=new GameObject("StoryPreviewControls",typeof(RectTransform),typeof(Image));
             controls=root;root.SetActive(false);root.transform.SetParent(transform,false);
             var rect=root.GetComponent<RectTransform>();
