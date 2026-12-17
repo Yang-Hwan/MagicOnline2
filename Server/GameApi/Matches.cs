@@ -86,6 +86,8 @@ public sealed class MatchMaintenance(Database db, SettlementService settlement, 
             try
             {
                 var pending = new List<RegisteredMatch>();
+                await using var admission = db.Source.CreateCommand("SELECT operation_blocked('NewMatch',clock_timestamp())");
+                bool stopped = await admission.ExecuteScalarAsync(stoppingToken) is true;
                 await using (var cmd = db.Source.CreateCommand("SELECT state::text FROM matches WHERE phase<>2 AND NOT (state->>'Disputed')::boolean AND id>$1 ORDER BY id LIMIT 500"))
                 {
                     cmd.Parameters.AddWithValue(cursor);
@@ -98,7 +100,7 @@ public sealed class MatchMaintenance(Database db, SettlementService settlement, 
                     try
                     {
                         if (m.Phase == ServerMatchPhase.Playing) settlement.EvaluateDisconnect(m.Registration.MatchId, m.Registration.UserA);
-                        else if (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - m.RegisteredAt > 120000)
+                        else if (stopped || DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - m.RegisteredAt > 120000)
                             settlement.CancelPreparation(m.Registration.MatchId, m.Registration.UserA);
                     }
                     catch (Exception e) { logger.LogWarning("Match maintenance deferred ({Type})", e.GetType().Name); }

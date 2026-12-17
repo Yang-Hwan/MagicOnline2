@@ -38,6 +38,7 @@ public sealed class ShopPurchases(Database db)
             }
         }
 
+        await ServiceOperations.Require(c,"Shop");
         int price;string kind;long grantedCoin=0;
         // Keep sale status and price stable until the purchase commits, including concurrent admin edits.
         await using (var product = Database.Command(c, """

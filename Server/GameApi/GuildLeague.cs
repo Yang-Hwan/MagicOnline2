@@ -66,6 +66,7 @@ public sealed partial class GuildLeague(Database db,GameData data,TimeProvider c
         await Exec(c,"DELETE FROM guild_war_queue WHERE seen_at<now()-interval '20 seconds' OR season_id<>$1",s.Id);
         await using(var q=Database.Command(c,"SELECT match_id,user_a,user_b,hall_id FROM guild_wars WHERE (user_a=$1 OR user_b=$1) AND settled_at IS NULL AND created_at>now()-interval '2 minutes' ORDER BY created_at DESC LIMIT 1",user))
         await using(var r=await q.ExecuteReaderAsync())if(await r.ReadAsync())return new(){State="Matched",MatchId=r.GetString(0),OpponentUserId=(r.GetGuid(1)==user?r.GetGuid(2):r.GetGuid(1)).ToString(),HallId=r.GetInt32(3)};
+        await ServiceOperations.Require(c,"NewMatch");
         if(clock.GetUtcNow()>=s.End.AddMinutes(-35))throw new ApiFault(409,"시즌 마감 35분 전에는 새 공식전을 시작할 수 없습니다.");
         if(await Today(c,user,clock.GetUtcNow())>=DailyLimit)throw new ApiFault(409,"오늘 점수 반영 5경기를 모두 참여했습니다.");
         await using(var q=Database.Command(c,"SELECT 1 FROM match_players WHERE user_id=$1 AND active",user))if(await q.ExecuteScalarAsync()!=null)throw new ApiFault(409,"진행 중인 경기가 있습니다.");

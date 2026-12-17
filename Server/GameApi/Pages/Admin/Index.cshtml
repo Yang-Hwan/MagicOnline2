@@ -2,6 +2,15 @@
 @model MagicOnline.GameApi.Pages.Admin.IndexModel
 <div class="breadcrumb">운영 콘솔 / @Model.Title</div><div class="page-head"><div><h1>@Model.Title</h1><p class="muted">@Model.Description</p></div><span class="badge">@(Model.Planned ? "개발 예정" : Model.Section=="charts" ? "실제 데이터 · 차트 관리" : Model.Section=="members" ? "실제 데이터 · 회원 관리" : "실제 데이터 · 조회 전용")</span></div>
 @if(Model.Dashboard is {} d) {
+@if(Model.Section=="dashboard"){
+<section class="panel"><a href="/admin/operations?schedule=true">시스템 점검</a>
+@if(Model.Operations.Count==0){<span class="muted">예정된 점검이 없습니다.</span>}
+@foreach(var line in Model.Operations){<p>@line</p>}</section>
+@if(Model.PendingTickets is long count){
+<section class="panel"><a href="/admin/support?state=Pending">미처리 문의 @count 건</a>
+@if(Model.OldestTicket!=null){<span class="muted">가장 오래된 접수 @Model.OldestTicket (한국 시간)</span>}</section>
+}
+}
 <div class="stats"><section class="stat"><span>전체 회원</span><strong>@d.Members.ToString("N0")</strong><small>개발용 검사 계정 포함</small></section><section class="stat"><span>오늘 신규 회원</span><strong>@d.NewMembers.ToString("N0")</strong><small>한국 시간 기준</small></section><section class="stat"><span>진행 상태 경기</span><strong>@d.Playing.ToString("N0")</strong><small>서버 저장 상태 기준</small></section><section class="stat"><span>결과 불일치</span><strong>@d.Disputed.ToString("N0")</strong><small>미정산 분쟁</small></section><section class="stat"><span>정산 영수증</span><strong>@d.Receipts.ToString("N0")</strong><small>누적 발급 건수</small></section></div>
 <p class="hint">DB 조회 시각 @d.DatabaseTime KST · 실제 동시 접속자 수와 일별 활동·매출 지표는 별도 수집 기능 추가 후 제공합니다.</p>
 }

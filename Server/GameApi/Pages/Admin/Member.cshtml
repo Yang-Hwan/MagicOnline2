@@ -1,5 +1,9 @@
 @page "/admin/members/{id:guid}"
 @model MagicOnline.GameApi.Pages.Admin.MemberModel
+@if(User.IsInRole("Owner") || User.IsInRole("Operator")){
+<div class="ops-pair"><a class="button" href="/admin/operations/messages?member=@Model.Id">메시지 보내기 · 발송 내역</a></div>
+<a class="button" href="/admin/support?member=@Model.Id">고객 문의 내역</a>
+}
 <div class="breadcrumb"><a href="/admin/members">회원 관리</a> / 회원 상세</div><div class="page-head"><div><h1>@Model.Data.Profile.Rows[0][2]</h1><p class="muted">@Model.Data.Profile.Rows[0][1] · @Model.Id</p></div><span class="badge">@Model.Data.Profile.Rows[0][3]</span></div>
 <nav class="tabs" aria-label="회원 상세">@foreach(var t in new[]{("profile","기본 정보"),("links","계정 연동"),("access","접속 기기"),("cues","큐대"),("games","대전"),("wallet","재화"),("bust","파산"),("attendance","출석보상"),("mail","우편보상"),("payments","결제"),("sanctions","제재"),("notes","운영 메모")}){<a class="@(Model.Tab==t.Item1 ? "selected" : "")" href="/admin/members/@Model.Id?tab=@t.Item1">@t.Item2</a>}</nav>
 @if(Model.SuccessMessage!=null){<p class="notice" role="status">@Model.SuccessMessage</p>}

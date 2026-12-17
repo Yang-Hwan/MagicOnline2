@@ -138,6 +138,7 @@ public sealed class Friends(Database db, GameData data)
         var halls=await data.Chart("SkillMatch");
         if(!halls.EnumerateArray().Any(h=>h.GetProperty("HallIdx").GetInt32()==input.Hall))throw new ApiFault(400,"경기장을 확인해 주세요.");
         await using var c=await db.Source.OpenConnectionAsync();await using var tx=await c.BeginTransactionAsync();
+        await ServiceOperations.Require(c,"NewMatch");
         await CheckAvailable(c,user,input.Other);
         using(var expired=Database.Command(c,"DELETE FROM friend_challenges WHERE (sender=$1 OR recipient=$1) AND expires_at<=now()",user))
             await expired.ExecuteNonQueryAsync();
@@ -165,6 +166,7 @@ public sealed class Friends(Database db, GameData data)
             Guid sender;Guid? guild;
             using(var q=Database.Command(c,"SELECT sender,guild_id FROM friend_challenges WHERE id=$1 AND recipient=$2",id,user))
             using(var r=await q.ExecuteReaderAsync()) {if(!await r.ReadAsync())throw new ApiFault(404,"도전 요청이 없습니다.");sender=r.GetGuid(0);guild=r.IsDBNull(1)?null:r.GetGuid(1);}
+            await ServiceOperations.Require(c,"NewMatch");
             await CheckAvailable(c,user,sender);
             if(guild.HasValue)
             {

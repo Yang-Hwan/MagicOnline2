@@ -1,0 +1,31 @@
+@page "/admin/operations/messages"
+@model MagicOnline.GameApi.Pages.Admin.MessagesModel
+@{ViewData["Title"]="개인 메시지";}
+<div class="breadcrumb"><a href="/admin/operations">운영 관리</a> / 개인 메시지</div>
+<div class="page-head"><h1>개인 메시지</h1><a class="button" href="/admin/members">회원 검색</a></div>
+@if(Model.Saved!=null){<p class="notice">@Model.Saved</p>}
+@if(Model.Member.HasValue){
+<section class="panel"><h2>수신자 1명 · <a href="/admin/members/@Model.Member">@Model.Nick</a></h2><p>@Model.Member</p>
+<form method="post" class="ops-form">
+<input type="hidden" asp-for="Member"/><input type="hidden" asp-for="Key"/>
+@if(Model.Preview){
+<div class="ops-preview"><b>@Model.Subject</b><p>@Model.Body</p><small>@Model.Until.ToString("yyyy.MM.dd HH:mm")까지 표시 · @(Model.Kind=="Important"&&Model.Popup?"로그인 시 알림":"우편함")</small></div>
+<input type="hidden" asp-for="Subject"/><input type="hidden" asp-for="Body"/><input type="hidden" asp-for="Kind"/><input type="hidden" asp-for="Popup"/><input type="hidden" asp-for="Reason"/><input type="hidden" asp-for="Until"/>
+<div class="ops-pair"><a href="/admin/operations/messages?member=@Model.Member">취소</a><button class="primary" name="action" value="send">1명에게 발송</button></div>
+}else{
+<div class="ops-pair"><label>유형<select asp-for="Kind"><option value="General">일반 안내</option><option value="Important">중요 안내</option></select></label>
+<label>표시 기한<input type="datetime-local" asp-for="Until" asp-format="{0:yyyy-MM-ddTHH:mm}" required/></label>
+<label><input asp-for="Popup"/> 중요 안내 로그인 알림</label></div>
+<label>제목<input asp-for="Subject" maxlength="100" required/></label>
+<label>본문<textarea asp-for="Body" rows="5" maxlength="4000" required></textarea></label>
+<label>내부 사유<input asp-for="Reason" maxlength="300" required/></label>
+<button class="primary" name="action" value="preview">발송 미리보기</button>
+}</form></section>}
+<section class="panel"><h2>최근 발송 내역</h2>
+<div class="table-wrap"><table><thead><tr><th>수신자</th><th>발송자</th><th>제목</th><th>발송</th><th>최초 열람</th><th>표시 기한</th><th>회수</th></tr></thead><tbody>
+@foreach(var row in Model.Rows){
+<tr><td>@row.Recipient</td><td>@row.Sender</td><td>@row.Subject</td><td>@row.Sent</td><td>@row.Read</td><td>@row.Status</td>
+<td>@if(row.TicketId is long ticket){<a href="/admin/support?id=@ticket">문의 #@ticket</a>}
+else if(row.Status is not ("회수" or "만료")){
+<form method="post"><input type="hidden" name="id" value="@row.Id"/><input name="Reason" required placeholder="회수 사유"/><button name="action" value="withdraw">회수</button></form>}</td></tr>
+}</tbody></table></div></section>

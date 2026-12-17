@@ -222,6 +222,15 @@ public sealed partial class Accounts(Database db)
             await revoke.ExecuteNonQueryAsync(); await tx.CommitAsync();
             throw new ApiFault(401, "InvalidToken");
         }
+        if (restore)
+        {
+            await using var gate=Database.Command(c,"""
+                SELECT operation_blocked('All',clock_timestamp()) AND NOT EXISTS(
+                    SELECT FROM match_players p JOIN matches m ON m.id=p.match_id
+                    WHERE p.user_id=$1 AND p.active AND m.phase=1)
+                """,user);
+            if(await gate.ExecuteScalarAsync() is true)throw new ApiFault(503,"Maintenance");
+        }
         string access = NewToken(), refresh = NewToken(); var expires = DateTimeOffset.UtcNow.AddMinutes(15);
         await using (var used = Database.Command(c, "INSERT INTO auth_refresh_uses(token_hash,session_id) VALUES($1,$2)", tokenHash, session)) await used.ExecuteNonQueryAsync();
         await using (var update = Database.Command(c, "UPDATE auth_sessions SET access_hash=$2,refresh_hash=$3,access_expires=$4 WHERE id=$1", session, Hash(access), Hash(refresh), expires)) await update.ExecuteNonQueryAsync();

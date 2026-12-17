@@ -1,0 +1,69 @@
+@page "/admin/operations"
+@model MagicOnline.GameApi.Pages.Admin.OperationsModel
+@using static MagicOnline.GameApi.Pages.Admin.OperationsModel
+@{
+ ViewData["Title"]="운영 관리";
+ var m=Model.Schedule;
+ var o=Model.Item;
+ var can=Model.CanEdit&&(!m||!o.Restricted||Model.Owner);
+}
+<div class="breadcrumb">운영 콘솔 / 운영 관리</div>
+<div class="page-head"><div><h1>운영 관리</h1><p class="muted">모든 일정은 한국 시간 기준입니다. 진행 중인 경기는 복구와 정산을 유지합니다.</p></div>
+<a class="button" href="@Model.Link()">+ @(m?"점검 일정":"공지사항")</a></div>
+<div class="filters">
+<a class="button @(!m?"primary":"")" href="/admin/operations">공지사항</a>
+<a class="button @(m?"primary":"")" href="/admin/operations?schedule=true">점검 일정</a>
+@if(Model.CanEdit){<a class="button" href="/admin/operations/messages">메시지 발송 내역</a>}
+</div>
+@if(Model.Saved!=null){<p class="notice">@Model.Saved</p>}
+<div asp-validation-summary="All" class="error"></div>
+<div class="ops-layout">
+<section class="panel"><h2>@(m?"점검 목록":"공지 목록")</h2>
+@if(!Model.Rows.Any()){<p class="muted">등록된 내역이 없습니다.</p>}
+@foreach(var row in Model.Rows){
+<a class="ops-item @(row.Id==o.Id?"picked":"")" href="@Model.Link(row.Id)">
+<span class="badge">@row.Status</span>
+<b>@(m?(row.Emergency?"긴급 · ":"")+ScopeText(row.Scope):row.Title)</b>
+<small>@row.Start.ToString("yyyy.MM.dd HH:mm") ~ @row.End.ToString("MM.dd HH:mm")</small></a>
+}
+</section>
+<section class="panel">
+@if(Model.Preview || o.Id>0){
+<div class="ops-preview"><b>@(m?ScopeText(o.Scope)+" 점검 안내":o.Title)</b>
+<div>@o.Start.ToString("yyyy.MM.dd HH:mm") ~ @o.End.ToString("yyyy.MM.dd HH:mm")</div>
+<p>@o.Body</p>
+@if(m&&o.Scope!="Shop"){<small>@o.Start.AddMinutes(-o.Cutoff).ToString("MM.dd HH:mm")부터 새 대전을 시작할 수 없습니다.</small>}
+</div>
+}
+@if(can && !(m && o.Status is "종료" or "취소")){
+<h2>@(o.Id==0?"새로 작성":"일정 수정")</h2>
+<form method="post" class="ops-form">
+<input type="hidden" asp-for="Schedule"/><input type="hidden" asp-for="Item.Id"/><input type="hidden" asp-for="Item.Revision"/>
+@if(m){
+<label>점검 범위<select asp-for="Item.Scope"><option value="Shop">상점 구매</option><option value="NewMatch">신규 대전</option>
+@if(Model.Owner){<option value="All">전체 서비스</option>}</select></label>
+@if(Model.Owner){<label><input asp-for="Item.Emergency"/> 긴급 점검</label>}
+}else{
+<label>공지 제목<input asp-for="Item.Title" maxlength="100" required/></label>
+<label>중요도<select asp-for="Item.Priority"><option value="0">일반</option><option value="1">중요</option><option value="2">긴급</option></select></label>
+<div class="ops-pair"><label><input asp-for="Item.Pinned"/> 상단 고정</label><label><input asp-for="Item.LoginPopup"/> 로그인 시 표시</label>
+@if(o.Id>0){<label><input asp-for="Item.Republish"/> 중요·긴급 공지 다시 알림</label>}</div>
+}
+<label>@(m?"사용자 안내문":"공지 본문")<textarea asp-for="Item.Body" maxlength="@(m?300:4000)" rows="5" required></textarea></label>
+<div class="ops-pair"><label>시작 시각<input type="datetime-local" asp-for="Item.Start" asp-format="{0:yyyy-MM-ddTHH:mm}" required/></label>
+<label>종료 예정 시각<input type="datetime-local" asp-for="Item.End" asp-format="{0:yyyy-MM-ddTHH:mm}" required/></label></div>
+@if(m){
+<div class="ops-pair"><label>시작 전 예고(분)<input asp-for="Item.Notify" min="0" max="43200"/></label>
+<label>시작 전 신규 대전 중지(분)<input asp-for="Item.Cutoff" min="0" max="43200"/></label></div>
+<small>상점 점검은 신규 구매만 제한합니다. 즉시 시작은 예고 없이 적용됩니다.</small>
+}
+<label>변경 사유 (관리자 기록용)<input asp-for="Item.Reason" maxlength="300" required/></label>
+<div class="ops-pair">
+<button name="action" value="preview" formnovalidate>앱 미리보기</button>
+@if(!m){<button name="action" value="draft">초안 저장</button>}
+<button name="action" value="save" class="primary">@(o.Id>0?"변경 저장":"예약 저장")</button>
+@if(o.Status!="점검 중"){<button name="action" value="now">@(m?"즉시 시작":"즉시 게시")</button>}
+@if(o.Id>0){<button name="action" value="stop" class="danger">@(m&&o.Status=="예약"?"예약 취소":"종료")</button>}
+</div></form>
+}else if(!can){<p class="muted">조회 전용입니다. 전체·긴급 점검은 Owner만 변경할 수 있습니다.</p>}
+</section></div>

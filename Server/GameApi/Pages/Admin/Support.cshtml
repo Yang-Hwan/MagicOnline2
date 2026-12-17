@@ -1,0 +1,50 @@
+@page "/admin/support"
+@model MagicOnline.GameApi.Pages.Admin.SupportModel
+@using MagicOnline.GameApi
+@{ViewData["Title"]="고객 지원";}
+<div class="breadcrumb">운영 콘솔 / <a href="/admin/support">고객 지원</a></div>
+@if(Model.Saved!=null){<p class="notice">@Model.Saved</p>}
+@if(Model.Current is {} current){
+<div class="page-head"><h1>#@current.Id · @current.Subject</h1><span class="badge">@SupportTickets.Status(current.State)</span></div>
+<div class="ops-pair"><a href="/admin/members/@current.UserId">@current.Nick</a>
+<a href="/admin/members/@current.UserId?tab=wallet">재화 원장</a>
+@if(Model.MatchId!=null){
+<a href="/admin/matches/@Model.MatchId">경기 기록</a><a href="/admin/rankings?match=@Model.MatchId&member=@current.UserId">순위 반영</a>
+}
+<span>@current.Category · @Model.Device · @Model.Source</span></div>
+<div class="ops-layout">
+<section class="panel"><h2>담당자 · @current.Assigned</h2>
+@if(current.State!="Closed"){
+<form method="post" class="ops-form"><input type="hidden" asp-for="Id"/><input type="hidden" asp-for="Revision"/>
+<select asp-for="Assignee"><option value="">나에게 배정</option>@foreach(var admin in Model.Staff){<option value="@admin.Key">@admin.Value</option>}</select>
+<button name="action" value="assign">배정 · 처리 시작</button>
+<button name="action" value="close">문의 종료</button></form>}
+<h2>내부 메모</h2><p class="muted">회원에게 보이지 않습니다.</p>
+@foreach(var note in Model.Notes){<p class="ops-copy">@note</p>}
+<form method="post" class="ops-form"><input type="hidden" name="Id" value="@Model.Id"/><input type="hidden" name="Revision" value="@Model.Revision"/>
+<textarea rows="4" name="Body" aria-label="내부 메모" required maxlength="2000"></textarea><button name="action" value="note">메모 저장</button></form></section>
+<section class="panel"><h2>회원과의 대화</h2>
+@foreach(var reply in Model.Replies){
+<b>@(reply.Staff?"고객센터":current.Nick) · @reply.CreatedAt.ToOffset(TimeSpan.FromHours(9)).ToString("MM.dd HH:mm")</b>
+<p class="ops-copy">@reply.Body</p>
+}
+@if(current.State!="Closed"){
+<form method="post" class="ops-form"><input type="hidden" name="Id" value="@Model.Id"/><input type="hidden" name="Revision" value="@Model.Revision"/>
+<input type="hidden" asp-for="Key"/><label>회원에게 공개할 답변<textarea name="Body" rows="6" maxlength="2000" required></textarea></label>
+<button class="primary" name="action" value="reply">답변 등록 및 알림 보내기</button></form>}
+</section></div>
+}else{
+<div class="page-head"><h1>고객 지원</h1></div>
+<form method="get" class="filters"><input type="hidden" asp-for="Member"/>
+<label>문의 검색<input asp-for="Q" placeholder="접수번호, 회원, 담당자, 유형, 경기 ID, 날짜"/></label>
+<label>상태<select asp-for="State">@foreach(var s in new[]{"","Pending","Open","Working","Answered","Closed"}){<option value="@s">@(s=="Pending"?"미처리":SupportTickets.Status(s))</option>}</select></label>
+<label>접수 시작일<input asp-for="From" type="date"/></label>
+<label>접수 종료일<input asp-for="Until" type="date"/></label>
+<button class="primary">검색</button><a href="/admin/support">초기화</a></form>
+<section class="panel"><h2>최근 문의</h2><div class="table-wrap"><table><thead><tr><th>접수번호</th><th>닉네임</th><th>유형</th><th>제목</th><th>상태</th><th>담당자</th><th>변경 시각</th></tr></thead>
+<tbody>@foreach(var row in Model.Rows){
+<tr><td><a href="/admin/support?id=@row.Id">#@row.Id</a></td><td>@row.Nick</td><td>@row.Category</td><td><a href="/admin/support?id=@row.Id">@row.Subject</a></td><td>@SupportTickets.Status(row.State)</td><td>@row.Assigned</td><td>@row.Updated</td></tr>
+}</tbody></table></div>
+@if(Model.Number>1){<a class="button" href="@Model.PageLink(Model.Number-1)">이전</a>}
+@if(Model.HasMore){<a class="button" href="@Model.PageLink(Model.Number+1)">다음</a>}
+</section>}

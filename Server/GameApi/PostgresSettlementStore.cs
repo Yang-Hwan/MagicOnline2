@@ -25,6 +25,7 @@ public sealed class PostgresSettlementStore(Database db) : ISettlementStore
                 return;
             }
         }
+        ServiceOperations.RequireMatch(c);
         // Prevent a deletion race from registering a new game for a removed/disabled user.
         using (var users = Database.Command(c, "SELECT id FROM users WHERE id IN ($1,$2) AND NOT disabled ORDER BY id FOR SHARE", Guid.Parse(r.UserA), Guid.Parse(r.UserB)))
         using (var rows = users.ExecuteReader())
@@ -73,6 +74,10 @@ public sealed class PostgresSettlementStore(Database db) : ISettlementStore
         }
         var beforePhase = match.Phase; bool hadReceipt = context.Receipt != null;
         T result = operation(context);
+        // Check after validating the seat and rules but before any entry debit is persisted.
+        // Cancellation receipts, in-progress games and idempotent retries stay available.
+        if (beforePhase == ServerMatchPhase.Registered && context.Receipt == null)
+            ServiceOperations.RequireMatch(c);
         // Only the first committed, counted settlement advances levels. Receipt retries,
         // readiness, disputed reports and void/cancelled matches never grant another play.
         if (!hadReceipt && context.Receipt is { } settled &&

@@ -20,6 +20,9 @@ builder.Services.AddSingleton(NpgsqlDataSource.Create(connectionString));
 builder.Services.AddSingleton<Database>(); builder.Services.AddSingleton<Accounts>(); builder.Services.AddSingleton<GameData>();
 builder.Services.AddSingleton<Attendance>();
 builder.Services.AddSingleton<Mailbox>();
+builder.Services.AddSingleton<ServiceOperations>();
+builder.Services.AddSingleton<OperationMessages>();
+builder.Services.AddSingleton<SupportTickets>();
 builder.Services.AddSingleton<Friends>();
 builder.Services.AddSingleton<Guilds>();
 builder.Services.AddSingleton<GuildLeague>();
@@ -69,6 +72,12 @@ app.Use(async (context, next) => {
 app.Use(async (context, next) => {
     context.Response.Headers.CacheControl = "no-store";
     try { await next(); }
+    catch (ApiFault e) when (e.Status == 503 && e.Message == "Maintenance")
+    {
+        context.Response.StatusCode = e.Status;
+        context.Response.Headers.RetryAfter = "30";
+        await context.Response.WriteAsJsonAsync(new { Code = e.Message, RetryAfterSeconds = 30 });
+    }
     catch (ApiFault e) { context.Response.StatusCode = e.Status; await context.Response.WriteAsJsonAsync(new { Code = e.Message }); }
     catch (BadHttpRequestException e) { context.Response.StatusCode = e.StatusCode; await context.Response.WriteAsJsonAsync(new { Code = "InvalidRequest" }); }
     catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation || e.SqlState == PostgresErrorCodes.CheckViolation || e.SqlState == PostgresErrorCodes.ForeignKeyViolation)
@@ -93,6 +102,10 @@ app.Use(async (context, next) => {
 });
 app.UseStaticFiles();
 app.UseRateLimiter(); app.UseAuthentication(); app.UseAuthorization();
+app.Use(ServiceOperations.CheckLogin);
+ServiceOperations.Map(app);
+OperationMessages.Map(app);
+SupportTickets.Map(app);
 AdminSecurity.Map(app);
 SocialAuth.Map(app);
 Friends.Map(app);

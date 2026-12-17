@@ -4,8 +4,11 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace MagicOnline.GameApi.Pages.Admin;
 
-public class IndexModel(AdminReadService read) : PageModel
+public class IndexModel(AdminReadService read,Database db) : PageModel
 {
+    public List<string> Operations { get; }=[];
+    public long? PendingTickets { get; private set; }
+    public string? OldestTicket { get; private set; }
     public string Section { get; set; } = "dashboard";
     [BindProperty(SupportsGet = true)] public string? Q { get; set; }
     [BindProperty(SupportsGet = true)] public string? State { get; set; }
@@ -31,9 +34,24 @@ public class IndexModel(AdminReadService read) : PageModel
             case "system": Title="시스템 관리"; Description="관리자 계정·역할과 인증·회원 변경 기록"; if(User.IsInRole("Owner")){Table=await read.Audit(Number); Extra=await read.Admins();} break;
             case "stats": Title="기본 통계"; Description="현재 누적 집계 · 테스트 계정 포함"; Dashboard=await read.Dashboard(); break;
             case "payments": Title="결제 관리"; Description="Android·iOS 결제 연동은 3차 개발 범위입니다."; Planned=true; break;
-            case "operations": Title="운영 관리"; Description="공지·점검·지원 버전은 2차 개발 범위입니다."; Planned=true; break;
-            case "support": Title="고객 지원"; Description="운영 메모·문의·신고 연결은 후속 개발 범위입니다."; Planned=true; break;
+            case "operations": return RedirectToPage("/Admin/Operations");
+            case "support": return RedirectToPage("/Admin/Support");
             default: return NotFound();
+        }
+        if(Section=="dashboard"){
+            if(User.IsInRole("Owner")||User.IsInRole("Operator")){
+                await using var pending=db.Source.CreateCommand("SELECT count(*),min(created_at) FROM support_tickets WHERE state IN ('Open','Working')");
+                await using var tickets=await pending.ExecuteReaderAsync();
+                await tickets.ReadAsync();
+                PendingTickets=tickets.GetInt64(0);
+                if(!tickets.IsDBNull(1))OldestTicket=tickets.GetDateTime(1).AddHours(9).ToString("MM.dd HH:mm");
+            }
+            await using var cmd=db.Source.CreateCommand("""
+                SELECT scope,starts_at,ends_at,starts_at<=now() FROM maintenance_windows
+                WHERE stopped_at IS NULL AND ends_at>now() ORDER BY starts_at LIMIT 4
+                """);
+            await using var r=await cmd.ExecuteReaderAsync();
+            while(await r.ReadAsync())Operations.Add($"{OperationsModel.ScopeText(r.GetString(0))} {(r.GetBoolean(3)?"점검 중":"예정")} · {r.GetDateTime(1).AddHours(9):MM.dd HH:mm} ~ {r.GetDateTime(2).AddHours(9):MM.dd HH:mm}");
         }
         ViewData["Title"]=Title;
         return Page();

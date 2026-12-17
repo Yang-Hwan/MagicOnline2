@@ -41,6 +41,7 @@ public sealed class MatchEquipment(Database db)
         }
         var existing = await Existing();
         if (existing != null) return existing;
+        await ServiceOperations.Require(c,"NewMatch");
         // Equipment changes lock wallets first too. Stable UUID order prevents cross-match deadlocks.
         await using (var gate = Database.Command(c, "SELECT user_id FROM wallets WHERE user_id IN ($1,$2) ORDER BY user_id FOR SHARE", a, b))
         await using (var r = await gate.ExecuteReaderAsync())
