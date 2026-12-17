@@ -28,7 +28,6 @@ namespace Assets.Scripts.Exert.BackSys
             var codes = await Load<CommonCodeData>("CommonCode");
             var halls = await Load<SkillMatchData>("SkillMatch");
             var attendance = await Load<AttendanceData>("Attendance");
-            if (halls.Count == 0) throw new InvalidOperationException("경기장 설정이 없습니다.");
             commonCodeData = codes; skillMatchData = halls; attendanceData = attendance;
             await Assets.Scripts.Exert.Network.MatchEquipmentRuntime.RefreshLocalAsync();
         }

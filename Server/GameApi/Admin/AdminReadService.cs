@@ -109,6 +109,13 @@ public sealed partial class AdminReadService(Database db)
         string Value(JsonElement row, string key) => row.TryGetProperty(key, out var value) ? value.ToString() : "";
         string Group(JsonElement row) => (row.TryGetProperty("Grp", out var grp) ? grp.ToString() : Value(row, "GrpCd")).Trim();
         var columns = rows.SelectMany(row => row.Value.EnumerateObject().Select(p => p.Name)).Distinct().ToArray();
+        if (name == "SkillMatch")
+        {
+            var keys=columns.Where(key=>key!="IsVisible").ToArray();
+            return new(["노출", ..keys],rows.Select(row=>new[]{GameData.ArenaVisible(row.Value)?"표시":"숨김"}
+                .Concat(keys.Select(key=>row.Value.TryGetProperty(key,out var value)?value.ToString():"—")).ToArray()).ToList())
+            { SourceRows=rows.Select(row=>row.Index).ToArray(), GroupRows=new bool[rows.Length] };
+        }
         if (name == "CommonCode")
         {
             columns = FieldsWithOrd(columns);

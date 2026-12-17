@@ -31,7 +31,7 @@ public sealed class BustSupport(Database db, TimeProvider clock)
         }
         var amount = Code("BustHelpCoin");
         var limit = Code("Bust1DayHelpCnt");
-        var fees = halls.EnumerateArray().Select(row => long.TryParse(Text(row, "PrizeCoin"), out var fee) ? fee : -1).ToArray();
+        var fees = halls.EnumerateArray().Where(GameData.ArenaVisible).Select(row => long.TryParse(Text(row, "PrizeCoin"), out var fee) ? fee : -1).ToArray();
         if (amount is null or <= 0 || limit is null or <= 0 || fees.Length == 0 || fees.Any(fee => fee < 0) || balance >= fees.Min()) return new(false, 0);
         if (amount > 9000000000000000L - balance) return new(false, 0);
         // KST calendar day, shared across devices and preserved across server restarts.

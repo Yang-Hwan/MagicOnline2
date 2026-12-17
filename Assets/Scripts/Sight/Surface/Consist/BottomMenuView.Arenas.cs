@@ -84,7 +84,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 wall.raycastTarget=true;wall.gameObject.AddComponent<ArenaWallHitBlocker>();
             }
             if(BackendChart.skillMatchData.Count==0)
-                Text("NoArena",body,"경기장 정보를 불러오지 못했습니다",480,420,710,80,30,Color.white);
+                Text("NoArena",body,"현재 입장 가능한 경기장이 없습니다.",480,420,710,80,30,Color.white);
             arenaCarousel.Changed=PositionArenaCards;
             arenaCarousel.Initialize(BackendChart.skillMatchData.Count,selectedHall);
         }

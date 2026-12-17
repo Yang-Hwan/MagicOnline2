@@ -29,10 +29,16 @@ public sealed class GameData(Database db)
         await using var cmd = db.Source.CreateCommand("UPDATE users SET nickname=$2,avatar_idx=$3 WHERE id=$1");
         cmd.Parameters.AddWithValue(user); cmd.Parameters.AddWithValue(edit.NickName.Trim()); cmd.Parameters.AddWithValue(edit.AvatarIdx); await cmd.ExecuteNonQueryAsync();
     }
+    public static bool ArenaVisible(JsonElement hall) =>
+        !hall.TryGetProperty("IsVisible",out var setting) || setting.ToString().Trim() != "N";
+
     public async Task<JsonElement> Chart(string name)
     {
         await using var cmd = db.Source.CreateCommand("SELECT rows::text FROM charts WHERE name=$1"); cmd.Parameters.AddWithValue(name);
         var rows = await cmd.ExecuteScalarAsync() as string ?? throw new ApiFault(404, "ChartNotFound");
-        return JsonSerializer.Deserialize<JsonElement>(rows);
+        var chart = JsonSerializer.Deserialize<JsonElement>(rows);
+        return name == "SkillMatch"
+            ? JsonSerializer.SerializeToElement(chart.EnumerateArray().Where(ArenaVisible))
+            : chart;
     }
 }

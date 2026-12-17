@@ -15,6 +15,12 @@
 @foreach(var option in field.Key=="TypeCode" ? Model.Types : Model.Currencies){
 <option value="@option.Key" selected="@(Model.Values.GetValueOrDefault(field.Key)==option.Key.ToString())">@option.Value</option>}
 </select>
+}else if(field.Key=="IsVisible"){
+<select id="field-IsVisible" name="Values[IsVisible]" required>
+<option value="Y" selected="@(Model.Values.GetValueOrDefault(field.Key)!="N")">표시</option>
+<option value="N" selected="@(Model.Values.GetValueOrDefault(field.Key)=="N")">숨김</option>
+</select>
+<small class="muted">숨기면 재로그인 후 경기장 목록에서 사라지고 새 대전을 시작할 수 없습니다. 진행 중인 시합은 유지됩니다.</small>
 }else if(field.Key=="ArenaImage"){
 <select id="field-@field.Key" name="Values[@field.Key]">
 <option value="">선택한 등급의 입구 1 (기본)</option>

@@ -126,6 +126,12 @@ try
         var added=await service.Load(name);
         Check(added.Rows.Count==doc.Rows.Count+1,name+" add persisted");
         if(name=="SkillMatch") {
+            Check(added.Rows.Last()!["IsVisible"]!.ToString()=="Y","legacy halls default to visible");
+            var game=new GameData(new Database(source));
+            Check((await game.Chart(name)).EnumerateArray().Any(h=>h.GetProperty("HallIdx").GetInt32()==2147483646),"new hall is listed");
+            values["IsVisible"]="invalid";
+            await Reject(name,added.Rows.Count-1,added.Revision,values,400);
+            values["IsVisible"]="N";
             Check(added.Rows.Last()!["ArenaTier"]!.ToString()==(string.IsNullOrEmpty(values["ArenaTier"])?"0":values["ArenaTier"]),"arena tier defaults for legacy charts");
             values["ArenaTier"]="5";
             await Reject(name,added.Rows.Count-1,added.Revision,values,400);
@@ -143,6 +149,12 @@ try
         values[key]=name=="Attendance" ? "123" : "수정 검사";
         await service.Save(owner,name,added.Rows.Count-1,added.Revision,values,"수정 검사","edit");
         var edited=await service.Load(name);
+        if(name=="SkillMatch") {
+            var game=new GameData(new Database(source));
+            Check(!(await game.Chart(name)).EnumerateArray().Any(h=>h.GetProperty("HallIdx").GetInt32()==2147483646),"hidden hall excluded from game");
+            var table=AdminReadService.ChartTable(name,edited.Rows.ToJsonString());
+            Check(table.Rows.Last()[0]=="숨김" && table.SourceRows!.Last()==edited.Rows.Count-1,"hidden hall editable in original position");
+        }
         Check(edited.Rows.Last()![key]!.ToString()==values[key],name+" edit persisted");
         if(name=="SkillMatch") Check(edited.Rows.Last()!["ArenaTier"]!.ToString()=="4","master arena tier persists");
         if(name=="SkillMatch") Check(edited.Rows.Last()!["ArenaImage"]!.ToString()==values["ArenaImage"],"arena alternate reference persists");

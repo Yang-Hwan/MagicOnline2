@@ -35,6 +35,7 @@ public class ChartEditModel(AdminChartService charts, ShopImages images) : PageM
             foreach(var field in Fields) Values[field.Key]=Row.HasValue ? doc.Rows[Row.Value]?[field.Key]?.ToString() ?? "" : "";
             if(Name=="CommonCode" && string.IsNullOrEmpty(Values["Ord"])) Values["Ord"]="0";
             if(Name=="SkillMatch" && string.IsNullOrEmpty(Values["ArenaTier"])) Values["ArenaTier"]="0";
+            if(Name=="SkillMatch" && string.IsNullOrEmpty(Values["IsVisible"])) Values["IsVisible"]="Y";
             if(!Row.HasValue && Name=="Attendance") Values["DayNum"]=(doc.Rows.Count+1).ToString();
             ViewData["Title"]=Row.HasValue ? "차트 항목 수정" : "차트 항목 추가";
             return Page();
