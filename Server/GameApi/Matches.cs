@@ -9,7 +9,7 @@ public sealed record MatchRegistration(string RequestId, string OpponentUserId, 
 public sealed record MatchReady(MatchRulesContract Rules);
 public sealed class Matches(Database db, GameData data, SettlementService settlement)
 {
-    public async Task<string> Register(Guid caller, MatchRegistration input)
+    public async Task<string> Register(Guid caller, MatchRegistration input, bool requireTableEntry = false)
     {
         RequireProtocol(input.Rules);
         if (!Guid.TryParseExact(input.RequestId, "N", out _) || !Guid.TryParse(input.OpponentUserId, out var opponent) || opponent == caller)
@@ -21,7 +21,8 @@ public sealed class Matches(Database db, GameData data, SettlementService settle
             if (await existing.ExecuteScalarAsync() is string json)
             {
                 var original = JsonSerializer.Deserialize<RegisteredMatch>(json, Database.Json)!.Registration;
-                if (original.UserA != caller.ToString() || original.UserB != opponent.ToString() || original.HallId != input.HallId)
+                if (original.UserA != caller.ToString() || original.UserB != opponent.ToString() || original.HallId != input.HallId ||
+                    original.RequireTableEntry != requireTableEntry)
                     throw new ApiFault(409, "MatchIdConflict");
                 if (original.Rules == null || !original.Rules.SameAs(input.Rules)) throw new ApiFault(409, "MatchRulesMismatch");
                 return input.RequestId;
@@ -44,7 +45,7 @@ public sealed class Matches(Database db, GameData data, SettlementService settle
         var a = await data.Profile(caller); var b = await data.Profile(opponent);
         await new MatchEquipment(db).Freeze(input.RequestId, caller, opponent);
         settlement.Register(new VerifiedRegistration(input.RequestId, caller.ToString(), opponent.ToString(), a.NickName, b.NickName,
-            hall.GetProperty("MatchBall").GetInt32(), input.HallId, expected.EntryCoin, (CoinPolicy)expected.CoinPolicy, hall.GetRawText(), expected));
+            hall.GetProperty("MatchBall").GetInt32(), input.HallId, expected.EntryCoin, (CoinPolicy)expected.CoinPolicy, hall.GetRawText(), expected, requireTableEntry));
         return input.RequestId;
     }
     static void RequireProtocol(MatchRulesContract? rules)
@@ -98,7 +99,7 @@ public sealed class MatchMaintenance(Database db, SettlementService settlement, 
                     {
                         if (m.Phase == ServerMatchPhase.Playing) settlement.EvaluateDisconnect(m.Registration.MatchId, m.Registration.UserA);
                         else if (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - m.RegisteredAt > 120000)
-                            settlement.Surrender(m.Registration.MatchId, m.Registration.UserA);
+                            settlement.CancelPreparation(m.Registration.MatchId, m.Registration.UserA);
                     }
                     catch (Exception e) { logger.LogWarning("Match maintenance deferred ({Type})", e.GetType().Name); }
                 }

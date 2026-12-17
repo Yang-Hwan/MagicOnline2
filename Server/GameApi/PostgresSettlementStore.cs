@@ -18,7 +18,8 @@ public sealed class PostgresSettlementStore(Database db) : ISettlementStore
             if (existing.ExecuteScalar() is string json)
             {
                 var old = JsonSerializer.Deserialize<RegisteredMatch>(json, Database.Json)!.Registration;
-                if (old.UserA != r.UserA || old.UserB != r.UserB || old.HallId != r.HallId) throw new ApiFault(409, "MatchIdConflict");
+                if (old.UserA != r.UserA || old.UserB != r.UserB || old.HallId != r.HallId ||
+                    old.RequireTableEntry != r.RequireTableEntry) throw new ApiFault(409, "MatchIdConflict");
                 if ((old.Rules != null || r.Rules != null) && (old.Rules == null || !old.Rules.SameAs(r.Rules)))
                     throw new ApiFault(409, "MatchRulesMismatch");
                 return;

@@ -10,7 +10,8 @@ public enum ServerMatchPhase { Registered, Playing, Applied }
 // Existing client-authored MatchHistory rows must not be used as this authority.
 public sealed record VerifiedRegistration(
     string MatchId, string UserA, string UserB, string NameA, string NameB,
-    int Ball, int HallId, long EntryCoin, CoinPolicy CoinPolicy, string RulesSnapshot, MatchRulesContract Rules = null);
+    int Ball, int HallId, long EntryCoin, CoinPolicy CoinPolicy, string RulesSnapshot, MatchRulesContract Rules = null,
+    bool RequireTableEntry = false);
 
 public sealed class MatchRulesMismatchException : InvalidOperationException
 { public MatchRulesMismatchException() : base("MatchRulesMismatch") { } }
@@ -24,6 +25,7 @@ public sealed class RegisteredMatch
     public ServerMatchPhase Phase;
     public long RegisteredAt, StartedAt, LastSeenA, LastSeenB;
     public bool ReadyA, ReadyB, Disputed;
+    public bool EnteredA, EnteredB;
     public ResultReport ReportA, ReportB;
     public long StartCoinA, StartCoinB;
     public string CoinEventsA = "", CoinEventsB = "", AgreedCoinEvents = "";

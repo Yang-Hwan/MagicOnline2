@@ -95,6 +95,30 @@ var pa = (await Call("/api/me", token: at, method: "GET")).Body; var pb = (await
 Check(pa.GetProperty("Coin").GetInt64() == signupCoin + 1 && pb.GetProperty("Coin").GetInt64() == signupCoin - 1, "winner paid entry pool once");
 Check(pa.GetProperty("Ball_4_Win").GetInt32() == 1 && pb.GetProperty("Ball_4_Lose").GetInt32() == 1 && pa.GetProperty("Ball_3_Win").GetInt32() == 0, "4-ball and 3-ball stats separated");
 Check((await Call("/api/me/history", token: at, method: "GET")).Body.GetArrayLength() == 1, "one personal history");
+// A real rematch can lose the network between accepting the invitation and
+// reaching the table. The cancellation must also release both active slots.
+var pending = Guid.NewGuid().ToString("N");
+var pendingInput = new { RequestId = pending, OpponentUserId = bu, HallId = 2, Rules = rules };
+var beforeA = (await Call("/api/me",token:at,method:"GET")).Body;
+var beforeB = (await Call("/api/me",token:bt,method:"GET")).Body;
+foreach (int attempt in new[] { 1, 2 })
+    Check((await Call("/api/matches/prepare",pendingInput,at)).Status == HttpStatusCode.OK, "safe rematch registration and retry");
+Check((await Call("/api/matches",pendingInput,at)).Status == HttpStatusCode.Conflict, "cannot downgrade table confirmation");
+foreach (var token in new[]{at,bt,bt})
+    Check(!(await Call($"/api/matches/{pending}/ready",new { Rules=rules },token)).Body.GetProperty("Playing").GetBoolean(), "ready does not start a rematch");
+foreach (int attempt in new[] { 1, 2 })
+    Check(!(await Call($"/api/matches/{pending}/entered",token:at)).Body.GetProperty("Playing").GetBoolean(), "one device and its retry cannot start");
+Check((await Call($"/api/matches/{pending}",token:bt,method:"GET")).Body.GetProperty("Phase").GetString()=="Registered","waiting for both tables");
+Check((await Call($"/api/matches/{pending}/cancel-preparation",token:bt)).Body.GetProperty("Cancelled").GetBoolean(),"cancel before second table");
+Check(!(await Call($"/api/matches/{pending}/entered",token:bt)).Body.GetProperty("Playing").GetBoolean(),"late table ignored");
+var voidReceipt=(await Call($"/api/matches/{pending}",token:at,method:"GET")).Body.GetProperty("Receipt");
+Check(voidReceipt.GetProperty("Reason").GetString()=="Cancelled" && voidReceipt.GetProperty("ResultA").GetString()=="Void" &&
+    voidReceipt.GetProperty("ResultB").GetString()=="Void","cancelled game has no winner");
+foreach(var (token,before) in new[]{(at,beforeA),(bt,beforeB)}) {
+    var after=(await Call("/api/me",token:token,method:"GET")).Body;
+    foreach(var field in new[]{"Coin","Ball_4_Win","Ball_4_Lose","Ball_4_Draw","LvProc"})
+        Check(after.GetProperty(field).GetInt64()==before.GetProperty(field).GetInt64(),"cancel preserves "+field);
+}
 // Direct adapter failure injection verifies rollback against the actual same local database.
 var config = new ConfigurationBuilder().AddUserSecrets<Accounts>().AddEnvironmentVariables().Build();
 await using var source = NpgsqlDataSource.Create(config.GetConnectionString("GameDb")!);
@@ -104,6 +128,27 @@ Check((await Call("/api/me", token: at, method: "GET")).Body.GetProperty("Coin")
 // Exercise remaining domain policies using real PostgreSQL with a controllable server clock.
 var clock = new TestClock { UtcMilliseconds = DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeMilliseconds() };
 var service = new SettlementService(store, clock);
+// Simulate losing the final HTTP response after both tables posted entry.
+// Neither app starts its heartbeat until both have opened turn one.
+var interrupted = Guid.NewGuid().ToString("N");
+Check((await Call("/api/matches/prepare",new { RequestId=interrupted, OpponentUserId=bu, HallId=2, Rules=rules },at)).Status
+    == HttpStatusCode.OK, "new game immediately after a cancelled preparation");
+foreach(var token in new[]{at,bt})
+    Check(!(await Call($"/api/matches/{interrupted}/ready", new { Rules=rules },token)).Body.GetProperty("Playing").GetBoolean(),
+        "consent leaves both seats in preparation");
+Check(!(await Call($"/api/matches/{interrupted}/entered",token:at)).Body.GetProperty("Playing").GetBoolean(),"first table waits");
+var entries=await Task.WhenAll(Enumerable.Range(0,4).Select(_=>Call($"/api/matches/{interrupted}/entered",token:bt)));
+Check(entries.All(r=>r.Status==HttpStatusCode.OK && r.Body.GetProperty("Playing").GetBoolean()),"second table starts exactly once");
+Check(!(await Call($"/api/matches/{interrupted}/cancel-preparation",token:at)).Body.GetProperty("Cancelled").GetBoolean(),
+    "delayed pregame cleanup cannot convert into a loss");
+var noStart = service.EvaluateDisconnect(interrupted,au);
+Check(noStart is {ResultA:"Void",ResultB:"Void"} && noStart.EntryA == noStart.RewardA &&
+    noStart.EntryB == noStart.RewardB, "no shared first turn, no loss or net charge");
+foreach(var (token,before) in new[]{(at,beforeA),(bt,beforeB)}) {
+    var after=(await Call("/api/me",token:token,method:"GET")).Body;
+    foreach(var field in new[]{"Coin","Ball_4_Win","Ball_4_Lose","Ball_4_Draw","LvProc"})
+        Check(after.GetProperty(field).GetInt64()==before.GetProperty(field).GetInt64(),"interrupted start preserves "+field);
+}
 string Register(int ball, long fee = 1)
 {
     var id = Guid.NewGuid().ToString("N");

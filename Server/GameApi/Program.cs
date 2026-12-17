@@ -141,6 +141,9 @@ app.MapPost("/api/me/mail/claim-all", (ClaimsPrincipal user, Mailbox mail) => ma
 app.MapPost("/api/me/mail/{id:long}/claim", (long id, ClaimsPrincipal user, Mailbox mail) => mail.Claim(UserId(user),id)).RequireAuthorization();
 app.MapGet("/api/me/history", (ClaimsPrincipal user, Matches matches) => matches.History(UserId(user))).RequireAuthorization();
 app.MapPost("/api/matches", async (ClaimsPrincipal user, MatchRegistration input, Matches matches) => new { MatchId = await matches.Register(UserId(user), input) }).RequireAuthorization();
+app.MapPost("/api/matches/prepare", async (ClaimsPrincipal user, MatchRegistration input, Matches matches) => new { MatchId = await matches.Register(UserId(user), input, requireTableEntry: true) }).RequireAuthorization();
+app.MapPost("/api/matches/{id}/entered", (string id, ClaimsPrincipal user, SettlementService service) => new { Playing = service.EnterTable(id, UserId(user).ToString()) }).RequireAuthorization();
+app.MapPost("/api/matches/{id}/cancel-preparation", (string id, ClaimsPrincipal user, SettlementService service) => new { Cancelled = service.CancelPreparation(id, UserId(user).ToString()) }).RequireAuthorization();
 app.MapGet("/api/matches/{id}", (string id, ClaimsPrincipal user, Matches matches) => matches.Status(id, UserId(user))).RequireAuthorization();
 app.MapPost("/api/matches/{id}/ready", (string id, ClaimsPrincipal user, MatchReady input, Matches matches) => new { Playing = matches.Ready(id, UserId(user), input) }).RequireAuthorization();
 app.MapPost("/api/matches/{id}/heartbeat", (string id, ClaimsPrincipal user, SettlementService service) => { service.Heartbeat(id, UserId(user).ToString()); return Results.NoContent(); }).RequireAuthorization();

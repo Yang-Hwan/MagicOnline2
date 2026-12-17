@@ -50,10 +50,50 @@ public sealed class SettlementService
         if (c.Match.Phase == ServerMatchPhase.Playing) return true;
         if (seat == 0) c.Match.ReadyA = true; else c.Match.ReadyB = true;
         if (!c.Match.ReadyA || !c.Match.ReadyB) return false;
+        ValidateEntry(c);
+        // Consent reserves the slots. Neither the forfeit clock nor the wallet
+        // transaction starts while the clients load equipment and the table.
+        if (c.Match.Registration.RequireTableEntry) return false;
+        return Start(c);
+    });
+
+    public bool EnterTable(string matchId, string authenticatedUser) => store.Execute(matchId, c => {
+        var m = c.Match;
+        int seat = Seat(m, authenticatedUser);
+        if (c.Receipt != null || m.Disputed) return false;
+        if (!m.Registration.RequireTableEntry || !m.ReadyA || !m.ReadyB)
+            throw new InvalidOperationException("Match is not ready for table entry.");
+        if (m.Phase == ServerMatchPhase.Playing) return true;
+        if (clock.UtcMilliseconds - m.RegisteredAt >= 120000) {
+            Apply(c, -1, "Cancelled", 0, 0, false);
+            return false;
+        }
+        if (seat == 0) m.EnteredA = true; else m.EnteredB = true;
+        if (!m.EnteredA || !m.EnteredB) return false;
+        ValidateEntry(c);
+        return Start(c);
+    });
+
+    // A client may time out after the other player has already committed the
+    // start. A delayed cancellation must never turn into a surrender.
+    public bool CancelPreparation(string matchId, string authenticatedUser) => store.Execute(matchId, c => {
+        Seat(c.Match, authenticatedUser);
+        if (c.Match.Phase != ServerMatchPhase.Registered || c.Receipt != null) return false;
+        Apply(c, -1, "Cancelled", 0, 0, false);
+        return true;
+    });
+
+    static void ValidateEntry(SettlementContext c)
+    {
         var r = c.Match.Registration;
         ValidateWallet(c.UserA); ValidateWallet(c.UserB);
         if (c.UserA.Coin < r.EntryCoin || c.UserB.Coin < r.EntryCoin)
             throw new InvalidOperationException("Insufficient balance to start the match.");
+    }
+
+    bool Start(SettlementContext c)
+    {
+        var r = c.Match.Registration;
         c.Match.StartCoinA = c.UserA.Coin; c.Match.StartCoinB = c.UserB.Coin;
         if (r.CoinPolicy != CoinPolicy.ScoreTransfer) {
             c.UserA.Coin = checked(c.UserA.Coin - r.EntryCoin);
@@ -62,7 +102,7 @@ public sealed class SettlementService
         c.Match.StartedAt = c.Match.LastSeenA = c.Match.LastSeenB = clock.UtcMilliseconds;
         c.Match.Phase = ServerMatchPhase.Playing;
         return true;
-    });
+    }
 
     public void Heartbeat(string matchId, string authenticatedUser) => store.Execute(matchId, c => {
         int seat = Seat(c.Match, authenticatedUser);

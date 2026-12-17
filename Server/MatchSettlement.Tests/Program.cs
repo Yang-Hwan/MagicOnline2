@@ -69,6 +69,7 @@ static class Program
         new(id, "A", other, "Alice", "Bob", ball, 1, 10, CoinPolicy.EntryPool, "{\"TargetHit\":3}");
     static void Main()
     {
+        TableEntryChecks();
         var t = Match(start: false);
         Check(!t.service.Ready(t.id, "A") && t.store.Users["A"].Coin == 100, "one ready participant cannot debit coins");
         Check(t.service.Ready(t.id, "B") && t.store.Users["A"].Coin == 90 && t.store.Users["B"].Coin == 90, "both entry fees debited atomically at start");
@@ -142,5 +143,48 @@ static class Program
         Check(BackendFunction.GameDataProbe.ReadProbePeerId("{\"OtherUserId\":\"2026-09-18T09:01:47.894Z\"}") == "2026-09-18T09:01:47.894Z", "probe peer ids preserve exact ISO request text");
         Check(BackendFunction.GameDataProbe.ReadSingleStorageRowId("{\"row\":{\"inDate\":{\"S\":\"2026-10-09T04:31:29.247Z\"}}}") == "2026-10-09T04:31:29.247Z", "GetV2 single row response is accepted");
         Console.WriteLine($"{passed} checks passed; production settlement storage remains unconfigured.");
+    }
+
+    static void TableEntryChecks()
+    {
+        var store = new TestStore();
+        var clock = new TestClock();
+        var service = new SettlementService(store, clock);
+        string Prepare()
+        {
+            var id = Guid.NewGuid().ToString("N");
+            service.Register(Registration(id) with { RequireTableEntry = true });
+            service.Ready(id, "A");
+            Throws<InvalidOperationException>(() => service.EnterTable(id, "A"), "Cannot enter before both accept");
+            Check(!service.Ready(id, "B") && !service.Ready(id, "B"), "Consent and retry do not start gameplay");
+            return id;
+        }
+        var pending = Prepare();
+        Throws<UnauthorizedAccessException>(() => service.EnterTable(pending, "C"), "Only participants enter");
+        Check(!service.EnterTable(pending, "A") && !service.EnterTable(pending, "A"), "One device cannot start both seats");
+        clock.Now += 60000;
+        service.Heartbeat(pending, "A");
+        Check(service.EvaluateDisconnect(pending, "A") == null && store.Users["A"].Coin == 100 &&
+            store.Users["B"].Coin == 100, "Pre-game disconnect cannot forfeit or debit");
+        Check(service.CancelPreparation(pending, "A") && !service.EnterTable(pending, "B"), "Late entry cannot revive a cancelled match");
+        var cancelled = service.Surrender(pending, "B");
+        Check(cancelled.ResultA == "Void" && cancelled.ResultB == "Void" && cancelled.EntryA == 0 &&
+            cancelled.EntryB == 0 && store.Users["A"].Ball_3_Lose == 0 && store.Users["B"].Ball_3_Lose == 0,
+            "No result or entry charge for cancelled preparation");
+        var stale = Prepare();
+        service.EnterTable(stale, "B");
+        clock.Now += 120001;
+        Check(!service.EnterTable(stale, "A") && service.Surrender(stale, "A").Reason == "Cancelled",
+            "Expired preparations cannot race cleanup");
+        var live = Prepare();
+        service.EnterTable(live, "A");
+        Parallel.For(0, 8, _ => service.EnterTable(live, "B"));
+        Check(service.EnterTable(live, "A") && store.Users["A"].Coin == 90 && store.Users["B"].Coin == 90,
+            "Concurrent confirmations debit once");
+        Check(!service.CancelPreparation(live, "A") && service.EvaluateDisconnect(live, "B") == null,
+            "Late cancellation cannot surrender an active match");
+        clock.Now += 46000;
+        service.Heartbeat(live, "A");
+        Check(service.EvaluateDisconnect(live, "A").ResultB == "Lose", "Disconnect rules still apply after entry");
     }
 }
