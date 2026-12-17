@@ -46,6 +46,39 @@ internal sealed class MemberRewards(JsonArray rules, JsonArray common)
         }
     }
 
+    // A campaign is a manual award, independent of the chart rules for wins and attendance.
+    // It has one stable event key per batch. Only Mailbox.Claim may credit the wallet.
+    public async Task AttachBatch(NpgsqlConnection c,long batch,long message,int count,string currency)
+    {
+        var code=PostRewardChart.Codes(common,"Wealth").SingleOrDefault(p=>p.Value==currency);
+        if(code.Value==null)throw new ApiFault(409,"보상 재화의 공통코드가 비활성 상태입니다.");
+        await using var capacity=Database.Command(c,"""
+            SELECT EXISTS(
+                SELECT FROM message_batches b JOIN message_batch_users t ON t.batch_id=b.id
+                JOIN wallets w ON w.user_id=t.user_id
+                WHERE b.id=$1 AND b.amount::bigint+coalesce((
+                    SELECT sum(reward_val) FROM user_post_reward p
+                    WHERE p.user_id=t.user_id AND currency_name=b.currency
+                      AND claimed_at IS NULL AND expires_at>now()),0)
+                  > CASE WHEN b.currency='Jem' THEN 2147483647::bigint-w.jem ELSE 9000000000000000-w.coin END)
+            """,batch);
+        if(await capacity.ExecuteScalarAsync() is true)throw new ApiFault(409,"보유 재화와 미수령 우편을 합하면 수령 한도를 넘는 회원이 있습니다.");
+        await using var cmd=Database.Command(c,"""
+            WITH awards AS (
+                INSERT INTO user_post_reward(user_id,event_key,reward_id,type_code,type_name,message,
+                                             sent_at,expires_at,currency_code,currency_name,reward_val)
+                SELECT a.user_id,'Campaign:'||b.id,1,0,'운영 보상',b.subject,
+                       now(),b.expires_at,$3,b.currency,b.amount
+                FROM message_batches b JOIN message_batch_users a ON a.batch_id=b.id
+                WHERE b.id=$1
+                RETURNING user_id,post_id
+            )
+            UPDATE operation_message_recipients r SET reward_post_id=a.post_id
+            FROM awards a WHERE r.message_id=$2 AND r.user_id=a.user_id
+            """,batch,message,checked((int)code.Key));
+        if(await cmd.ExecuteNonQueryAsync()!=count)throw new ApiFault(409,"보상 대상 수가 일치하지 않습니다.");
+    }
+
     public LevelUpAward? SettlePlayer(NpgsqlConnection c,Guid user,string matchId,string outcome,int oldLevel,int level)
     {
         using var streak=Database.Command(c,"UPDATE user_stats SET win_streak=CASE WHEN $2='Win' THEN win_streak+1 ELSE 0 END WHERE user_id=$1 RETURNING win_streak",user,outcome);

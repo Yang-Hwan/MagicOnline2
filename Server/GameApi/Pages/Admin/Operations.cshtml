@@ -13,7 +13,8 @@
 <div class="filters">
 <a class="button @(!m?"primary":"")" href="/admin/operations">공지사항</a>
 <a class="button @(m?"primary":"")" href="/admin/operations?schedule=true">점검 일정</a>
-@if(Model.CanEdit){<a class="button" href="/admin/operations/messages">메시지 발송 내역</a>}
+@if(Model.CanEdit){<a class="button" href="/admin/operations/messages">메시지 발송 내역</a>
+<a class="button" href="/admin/operations/batches">보상·단체 발송</a>}
 </div>
 @if(Model.Saved!=null){<p class="notice">@Model.Saved</p>}
 <div asp-validation-summary="All" class="error"></div>

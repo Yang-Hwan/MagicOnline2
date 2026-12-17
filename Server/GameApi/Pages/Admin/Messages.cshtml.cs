@@ -6,10 +6,11 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace MagicOnline.GameApi.Pages.Admin;
 public class MessagesModel(Database db) : PageModel
 {
-    public record Delivery(long Id,string Recipient,string Sender,string Subject,string Sent,string Read,string Status,long? TicketId);
+    public record Delivery(long Id,string Recipient,string Sender,string Subject,string Sent,string Read,string Status,
+        long? TicketId,long? BatchId,int Count);
     public List<Delivery> Rows {get;}=[];
     [BindProperty(SupportsGet=true)]public Guid? Member {get;set;}
-    [BindProperty]public string Kind {get;set;}="General";
+    [BindProperty]public string? Kind {get;set;}="General";
     [BindProperty]public string? Subject {get;set;}
     [BindProperty]public string? Body {get;set;}
     [BindProperty]public string? Reason {get;set;}
@@ -31,7 +32,8 @@ public class MessagesModel(Database db) : PageModel
         }
         await using var cmd=Database.Command(c,"""
             SELECT m.id,u.nickname,a.login_id,m.subject,m.sent_at,r.read_at,m.withdrawn_at IS NOT NULL,m.expires_at,
-                u.id,m.ticket_id FROM operation_messages m JOIN operation_message_recipients r ON m.id=r.message_id
+                u.id,m.ticket_id,b.id,coalesce(b.recipient_count,1) FROM operation_messages m JOIN operation_message_recipients r ON m.id=r.message_id
+            LEFT JOIN message_batches b ON b.message_id=m.id
             JOIN users u ON u.id=r.user_id JOIN admin_users a ON a.id=m.sender
             WHERE ($1::uuid IS NULL OR r.user_id=$1) ORDER BY m.id DESC LIMIT 200
             """,(object?)Member??DBNull.Value);
@@ -39,7 +41,7 @@ public class MessagesModel(Database db) : PageModel
         while(await r.ReadAsync())Rows.Add(new(r.GetInt64(0),r.GetString(1)+" · "+r.GetGuid(8),r.GetString(2),r.GetString(3),
             r.GetDateTime(4).AddHours(9).ToString("yyyy.MM.dd HH:mm"),r.IsDBNull(5)?"미열람":r.GetDateTime(5).AddHours(9).ToString("MM.dd HH:mm"),
             r.GetBoolean(6)?"회수":r.GetDateTime(7)<DateTime.UtcNow?"만료":r.GetDateTime(7).AddHours(9).ToString("MM.dd HH:mm"),
-            r.IsDBNull(9)?null:r.GetInt64(9)));
+            r.IsDBNull(9)?null:r.GetInt64(9),r.IsDBNull(10)?null:r.GetInt64(10),r.GetInt32(11)));
         return Page();
     }
     public async Task<IActionResult> OnPostAsync(string action,long id=0)
@@ -51,7 +53,8 @@ public class MessagesModel(Database db) : PageModel
         if(action=="withdraw"){
             await using var withdraw=Database.Command(c,"""
                 UPDATE operation_messages SET withdrawn_at=now() WHERE id=$1 AND withdrawn_at IS NULL AND kind<>'Reply'
-                """,id);
+                  AND ($2 OR NOT EXISTS(SELECT FROM message_batches WHERE message_id=$1))
+                """,id,User.IsInRole("Owner"));
             if(await withdraw.ExecuteNonQueryAsync()==0)return NotFound();
             await using var audit=Database.Command(c,"INSERT INTO admin_audit_logs(admin_id,action,target,request_id,reason) VALUES($1,'MessageWithdrawn',$2,$3,$4)",admin,id.ToString(),HttpContext.TraceIdentifier,Reason);
             await audit.ExecuteNonQueryAsync();Saved="메시지를 회수했습니다.";

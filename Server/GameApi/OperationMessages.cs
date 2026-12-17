@@ -5,7 +5,8 @@ namespace MagicOnline.GameApi;
 
 public sealed class OperationMessages(Database db)
 {
-    public sealed record Letter(long Id,string Kind,string Subject,string Body,DateTimeOffset SentAt,DateTimeOffset ExpiresAt,bool Popup,bool Read,long TicketId);
+    public sealed record Letter(long Id,string Kind,string Subject,string Body,DateTimeOffset SentAt,DateTimeOffset ExpiresAt,bool Popup,bool Read,long TicketId,
+        string RewardCurrency,long RewardAmount,bool RewardClaimed);
     public static void Map(WebApplication app)
     {
         var g=app.MapGroup("/api/me/messages").RequireAuthorization();
@@ -23,15 +24,18 @@ public sealed class OperationMessages(Database db)
     {
         await using var c=await db.Source.OpenConnectionAsync();
         await using var cmd=Database.Command(c,$"""
-            SELECT m.id,m.kind,m.subject,m.body,m.sent_at,m.expires_at,m.popup,r.read_at IS NOT NULL,coalesce(m.ticket_id,0)
+            SELECT m.id,m.kind,m.subject,m.body,m.sent_at,m.expires_at,m.popup,r.read_at IS NOT NULL,coalesce(m.ticket_id,0),
+                   coalesce(p.currency_name,''),coalesce(p.reward_val,0),p.claimed_at IS NOT NULL
             FROM operation_messages m JOIN operation_message_recipients r ON m.id=r.message_id
+            LEFT JOIN user_post_reward p ON p.post_id=r.reward_post_id AND p.user_id=r.user_id
             WHERE r.user_id=$1 AND {Visible} AND ($2::bigint IS NULL OR m.id=$2)
             ORDER BY m.id DESC
             """,user,(object?)id??DBNull.Value);
         await using var r=await cmd.ExecuteReaderAsync();
         var rows=new List<Letter>();
         while(await r.ReadAsync())rows.Add(new(r.GetInt64(0),r.GetString(1),r.GetString(2),r.GetString(3),
-            r.GetDateTime(4),r.GetDateTime(5),r.GetBoolean(6),r.GetBoolean(7),r.GetInt64(8)));
+            r.GetDateTime(4),r.GetDateTime(5),r.GetBoolean(6),r.GetBoolean(7),r.GetInt64(8),
+            r.GetString(9),r.GetInt64(10),r.GetBoolean(11)));
         return rows;
     }
     async Task Read(Guid user,long id,bool all,bool popup)
@@ -61,6 +65,7 @@ public sealed class OperationMessages(Database db)
                 SELECT m.id FROM operation_messages m JOIN operation_message_recipients r ON r.message_id=m.id
                 WHERE m.request_key=$1 AND r.user_id=$2 AND m.sender=$3 AND m.kind=$4 AND m.subject=$5
                 AND m.body=$6 AND m.popup=$7 AND m.reason=$8 AND m.expires_at=$9
+                AND NOT EXISTS(SELECT FROM message_batches b WHERE b.message_id=m.id)
                 """,key,user,admin,kind,subject,body,popup,reason,expiry);
             return await retry.ExecuteScalarAsync() is long old?old:throw new ApiFault(409,"이미 사용된 요청 번호입니다.");
         }

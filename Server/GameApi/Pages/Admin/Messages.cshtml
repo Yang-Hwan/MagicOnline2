@@ -4,6 +4,8 @@
 <div class="breadcrumb"><a href="/admin/operations">운영 관리</a> / 개인 메시지</div>
 <div class="page-head"><h1>개인 메시지</h1><a class="button" href="/admin/members">회원 검색</a></div>
 @if(Model.Saved!=null){<p class="notice">@Model.Saved</p>}
+<p><a class="button" href="/admin/operations/batches?member=@Model.Member">보상 첨부 · 단체 발송</a></p>
+<p class="muted">단체 메시지 회수는 전체 수신자에게 적용됩니다. 보상함에 발급된 우편은 유지됩니다.</p>
 @if(Model.Member.HasValue){
 <section class="panel"><h2>수신자 1명 · <a href="/admin/members/@Model.Member">@Model.Nick</a></h2><p>@Model.Member</p>
 <form method="post" class="ops-form">
@@ -26,6 +28,10 @@
 @foreach(var row in Model.Rows){
 <tr><td>@row.Recipient</td><td>@row.Sender</td><td>@row.Subject</td><td>@row.Sent</td><td>@row.Read</td><td>@row.Status</td>
 <td>@if(row.TicketId is long ticket){<a href="/admin/support?id=@ticket">문의 #@ticket</a>}
-else if(row.Status is not ("회수" or "만료")){
-<form method="post"><input type="hidden" name="id" value="@row.Id"/><input name="Reason" required placeholder="회수 사유"/><button name="action" value="withdraw">회수</button></form>}</td></tr>
+else {
+@if(row.BatchId.HasValue){<a href="/admin/operations/batches?id=@row.BatchId">발송 #@row.BatchId · @row.Count 명</a>}
+@if(row.Status is not ("회수" or "만료") && (!row.BatchId.HasValue || User.IsInRole("Owner"))){
+<form method="post"><input type="hidden" name="id" value="@row.Id"/><input name="Reason" required maxlength="300" placeholder="회수 사유"/>
+<button name="action" value="withdraw">@(row.BatchId.HasValue?$"{row.Count}명 전체 메시지 회수":"회수")</button></form>}
+}</td></tr>
 }</tbody></table></div></section>
