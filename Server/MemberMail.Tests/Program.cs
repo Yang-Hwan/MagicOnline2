@@ -16,11 +16,11 @@ try
  await using var source=NpgsqlDataSource.Create(cs.ConnectionString);
  void Sql(string sql){using var cmd=source.CreateCommand(sql);cmd.ExecuteNonQuery();}
  long Number(string sql){using var cmd=source.CreateCommand(sql);return Convert.ToInt64(cmd.ExecuteScalar());}
- foreach(var file in new[]{"001_initial.sql","005_attendance_schedule.sql","006_registration_reward.sql","007_post_reward_chart.sql","008_user_post_reward.sql","012_member_deletion.sql"})
-     Sql(File.ReadAllText(Path.Combine("Server","GameApi","Migrations",file)));
- Sql("INSERT INTO charts SELECT * FROM public.charts");
+ // Keep the local reward chart fixture, but include the full current signup/settlement schema.
+ var db=new Database(source);await db.Migrate();
+ Sql("UPDATE charts c SET rows=p.rows FROM public.charts p WHERE c.name=p.name");
  Sql("""UPDATE charts SET rows=(SELECT jsonb_agg(CASE WHEN e->>'ComCd'='LvPlayMax' THEN jsonb_set(e,'{ComVal}','2') ELSE e END) FROM jsonb_array_elements(rows) e) WHERE name='CommonCode'""");
- var db=new Database(source);var accounts=new Accounts(db);
+ var accounts=new Accounts(db);
  string a=(await accounts.Register(new("mail_test_a","test_password"))).UserId;
  string b=(await accounts.Register(new("mail_test_b","test_password"))).UserId;
  void Check(bool condition,string message){if(!condition)throw new Exception(message);Console.WriteLine("PASS "+message);}
@@ -57,8 +57,6 @@ try
  Check(Number($"SELECT win_streak FROM user_stats WHERE user_id='{a}'")==0,"draw resets streak");
  var list=await new AdminReadService(db).MemberMail(Guid.Parse(a),1);
  Check(list.Rows.All(r=>r[8]=="미수령") && list.Rows.Count>=4,"admin member tab shows unclaimed mail");
- Sql(File.ReadAllText("Server/GameApi/Migrations/009_friends.sql"));
- Sql(File.ReadAllText("Server/GameApi/Migrations/017_guilds.sql"));
  await FriendChecks.Run(db,game,Guid.Parse(a),Guid.Parse(b));
  string rollback=Start();service.ConfirmResult(rollback,a,new(2,1,0));
  Sql("CREATE FUNCTION reject_receipt() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected'; END $$; CREATE TRIGGER fail_receipt BEFORE INSERT ON settlement_receipts FOR EACH ROW EXECUTE FUNCTION reject_receipt()");

@@ -305,7 +305,9 @@ namespace Assets.Scripts.Sight.Surface.Consist
             var hint=Text("Placeholder",viewport,placeholder,0,0,w-24,h,23,Color.gray,TextAlignmentOptions.MidlineLeft,true);hint.fontStyle=FontStyles.Normal;
             input.targetGraphic=image;input.textViewport=viewport;input.textComponent=value;input.placeholder=hint;input.fontAsset=font;input.characterLimit=limit;input.lineType=TMP_InputField.LineType.SingleLine;
             // Disable IME composition markup in the input as well as its text label.
-            input.richText=false;return input;
+            input.richText=false;
+            Assets.Scripts.Often.MobileKeyboardLayout.Attach(input);
+            return input;
         }
         RectTransform GScroll(RectTransform host,float height,out ScrollRect scroll)
         {

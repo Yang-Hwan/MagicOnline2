@@ -1,4 +1,5 @@
 using System;
+using Assets.Scripts.Exert.BackSys;
 using Assets.Scripts.Often;
 using Photon.Pun;
 
@@ -45,8 +46,46 @@ namespace Assets.Scripts.Exert.Network
             string id = LegacyMatchId;
             MatchPhaseMotion.StartOpening(() => {
                 if (historyEnded || LegacyMatchId != id) return;
-                var done = introComplete; introComplete = null; done?.Invoke();
+                var done = introComplete; introComplete = null;
+                if (done == null) return;
+                if (IsFriendly) done();
+                else ConfirmTableEntry(historyOffer, done);
             }, introAt, () => PhotonNetwork.Time);
+        }
+
+        // Both table scenes, the ball scatter and the synchronized introduction
+        // must finish before either seat can confirm entry to the game server.
+        async void ConfirmTableEntry(HistoryStartOffer offer, Action begin)
+        {
+            string id = offer.match.MatchId;
+            var history = BackendMatchHistory.Instance;
+            try
+            {
+                var state = await history.EnterTableAsync(id, () => Preparing(offer) && !applicationPaused);
+                if (!Preparing(offer)) return;
+                LoadScoreCoins(id, state);
+                // This device has the approved wallet snapshot. Wait for the
+                // other device's first TurnOpenedRPC before sending heartbeats.
+                BeginQuickShotWindow();
+            }
+            catch (Exception e)
+            {
+                if (!this || historyOffer != offer || historyEnded || historyActivated) return;
+                UnityEngine.Debug.LogWarning($"[MatchStart] table entry {id}: {e.Message}");
+                FailPreparation("TableEntryFailed");
+                return;
+            }
+            begin();
+        }
+
+        void StartConfirmedTable()
+        {
+            if (historyActivated || historyEnded || !HasLegacyMatch) return;
+            historyActivated = true;
+            historyOffer.match.Status = "Playing";
+            historyOffer.match.StartedAt = BackendMatchHistory.Now;
+            BackendMatchHistory.Instance.Track(LegacyMatchId);
+            StartLegacyClock(Assets.Scripts.Exert.Match.PoolCoach.Instance.timeMatchSec);
         }
     }
 }

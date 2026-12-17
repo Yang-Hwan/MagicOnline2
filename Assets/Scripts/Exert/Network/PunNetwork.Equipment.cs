@@ -57,7 +57,8 @@ namespace Assets.Scripts.Exert.Network
         async Task LoadMatchEquipment(string id, bool create = false)
         {
             var offer = historyOffer;
-            var snapshot = await GameApiClient.Request<MatchEquipmentSnapshot>("/api/matches/" + id + "/equipment", create ? "POST" : "GET",
+            var snapshot = await BackendMatchHistory.Instance.StartRequest<MatchEquipmentSnapshot>(
+                "/api/matches/" + id + "/equipment", () => Preparing(offer), create ? "POST" : "GET",
                 create ? new EquipmentOpponent { OpponentUserId = offer.match.PlayerBUserId } : null);
             if (historyOffer != offer || offer.match.MatchId != id || historyEnded) throw new InvalidOperationException("EquipmentMatchChanged");
             if (snapshot?.Version != 1 || snapshot.MatchId != id || snapshot.Players == null || snapshot.Players.Length != 2 ||

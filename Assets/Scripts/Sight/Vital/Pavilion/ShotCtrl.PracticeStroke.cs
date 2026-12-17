@@ -7,7 +7,10 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
     public partial class ShotCtrl
     {
         public const float DefaultFollowThrough = .2f;
-        public bool IsShotAnimating { get; private set; }
+        bool shotAnimating;
+        public bool IsShotAnimating => shotAnimating ||
+            (Assets.Scripts.Exert.Network.NetworkManager.TryGetExistingNetwork(out var net) &&
+             net is Assets.Scripts.Exert.Network.PunNetwork pun && pun.WaitingForTurnShot);
         Material[] cueBallLineMaterials, targetBallLineMaterials;
         float lastSentPower = -1, lastSentFollowPosition = -1;
 

@@ -1,6 +1,5 @@
 using Assets.Scripts.Exert.Match;
 using Assets.Scripts.Prack.BackSys.GameData;
-using Photon.Pun;
 using UnityEngine;
 
 namespace Assets.Scripts.Exert.Network
@@ -28,18 +27,14 @@ namespace Assets.Scripts.Exert.Network
             quickShotElapsedMs = -1; quickShotTurnMs = 0;
             quickWindowOpen = HasQuickShotBonus && !historyEnded;
         }
-        // Called at accepted pointer release, before the cue's wind-up/impact animation.
-        public void CaptureQuickShotRelease()
+        // Both players use the accepted release timestamp, not their local HUD frame.
+        void CaptureQuickShotRelease(int elapsed)
         {
             var coach = PoolCoach.Instance;
-            if (!quickWindowOpen || !HasQuickShotBonus || historyEnded || !PoolLogic.controlInNetwork ||
-                !coach.isMatchTimePlay || !coach.calculateTime) return;
+            if (!quickWindowOpen || !HasQuickShotBonus || historyEnded || !coach.isMatchTimePlay) return;
             int turn = Mathf.RoundToInt(coach.maxPlayTime * 1000);
-            int elapsed = Mathf.RoundToInt(Mathf.Clamp01(coach.playTime) * turn);
             ReceiveQuickShotTiming(legacyShotSerial + 1, elapsed, turn);
             quickWindowOpen = false;
-            coach.StopTimerAtShotRelease();
-            view.RPC(nameof(QuickShotReleaseRPC), RpcTarget.Others, LegacyMatchId, legacyShotSerial + 1, elapsed, turn);
         }
         void LatchQuickShotTiming(int serial)
         {
@@ -57,12 +52,6 @@ namespace Assets.Scripts.Exert.Network
             pendingQuickSerial = serial; pendingQuickElapsed = elapsed; pendingQuickTurn = turn;
             if (serial == legacyShotSerial) { quickShotElapsedMs = elapsed; quickShotTurnMs = turn; }
             return true;
-        }
-        [PunRPC] void QuickShotReleaseRPC(string id, int serial, int elapsed, int turn, PhotonMessageInfo info)
-        {
-            if (!HasQuickShotBonus || historyEnded || id != LegacyMatchId || !PoolLogic.controlFromNetwork ||
-                info.Sender.ActorNumber != (historyPlayer.SeatNo == 0 ? historyOffer.actor1 : historyOffer.actor0)) return;
-            if (ReceiveQuickShotTiming(serial, elapsed, turn)) PoolCoach.Instance.StopTimerAtShotRelease();
         }
         void PresentQuickShotBonus(int playerId, long bonus)
         {

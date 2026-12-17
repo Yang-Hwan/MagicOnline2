@@ -11,7 +11,8 @@ namespace Assets.Scripts.Exert.BackSys
     {
         public readonly long Status;
         public GameApiException(long status, string code) : base(code) { Status = status; }
-        public string UserMessage => Message == "MatchProtocolMismatch" ? "게임과 서버 버전이 다릅니다. 게임을 업데이트한 후 다시 로그인해 주세요." :
+        public string UserMessage => Status==503 && Message=="Maintenance" ? "점검 중인 기능입니다. 메인에서 종료 예정 시각을 확인해 주세요." :
+            Message == "MatchProtocolMismatch" ? "게임과 서버 버전이 다릅니다. 게임을 업데이트한 후 다시 로그인해 주세요." :
             Message == "MatchRulesMismatch" ? "경기장 규칙이 변경됐습니다. 다시 로그인해 경기장 정보를 갱신해 주세요." :
             Message == "UnsupportedMatchRuntime" || Message == "UnsupportedMatchRules" ? "현재 게임에서 지원하지 않는 경기 규칙입니다." : Message;
     }
@@ -244,6 +245,7 @@ namespace Assets.Scripts.Exert.BackSys
         }
         public static async Task Logout()
         {
+            MobilePush.Logout();
             try { if (tokens!=null) await Request<object>("/api/auth/logout","POST"); }
             finally
             {
@@ -251,13 +253,13 @@ namespace Assets.Scripts.Exert.BackSys
                 finally { Clear(); }
             }
         }
-        public static async Task<T> Request<T>(string path, string method = "GET", object body = null, bool authenticated = true)
+        public static async Task<T> Request<T>(string path, string method = "GET", object body = null, bool authenticated = true, int timeoutSeconds = 12)
         {
             var owner = UserId; var access = tokens?.AccessToken;
             int started = generation;
             try
             {
-                var reply = await Send<T>(path, method, body, authenticated ? access : null);
+                var reply = await Send<T>(path, method, body, authenticated ? access : null, timeoutSeconds: timeoutSeconds);
                 if (authenticated && started != generation) throw new InvalidOperationException("AccountChanged");
                 return reply;
             }
@@ -277,19 +279,19 @@ namespace Assets.Scripts.Exert.BackSys
                 }
                 finally { refreshing.Release(); }
                 if (started != generation || owner != UserId) throw new InvalidOperationException("AccountChanged");
-                var retried = await Send<T>(path, method, body, tokens.AccessToken);
+                var retried = await Send<T>(path, method, body, tokens.AccessToken, timeoutSeconds: timeoutSeconds);
                 if (started != generation || owner != UserId) throw new InvalidOperationException("AccountChanged");
                 return retried;
             }
         }
-        static async Task<T> Send<T>(string path, string method, object body, string access,bool restore=false)
+        static async Task<T> Send<T>(string path, string method, object body, string access,bool restore=false, int timeoutSeconds = 12)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (OfflineForDevelopmentTest) throw new GameApiException(0, "DevelopmentNetworkUnavailable");
 #endif
             using (var request = new UnityWebRequest(BaseUrl + path, method))
             {
-                request.downloadHandler = new DownloadHandlerBuffer(); request.timeout = 12;
+                request.downloadHandler = new DownloadHandlerBuffer(); request.timeout = timeoutSeconds;
                 if (restore) request.SetRequestHeader("X-Game-Restore","1");
                 if (body != null) { request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(JsonUtility.ToJson(body))); request.SetRequestHeader("Content-Type", "application/json"); }
                 if (!string.IsNullOrEmpty(access)) request.SetRequestHeader("Authorization", "Bearer " + access);
@@ -301,6 +303,7 @@ namespace Assets.Scripts.Exert.BackSys
                 {
                     string code = "서버에 연결할 수 없습니다.";
                     try { code = JsonUtility.FromJson<Error>(request.downloadHandler.text)?.Code ?? code; } catch (ArgumentException) { }
+                    if(request.responseCode==503 && code=="Maintenance") ServiceStatus.Invalidate();
                     throw new GameApiException(request.responseCode, code);
                 }
                 var text = request.downloadHandler.text;

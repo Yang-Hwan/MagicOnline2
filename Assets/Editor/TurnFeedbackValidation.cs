@@ -44,7 +44,10 @@ public static class TurnFeedbackValidation
             }
             var gameChannel=typeof(GameAudio).GetMethod("IsGame",BindingFlags.Static|BindingFlags.NonPublic);
             Check((bool)gameChannel.Invoke(null,new object[]{SoundCue.TurnLocal})&&(bool)gameChannel.Invoke(null,new object[]{SoundCue.TurnOther}),"Both cues follow game effect volume");
-            Check(TurnFeedback.VibrationMilliseconds>0&&TurnFeedback.VibrationMilliseconds<=60,"Turn haptic is a brief single pulse");
+            Check(TurnFeedback.VibrationMilliseconds==250 && TurnFeedback.VibrationGapMilliseconds==120,
+                "Turn and settings preview use two 250 ms pulses separated by 120 ms");
+            var plugin=AssetImporter.GetAtPath("Assets/Plugins/Android/TurnHaptics.java") as PluginImporter;
+            Check(plugin && plugin.GetCompatibleWithPlatform(BuildTarget.Android),"Turn haptics are included in Android builds");
             Directory.CreateDirectory("Logs");
             File.WriteAllText(path,"<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"><application><activity android:name=\"com.unity3d.player.UnityPlayerGameActivity\"/></application></manifest>");
             TurnFeedbackAndroidManifest.Apply(path);TurnFeedbackAndroidManifest.Apply(path);

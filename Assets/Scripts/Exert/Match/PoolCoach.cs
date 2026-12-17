@@ -232,7 +232,10 @@ namespace Assets.Scripts.Exert.Match
             maxPlayTime = MatchEquipmentRuntime.Shooter.TurnSeconds(30); // timeInningSec is a legacy mutable countdown.
             playTime = 0;
             if (NetworkManager.TryGetExistingNetwork(out var quickNet) && quickNet is PunNetwork quickMatch)
+            {
                 quickMatch.BeginQuickShotWindow();
+                if (isMatchTimePlay) quickMatch.BeginTurnClock(maxPlayTime);
+            }
             OnStartTime?.Invoke();
 
             OnSetActivePlayer?.Invoke(PoolPlayer.currentPlayer.playerId);                                      // 시간 진행 시작
@@ -428,7 +431,13 @@ namespace Assets.Scripts.Exert.Match
         {
             if (!isMatchPlay) { isMatchTimePlay = false; return; }
             if (isMatchTimePlay) return;
-            void Complete() { isMatchTimePlay = true; OnMatchTimeStart?.Invoke(timeMatchSec); }
+            void Complete()
+            {
+                isMatchTimePlay = true;
+                OnMatchTimeStart?.Invoke(timeMatchSec);
+                if (calculateTime && NetworkManager.TryGetExistingNetwork(out var current) && current is PunNetwork online)
+                    online.BeginTurnClock(maxPlayTime);
+            }
             if (NetworkManager.TryGetExistingNetwork(out var net) && net is PunNetwork pun && pun.HasLegacyMatch)
                 pun.BeginMatchIntro(Complete);
             else MatchPhaseMotion.StartOpening(Complete);
@@ -460,8 +469,16 @@ namespace Assets.Scripts.Exert.Match
         public void Update(float deltaTime)
         {
             if (!isMatchTimePlay) return;
-            if (Assets.Scripts.Exert.Network.NetworkManager.TryGetExistingNetwork(out var net) &&
-                net is Assets.Scripts.Exert.Network.PunNetwork pun && pun.BlockLegacyShots) return;
+            if (NetworkManager.TryGetExistingNetwork(out var net) && net is PunNetwork pun && pun.HasLegacyMatch)
+            {
+                if (!pun.BlockLegacyShots && calculateTime)
+                {
+                    playTime = pun.TurnProgress;
+                    timeInningSec = (1 - playTime) * maxPlayTime;
+                    OnUpdateTime?.Invoke(playTime);
+                }
+                return;
+            }
 
             if (calculateTime)
             {
@@ -479,6 +496,13 @@ namespace Assets.Scripts.Exert.Match
                     OtherUpdateTime(deltaTime);
                 }
             }
+        }
+
+        public void ExpireNetworkTurn()
+        {
+            if (!calculateTime || !isMatchTimePlay) return;
+            OnUpdateTime?.Invoke(1);
+            EndTime();
         }
 
         // 상대와 자신의 스트로크전 타임종료시 호출
@@ -589,6 +613,7 @@ namespace Assets.Scripts.Exert.Match
         // 상대턴일때 타임을 받아서 시간흐름 처리
         public void SetPlayTime(float time01)
         {
+            if (NetworkManager.TryGetExistingNetwork(out var net) && net is PunNetwork pun && pun.HasLegacyMatch) return;
             other_play_time_step_complite = false;
             other_play_time_send_cnt++;
             other_play_time_i = 0;
@@ -643,6 +668,7 @@ namespace Assets.Scripts.Exert.Match
         // 상대가 떠남. 
         public void OtherLefted()
         {
+            if (completionNotified || EndedByDeparture) return;
             EndedByDeparture = true;
             ClearNonScoringFinishEffects();
             PoolLogic.Instance.OnMatchAbort(true);

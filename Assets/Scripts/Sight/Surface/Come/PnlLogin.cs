@@ -15,6 +15,8 @@ namespace Assets.Scripts.Sight.Surface.Come
         [SerializeField] TMP_InputField inpId, inpPw;
         [SerializeField] Button btnLogin, btnLoginTemp, btnLoginTemp2, btnGuest, btnEntry, btnHashKey;
         bool busy;
+        Assets.Scripts.Often.OperationsPanel operations;
+        bool resumeSession;
         protected override void Awake()
         {
             base.Awake(); gesMember = transform.parent.GetComponent<GesMember>();
@@ -42,6 +44,8 @@ namespace Assets.Scripts.Sight.Surface.Come
         }
         void Start()
         {
+            operations=Assets.Scripts.Often.OperationsPanel.Install((RectTransform)transform,inpId.fontAsset,true,
+                ()=>!busy,()=>Authenticate(false,restore:!resumeSession,resume:resumeSession));
             ShowSocialButtons();
             var notice=GameApiClient.TakeLoginNotice();
             if (!string.IsNullOrEmpty(notice)) { SetMessage(notice); return; }
@@ -89,15 +93,18 @@ namespace Assets.Scripts.Sight.Surface.Come
         }
 
         public void BtnGuest_Click() => Authenticate(false, guest:true);
-        async void Authenticate(bool register, bool guest=false, bool restore=false,bool social=false)
+        async void Authenticate(bool register, bool guest=false, bool restore=false,bool social=false,bool resume=false)
         {
             if (busy || register) return;
             ResetUI(imgId,imgPw);
-            if (!social && !guest && !restore && (IsFieldDataEmpty(imgId,inpId.text,"아이디") || IsFieldDataEmpty(imgPw,inpPw.text,"비밀번호"))) return;
+            if (!resume && !social && !guest && !restore && (IsFieldDataEmpty(imgId,inpId.text,"아이디") || IsFieldDataEmpty(imgPw,inpPw.text,"비밀번호"))) return;
             string step = restore ? "자동 로그인" : guest ? "게스트 로그인" : "로그인";
             try
             {
                 await RunLogin(async ()=>{
+                    resumeSession=resume || social;
+                    LoginProgress("서버 상태를 확인하고 있습니다.");
+                    if (operations && !await operations.BeforeLogin())return false;
                     LoginProgress(step+" 중입니다.");
                     if (restore)
                     {
@@ -107,7 +114,7 @@ namespace Assets.Scripts.Sight.Surface.Come
                             return false;
                         }
                     }
-                    else if (!social)
+                    else if (!social && !resume)
                     {
                         if (guest) await GameApiClient.GuestLogin();
                         else await GameApiClient.Login(inpId.text,inpPw.text);
@@ -118,7 +125,8 @@ namespace Assets.Scripts.Sight.Surface.Come
                         }
                         catch (Exception) { Debug.LogWarning("이 기기에 자동 로그인 정보를 저장할 수 없습니다."); }
                     }
-                    if (!restore) StarryLoginView.Remember(social ? provider : guest ? "guest" : "password");
+                    if (!restore && !resume) StarryLoginView.Remember(social ? provider : guest ? "guest" : "password");
+                    resumeSession=true;
                     step = "스테이지 기록 복구";
                     DevicePresence.StartReporting();
                     try { await StageSync.Sync(); }
@@ -134,6 +142,8 @@ namespace Assets.Scripts.Sight.Surface.Come
                     step = "프로필 불러오기";
                     await BackendGame.Instance.LoadAsync();
                     if (!this) return false;
+                    if (operations && !await operations.BeforeLogin())return false;
+                    resumeSession=false;
                     inpPw.text = "";
                     _ = BackendMatchHistory.Instance;
                     BackendDuty.Instance.ConsistPage(0);
@@ -144,6 +154,10 @@ namespace Assets.Scripts.Sight.Surface.Come
                     await net.NetworkSetupAsync();
                     return true;
                 });
+            }
+            catch (GameApiException e) when(e.Status==503 && e.Message=="Maintenance")
+            {
+                if(this && operations)operations.HoldLogin();
             }
             catch (Exception e)
             {

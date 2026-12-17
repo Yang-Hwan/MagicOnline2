@@ -64,6 +64,16 @@ namespace Assets.Scripts.Sight.Surface.Hall
             txtTitle.text = hall.HallName;
         }
 
+        string retryLabel;
+        void Update()
+        {
+            string retry = BackendMatchHistory.Instance.StartRetryNotice;
+            if (retry == retryLabel) return;
+            if (retry != null) txtCountDown.text = retry;
+            else if (txtCountDown.text == retryLabel) txtCountDown.text = "경기 준비 중";
+            retryLabel = retry;
+        }
+
         private void OnDisable()
         {
             CountDownAbort();

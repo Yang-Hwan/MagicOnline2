@@ -87,7 +87,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
 
         }
 
-        bool checkingEntryCoin, entryCoinChecked, leavingOutcome;
+        bool checkingEntryCoin, entryCoinChecked, leavingOutcome, entryCheckFailed;
         int outcomeVersion;
         bool returnToLobbyScheduled;
         float nextEntryCoinCheck;
@@ -99,16 +99,20 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             if (Friendly || NetworkManager.TryGetExistingNetwork(out var freeNet) && freeNet is PunNetwork free && free.IsGuildWar) { entryCoinChecked = true; return; }
             var history = Assets.Scripts.Exert.BackSys.BackendMatchHistory.Instance;
             string id = history.LastMatchId;
-            if (leavingOutcome || checkingEntryCoin || entryCoinChecked ||
+            if (leavingOutcome || checkingEntryCoin || entryCoinChecked || entryCheckFailed ||
                 Time.unscaledTime < nextEntryCoinCheck || !history.IsSettled(id)) return;
             checkingEntryCoin = true;
             int version = outcomeVersion;
             try
             {
                 // Read the settled match's entry fee and a fresh wallet, never the in-game preview.
-                var state = await history.GetState(id);
+                bool Current() => this && isActiveAndEnabled && version == outcomeVersion &&
+                    history.LastMatchId == id && !leavingOutcome;
+                var state = await history.StartRequest<Assets.Scripts.Exert.BackSys.BackendMatchHistory.State>(
+                    "/api/matches/" + id, Current);
                 if (state.Phase != "Applied" || state.Rules == null) return;
-                await BackendGame.Instance.LoadAsync();
+                var profile = await history.StartRequest<UserMainData>("/api/me", Current);
+                BackendGame.Instance.ApplyProfile(profile);
                 if (!this || !isActiveAndEnabled || version != outcomeVersion ||
                     history.LastMatchId != id || leavingOutcome) return;
                 if (NetworkManager.TryGetExistingNetwork(out var network) && network is PunNetwork pun &&
@@ -124,7 +128,15 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                 }
                 entryCoinChecked = true;
             }
-            catch (Exception e) { if (this) Debug.LogWarning("재대결 입장 코인 확인 재시도: " + e.Message); }
+            catch (OperationCanceledException) { }
+            catch (Exception e)
+            {
+                if (this && version == outcomeVersion)
+                {
+                    entryCheckFailed = true;
+                    Debug.LogWarning("재대결 입장 코인 확인 실패: " + e.Message);
+                }
+            }
             finally
             {
                 if (this && version == outcomeVersion)
@@ -139,7 +151,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         {
             outcomeVersion++;
             returnToLobbyScheduled = false;
-            checkingEntryCoin = entryCoinChecked = leavingOutcome = false;
+            checkingEntryCoin = entryCoinChecked = leavingOutcome = entryCheckFailed = false;
             nextEntryCoinCheck = 0;
             btnPlay.interactable = false;
 
@@ -209,6 +221,8 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                 OtherInfo = series != null ? series.ResultDurationText : "--:--",
                 SelfVote = counting ? "재대결 준비 완료" : Vote(own), OtherVote = unavailable ? "상대방이 나갔습니다" : counting ? "재대결 준비 완료" : Vote(other),
                 Status = (series?.IsGuildWar??false)?"공식 길드전 종료 · 새 상대는 길드전에서 찾아주세요.": unavailable ? "상대와 재대결할 수 없습니다." :
+                    series?.StartNotice != null ? series.StartNotice :
+                    entryCheckFailed ? "서버 연결 실패 · 재대결을 눌러 다시 확인해 주세요" :
                     counting ? (seconds > 0 ? $"{seconds}초 후 재대결을 시작합니다." : "재대결을 준비하고 있습니다.") :
                     requested ? "상대의 재대결 응답을 기다리고 있습니다." :
                     other?.oneMore == OneMore.Req ? "상대가 재대결을 요청했습니다" : "재대결을 선택해 주세요",
@@ -240,7 +254,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             settlementText.text = Friendly ? "친선 경기 · 코인 및 공식 기록 미반영" : Assets.Scripts.Exert.BackSys.BackendMatchHistory.Instance.LastStatus;
             var history = Assets.Scripts.Exert.BackSys.BackendMatchHistory.Instance;
             CheckRematchEntryCoin();
-            btnPlay.interactable = !leavingOutcome && entryCoinChecked && (Friendly || history.IsSettled(history.LastMatchId));
+            btnPlay.interactable = !leavingOutcome && (entryCoinChecked || entryCheckFailed) && (Friendly || history.IsSettled(history.LastMatchId));
             if (!matchReplayPanel)
                 matchReplayPanel = PnlMatch.Instance;
             if (btnSaveMatchReplay)
@@ -298,6 +312,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             titleText.margin = new Vector4(12, 0, 8, 0);
             matchReplayTitle.textComponent = titleText;
             matchReplayTitle.text = DefaultMatchReplayTitle();
+            MobileKeyboardLayout.Attach(matchReplayTitle);
             titleRect.gameObject.SetActive(true);
             matchReplaySaveMessage=UiText(matchReplaySavePanel.transform,"SaveStatus",17,new Vector2(0,-185),new Vector2(760,35));
             matchReplaySaveMessage.text="";
@@ -415,6 +430,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                         CountDownStart(3).Forget();
                     }
                     break;
+                case NetworkState.LostConnection:
                 case NetworkState.LeftRoom:
                     // LeaveMatch and Photon's OnLeftRoom can both report this departure.
                     if (returnToLobbyScheduled) break;
@@ -462,6 +478,13 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
 
         void btnPlay_Click()
         {
+            if (entryCheckFailed && !leavingOutcome)
+            {
+                entryCheckFailed = false;
+                nextEntryCoinCheck = 0;
+                CheckRematchEntryCoin();
+                return;
+            }
             if(NetworkManager.TryGetExistingNetwork(out var officialNet) && officialNet is PunNetwork official && official.IsGuildWar)return;
             if (leavingOutcome || !entryCoinChecked ||
                 !Friendly && !Assets.Scripts.Exert.BackSys.BackendMatchHistory.Instance.IsSettled(

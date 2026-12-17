@@ -32,6 +32,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
         RectTransform design, body, modal, selection;
         PlayerHeaderProgress progress;
         TMP_FontAsset font;
+        OperationsPanel operations;
         Material textMaterial;
         TMP_Text nickname, level, gems, coins;
         EquipmentPortrait headerPortrait;
@@ -139,6 +140,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 navLabels.Add(Text("NavLabel" + i, design, Labels[i], tx[i], 860, tw[i], 55, 28, Color.white));
                 Hit("Nav" + i, design, i * Width / 5, 838, Width / 5, 103, () => {if(page==4){shopFilter=0;shopPage=0;}SelectPage(page);});
             }
+            if(Application.isPlaying)operations=OperationsPanel.Install(design,font,false,()=>CurrentPage==0&&!modal&&!playerPage);
+            if(operations)operations.BindMailbox(OpenMailbox,()=>mailItems.Length,UpdateMailBadge);
             initialized = true;
             RefreshUser(); Resize(); Subscribe();
             int initial = PracticeSceneFlow.ReturnToPracticeMenu ? (PracticeSceneFlow.SelectedMode == PracticeSceneFlow.Mode.MatchReplay ? 0 : 1) : (BackendDuty.Instance != null ? BackendDuty.Instance.mainP : 0);
@@ -151,6 +154,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
         public void SelectPage(int page)
         {
             if (!initialized) return;
+            if (operations && operations.Intercept(page)) return;
             bool enteringHome = page == 0 && CurrentPage != 0;
             bool enteringMultiplayer = page == 2 && CurrentPage != 2;
             CurrentPage = Mathf.Clamp(page, 0, 4);
@@ -169,7 +173,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             else if (CurrentPage == 3) Ranking();
             else Shop();
             RefreshUser();
-            if (enteringHome) LoadMailbox();
+            if (enteringHome) {LoadMailbox();if(operations)operations.Force();}
             if (enteringMultiplayer) CheckBustOnMultiplayerEntry();
             RefreshWalletFromServer();
         }
@@ -200,7 +204,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
 
         void HomeAction(int action)
         {
-            if (action == 0) { OpenMailbox(); return; }
+            if (action == 0) { if(operations && operations.MessageCount>0)operations.Messages();else OpenMailbox(); return; }
             if (action == 1) { OpenInventory(); return; }
             if (action == 2) { PracticeSceneFlow.Enter(PracticeSceneFlow.Mode.MatchReplay); return; }
             if (action == 3) { OpenPopup(GesPopConsist.Pop.Attendance); return; }

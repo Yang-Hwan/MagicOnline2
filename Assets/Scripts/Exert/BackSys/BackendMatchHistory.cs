@@ -46,6 +46,8 @@ namespace Assets.Scripts.Exert.BackSys
         public string LastStatus { get; private set; } = "";
         public string LastMatchId { get; private set; } = "";
         public string LastStartError { get; private set; } = "";
+        public string StartRetryNotice { get; private set; }
+        int startOperation;
         public void ClearStartError() => LastStartError = "";
         Journal journal = new Journal();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -103,6 +105,77 @@ namespace Assets.Scripts.Exert.BackSys
         void Persist()
         {
             MatchResultJournalStore.Save(path, journal);
+        }
+
+        // Only idempotent setup requests use this policy. The same match ID and
+        // payload survive a lost response. Never retry an account or rules error.
+        public async Task<T> StartRequest<T>(string route, Func<bool> current, string method = "GET", object body = null)
+        {
+            string account = GameApiClient.UserId;
+            int operation = ++startOperation;
+            StartRetryNotice = null;
+            bool Valid() => account == GameApiClient.UserId && current();
+            try
+            {
+                for (int attempt = 0; ; attempt++)
+                {
+                    if (!Valid()) throw new OperationCanceledException();
+                    try
+                    {
+                        var response = await GameApiClient.Request<T>(route, method, body, timeoutSeconds: 5);
+                        if (!Valid()) throw new OperationCanceledException();
+                        return response;
+                    }
+                    catch (GameApiException e) when (attempt < 3 && Valid() && e.Message!="Maintenance" &&
+                        (e.Status <= 0 || e.Status == 408 || e.Status == 429 || e.Status >= 500 && e.Status < 600))
+                    {
+                        if (operation == startOperation)
+                            StartRetryNotice = $"서버에 다시 연결하고 있습니다 ({attempt + 1}/3)";
+                        Debug.LogWarning($"[MatchStart] {method} {route} status={e.Status} retry={attempt + 1}");
+                        await Task.Delay(500 << attempt);
+                    }
+                }
+            }
+            finally { if (operation == startOperation) StartRetryNotice = null; }
+        }
+
+        public async Task PrepareTableAsync(MatchHistoryData match, bool host, Func<bool> current)
+        {
+            if (!LoadOwner() || (host ? match.PlayerAUserId : match.PlayerBUserId) != owner)
+                throw new InvalidOperationException("Invalid match participant");
+            LastStartError = "";
+            LastMatchId = match.MatchId;
+            try
+            {
+                if (host)
+                    await StartRequest<object>("/api/matches/prepare", current, "POST",
+                        new Registration { RequestId = match.MatchId, OpponentUserId = match.PlayerBUserId, HallId = match.HallIdx, Rules = match.Rules });
+                var reply = await StartRequest<ReadyReply>("/api/matches/" + match.MatchId + "/ready", current, "POST",
+                    new ReadyBody { Rules = match.Rules });
+                if (reply == null || reply.Playing) throw new InvalidOperationException("Unexpected match start");
+            }
+            catch (GameApiException e) { if (current()) LastStartError = e.UserMessage; throw; }
+        }
+
+        public async Task<State> EnterTableAsync(string id, Func<bool> current)
+        {
+            string path = "/api/matches/" + id;
+            await StartRequest<ReadyReply>(path + "/entered", current, "POST");
+            while (current())
+            {
+                State state = await StartRequest<State>(path, current);
+                if (state == null || state.MatchId != id || state.Disputed || state.Phase == "Applied")
+                    throw new InvalidOperationException("경기 준비가 취소되었습니다.");
+                if (state.Phase == "Playing") return state;
+                await Task.Delay(500);
+            }
+            throw new OperationCanceledException();
+        }
+
+        public async Task CancelPreparationAsync(string id)
+        {
+            try { await GameApiClient.Request<object>("/api/matches/" + id + "/cancel-preparation", "POST", timeoutSeconds: 5); }
+            catch (Exception e) { Debug.LogWarning($"[MatchStart] cancellation pending {id}: {e.Message}"); }
         }
         public async Task RegisterAsync(MatchHistoryData match)
         {

@@ -29,7 +29,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
         readonly List<(MailItem item,TMP_Text text)> mailTimers = new List<(MailItem,TMP_Text)>();
         MailItem[] mailItems = Array.Empty<MailItem>();
         RectTransform mailBadge, mailContent;
-        TMP_Text mailCountText, mailStatus;
+        TMP_Text mailCountText, mailStatus, rewardTab, messageTab;
         ScrollRect mailScroll;
         Button receiveAll;
         float nextMailTick, nextMailRefresh, mailClockStart;
@@ -71,9 +71,13 @@ namespace Assets.Scripts.Sight.Surface.Consist
 
         void UpdateMailBadge()
         {
+            int rewards=mailLoaded && mailOwner==GameApiClient.UserId ? mailItems.Length : 0;
+            int messages=operations?operations.MessageCount:0;
+            if(rewardTab)rewardTab.text="보상함  "+rewards;
+            if(messageTab)messageTab.text="메시지  "+messages;
             if (!mailBadge) return;
-            int count=mailItems.Length;
-            mailBadge.gameObject.SetActive(mailLoaded && mailOwner==GameApiClient.UserId && count>0);
+            int count=rewards+messages;
+            mailBadge.gameObject.SetActive(count>0);
             mailCountText.text=count.ToString("N0",CultureInfo.InvariantCulture);
         }
 
@@ -87,12 +91,17 @@ namespace Assets.Scripts.Sight.Surface.Consist
             const float panelWidth = 1340, topHeight = 130;
             var panel=Node("MailPanel",modal,(Width-panelWidth)/2,60,panelWidth,820);
             Assets.Scripts.Often.ModalBackdrop.Attach(modal.Find("Shade").GetComponent<UnityEngine.UI.Image>(),panel,CloseModal);
-            AttendancePaper("Shadow",panel,0,8,1340,816,new Color(0,0,0,.2f),Color.clear,32);
-            AttendancePaper("Paper",panel,0,0,1340,816,new Color(1,.97f,.89f),new Color(.77f,.66f,.4f),32,2);
-            AttendancePaper("Header",panel,5,5,1330,130,new Color(.035f,.32f,.26f),new Color(.14f,.43f,.33f),28);
+            AttendancePaper("Paper",panel,0,0,1340,816,new Color(.025f,.055f,.16f),new Color(.4f,.47f,.95f),32,4);
+            AttendancePaper("Header",panel,5,5,1330,130,new Color(.07f,.14f,.32f),new Color(.29f,.4f,.71f),28);
             MailArt("Envelope",panel,24,-3,145,145);
             Text("Title",panel,"우편함",175,29,225,72,53,Color.white,TextAlignmentOptions.MidlineLeft);
-            Text("Subtitle",panel,"도착한 선물을 확인하고 보상을 받아 보세요.",425,48,670,45,23,new Color(.88f,.94f,.84f));
+            rewardTab=Text("Rewards",panel,"보상함",400,30,270,72,33,Yellow);
+            Box("Underline",panel,405,108,260,6,Yellow);
+            messageTab=Text("Messages",panel,"메시지",692,30,284,72,33,Color.white);
+            UpdateMailBadge();
+            Hit("MessagesTab",panel,689,15,290,95,()=>{if(!mailBusy&&operations){CloseModal();operations.Messages();}});
+            Text("Back",panel,"<  이전",1113,29,180,75,31,Yellow);
+            Hit("BackButton",panel,1110,20,190,94,()=>{if(!mailBusy)CloseModal();});
             var viewport=Node("MailViewport",panel,45,topHeight+10,MailListWidth,MailListHeight);
             var surface=viewport.gameObject.AddComponent<Image>();
             surface.color=Color.clear; surface.raycastTarget=true;
@@ -106,7 +115,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             mailScroll.content=mailContent;
             float footerY = topHeight + MailListHeight + 45;
             Box("FooterLine",panel,45,footerY-15,1250,1,new Color(.79f,.72f,.55f));
-            mailStatus=Text("MailStatus",panel,"",60,footerY+6,410,45,20,AttendanceInk,TextAlignmentOptions.MidlineLeft);
+            mailStatus=Text("MailStatus",panel,"",60,footerY+6,410,45,20,Color.white,TextAlignmentOptions.MidlineLeft);
             MailGloss("ReceiveAllFace",panel,520,footerY,300,60,false);
             receiveAllLabel=Text("ReceiveAllLabel",panel,"모두 받기",520,footerY,300,60,29,Color.white);
             receiveAll=MailHit("모두받기",panel,520,footerY,300,60,()=>ClaimMail(null));
@@ -181,14 +190,14 @@ namespace Assets.Scripts.Sight.Surface.Consist
             receiveAllLabel.text=mailBusy?"받는 중…":"모두 받기";
             mailStatus.text=mailBusy?"수령 중…":!mailLoaded?"불러오는 중…":"";
             if(mailLoaded && display.Length==0)
-                Text("Empty",mailContent,"받을 수 있는 우편이 없습니다.",0,180,MailListWidth,64,23,AttendanceInk);
+                Text("Empty",mailContent,"받을 수 있는 우편이 없습니다.",0,180,MailListWidth,64,28,Color.white);
             for(int i=0;i<display.Length;i++)
             {
                 var item=display[i];
                 bool received=mailReceived.Contains(item.PostId);
                 var row=Node("Mail"+item.PostId,mailContent,0,i*MailRowHeight,MailListWidth,60);
-                AttendancePaper("Tile",row,0,0,MailListWidth,60,received?new Color(.85f,.89f,.83f):new Color(1,.99f,.94f),new Color(.83f,.78f,.65f),12);
-                var ink=received?new Color(.47f,.55f,.48f):AttendanceInk;
+                AttendancePaper("Tile",row,0,0,MailListWidth,60,new Color(.09f,.16f,.32f),new Color(.32f,.45f,.73f),12);
+                var ink=received?Color.gray:Color.white;
                 var avatar=MailArt("Operator",row,12,7,46,46);
                 if(received) avatar.color=new Color(1,1,1,.45f);
                 Text("Sender",row,"운영자",67,0,84,60,20,ink);

@@ -21,6 +21,10 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         public static PnlMatch Instance { get; private set; }
         MatchAvatarReactions avatars;
         MatchHudView matchHud;
+        RectTransform returnNotice;
+        TMP_Text returnLabel;
+        int shownReturnSeconds = -1, shownTurnSeconds, shownDepartures;
+        bool shownOwnTurn;
         void ConfigureMatchAvatars()
         {
             if (NetworkManager.TryGetExistingNetwork(out var net) && net is PunNetwork pun && pun.HasLegacyMatch)
@@ -296,6 +300,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
 
         private void OnDisable()
         {
+            HideReturnNotice();
             if (physicsManager) physicsManager.GetComponent<LegacyBallMotion>()?.ResetSession();
             HideAimPreview();
             ThreeCushionTechniqueMotion.Hide();
@@ -458,7 +463,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
 
         async UniTask StartOpeningWhenReady(PunNetwork network, string matchId, CancellationToken token)
         {
-            while (!token.IsCancellationRequested && network && network.LegacyMatchId == matchId && !network.BlockLegacyShots)
+            while (!token.IsCancellationRequested && network && network.LegacyMatchId == matchId && network.CanPrepareTable)
             {
                 if (network.TryBeginOpeningScatter(matchId))
                 {
@@ -559,6 +564,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         int coinGainVersion;
         private void LateUpdate()
         {
+            UpdateReturnNotice();
             if (NetworkManager.TryGetExistingNetwork(out var net) && net is PunNetwork pun && pun.HasScoreCoins)
             {
                 txtCoinSelf.text = pun.SelfCoinBalance.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
@@ -584,6 +590,64 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                 txtMatchCoinSelf.text = displayedCoinGain.ToString("+#,##0;-#,##0;0", System.Globalization.CultureInfo.InvariantCulture);
                 txtMatchCoinOther.text = (-displayedCoinGain).ToString("+#,##0;-#,##0;0", System.Globalization.CultureInfo.InvariantCulture);
             }
+        }
+
+        void HideReturnNotice()
+        {
+            if (returnNotice && returnNotice.gameObject.activeSelf) returnNotice.gameObject.SetActive(false);
+            shownReturnSeconds = -1;
+        }
+
+        void UpdateReturnNotice()
+        {
+            if (!NetworkManager.TryGetExistingNetwork(out var net) || !(net is PunNetwork pun))
+            {
+                HideReturnNotice();
+                return;
+            }
+            string setup = pun.StartNotice;
+            string maintenance = Assets.Scripts.Exert.BackSys.ServiceStatus.MatchBanner();
+            if (!pun.TryGetReturnNotice(out int remaining, out int turn, out bool own, out int departures))
+            {
+                if (string.IsNullOrEmpty(setup)) setup = maintenance;
+                if (string.IsNullOrEmpty(setup)) { HideReturnNotice(); return; }
+                if (shownReturnSeconds == -2 && returnLabel && returnLabel.text == setup) return;
+                remaining = -2;
+            }
+            if (remaining == shownReturnSeconds && turn == shownTurnSeconds && own == shownOwnTurn &&
+                departures == shownDepartures && remaining >= 0) return;
+            shownReturnSeconds = remaining;
+            shownTurnSeconds = turn;
+            shownOwnTurn = own;
+            shownDepartures = departures;
+            if (!returnNotice)
+            {
+                var obj = new GameObject("OpponentReturn", typeof(RectTransform), typeof(MatchMenuGraphic));
+                obj.layer = gameObject.layer;
+                returnNotice = (RectTransform)obj.transform;
+                returnNotice.SetParent(transform, false);
+                var plate = obj.GetComponent<MatchMenuGraphic>();
+                plate.Kind = MatchMenuGraphic.Style.Notice;
+                plate.raycastTarget = false;
+                var label = new GameObject("Countdown", typeof(RectTransform), typeof(TextMeshProUGUI));
+                label.layer = obj.layer;
+                label.transform.SetParent(returnNotice, false);
+                returnLabel = label.GetComponent<TMP_Text>();
+                returnLabel.font = Resources.Load<TMP_FontAsset>("Common/Fonts/Asset/NanumBarunGothic SDF");
+                returnLabel.fontSize = 32;
+                GameNoticeStyle.Apply(returnLabel, "");
+                returnLabel.rectTransform.anchorMin = Vector2.zero;
+                returnLabel.rectTransform.anchorMax = Vector2.one;
+                returnLabel.rectTransform.offsetMin = new Vector2(22, 6);
+                returnLabel.rectTransform.offsetMax = new Vector2(-22, -6);
+            }
+            string turnText = turn < 0 ? "타격 진행 중" : $"{(own ? "내" : "상대")} 턴 {turn}초";
+            string color = remaining <= 3 ? "#FF997F" : "#F3CE78";
+            string waiting = remaining == 0 ? "상대 복귀 확인 중" : $"상대 복귀 대기 <color={color}>{remaining}초</color>";
+            returnLabel.text = setup ?? $"{waiting}    |    {turnText}    |    이탈 {departures}/{MatchReturnWindow.AllowedReturns}회";
+            returnNotice.sizeDelta = new Vector2(Mathf.Min(850, ((RectTransform)transform).rect.width * .8f), 74);
+            PopNoticeMsg.PlaceOnTable(returnNotice, GetComponentInParent<Canvas>().rootCanvas, .13f, .18f);
+            returnNotice.gameObject.SetActive(true);
         }
 
         private void FixedUpdate()
@@ -880,6 +944,11 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                     NetworkManager.network.SendRemoteMessage(nameof(NetworkManager.network.WaitAndStopMoveFromNetwork), moveTime);
             }
 
+            if (NetworkManager.TryGetExistingNetwork(out var current) && current is PunNetwork online && online.HasTurnClock)
+            {
+                online.NotifyTurnFinished(PoolLogic.gameState.needToChangeTurn);
+                return;
+            }
             string stuffData = string.Empty;
 
             if (PoolLogic.controlInNetwork)
@@ -902,6 +971,8 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         // 모든 볼이 멈춘 후 상대에게도 알림을 받았다면 
         void NetworkManager_network_OnNetworkWaiting(string msg)
         {
+            // The legacy ready signal is only used for the initial ball scatter.
+            if (NetworkManager.network is PunNetwork online && online.HasTurnClock) return;
             // 시합시작시 한번 실행
             //if (!PoolCoach.Instance.isMatchTimePlay)
             //{
@@ -966,8 +1037,29 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
 
         }
 
+        internal void PlayTurnShot(PunNetwork session, MultiplayerTurnClock clock, Impulse impulse)
+        {
+            session.OnMadeTurn();
+            chkWait?.SetCh(false);
+            shotController.AnimateShot(null, session, clock, impulse).Forget();
+        }
+
+        internal void CompleteNetworkTurn(bool switchPlayers)
+        {
+            chkWait?.SetCh(true);
+            pre_isMyturn = PoolPlayer.mainPlayer.myTurn;
+            if (switchPlayers) PoolPlayer.ChangeTurn();
+            else PoolCoach.Instance.ActivePlayer();
+        }
+
         void PoolCoach_OnEndTime()
         {
+            // The same ordered timeout has already reached both players.
+            if (NetworkManager.TryGetExistingNetwork(out var net) && net is PunNetwork pun && pun.HasLegacyMatch)
+            {
+                CompleteNetworkTurn(true);
+                return;
+            }
             ChangeTurnReady();
         }
 
@@ -1025,7 +1117,8 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
 
         void SendToNetwork()
         {
-            NetworkManager.network.SendRemoteMessage(nameof(NetworkManager.network.OnSendTime), PoolCoach.Instance.playTime);
+            if (!(NetworkManager.network is PunNetwork pun && pun.HasLegacyMatch))
+                NetworkManager.network.SendRemoteMessage(nameof(NetworkManager.network.OnSendTime), PoolCoach.Instance.playTime);
 
             if (CueChanged)
             {
@@ -1087,6 +1180,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
 
         void PhysicsManager_OnStartReplayShot(string impulse)
         {
+            if (NetworkManager.network is PunNetwork online && online.HasLegacyMatch) return;
             NetworkManager.network.OnMadeTurn();
             chkWait?.SetCh(NetworkManager.network.opponenWaitingForYourTurn);
 
@@ -1368,6 +1462,14 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
 
         void NetworkManager_network_OnNetwork(NetworkState state)
         {
+            if (NetworkManager.TryGetExistingNetwork(out var net) && net is PunNetwork preparing &&
+                preparing.AwaitingTableEntry && (state == NetworkState.OpponentLeftRoom ||
+                state == NetworkState.LostConnection || state == NetworkState.JoinRoomFailed))
+            {
+                // The shot clock never started. Do not present a win/loss for this table.
+                preparing.LeaveMatch();
+                return;
+            }
             switch (state)
             {
                 case NetworkState.OpponentLeftRoom:

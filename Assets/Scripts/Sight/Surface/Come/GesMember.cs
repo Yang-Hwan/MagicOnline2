@@ -19,6 +19,8 @@ namespace Assets.Scripts.Sight.Surface.Come
         private void Awake()
         {
             AllClose();
+            foreach (var input in GetComponentsInChildren<TMPro.TMP_InputField>(true))
+                Assets.Scripts.Often.MobileKeyboardLayout.Attach(input);
             pnls = new GameObject[transform.childCount];
             for (int i = 0; i < transform.childCount; i++)
             {

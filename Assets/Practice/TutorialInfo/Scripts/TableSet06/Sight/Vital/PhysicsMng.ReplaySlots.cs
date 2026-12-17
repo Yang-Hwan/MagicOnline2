@@ -91,6 +91,8 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 // Keep IME composition plain too; TMP otherwise inserts visible <u> tags.
                 replayTitle.richText = false;
                 replayTitle.characterLimit = 40; replayTitle.lineType = TMP_InputField.LineType.SingleLine;
+                // The folder editor clones this field, including its keyboard layout.
+                Assets.Scripts.Often.MobileKeyboardLayout.Attach(replayTitle);
                 replayTitle.onEndEdit.AddListener(_ => CommitReplayTitle());
             }
             if (replayTitleSlot != selectedReplaySlot)

@@ -562,24 +562,29 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
 
 
         // 스트로크 실행
-        public async UniTaskVoid WaitAndStartShot(string impulse_str)
+        public UniTaskVoid WaitAndStartShot(string impulse_str) => AnimateShot(impulse_str, null, null, default);
+
+        internal async UniTaskVoid AnimateShot(string impulse_str, PunNetwork session, MultiplayerTurnClock clock, Impulse impulse)
         {
             if (IsShotAnimating || inMove || physicsManager.inMove || physicsManager.IsResolvingShot) return;
-            // Remote shots accepted before the timeout barrier must still finish.
-            if (string.IsNullOrEmpty(impulse_str) &&
-                Assets.Scripts.Exert.Network.NetworkManager.TryGetExistingNetwork(out var net) &&
-                net is Assets.Scripts.Exert.Network.PunNetwork pun && pun.BlockLegacyShots) return;
-
-            if (string.IsNullOrEmpty(impulse_str) &&
-                Assets.Scripts.Exert.Network.NetworkManager.TryGetExistingNetwork(out var quickNet) &&
-                quickNet is Assets.Scripts.Exert.Network.PunNetwork quickMatch)
-                quickMatch.CaptureQuickShotRelease();
+            int revision = clock?.Revision ?? 0;
+            if (clock != null)
+            {
+                if (!isActiveAndEnabled || !session || !session.IsPlayingTurnShot(clock, revision) ||
+                    !clock.StartShot(revision)) return;
+            }
+            else if (NetworkManager.TryGetExistingNetwork(out var net) && net is PunNetwork pun && pun.HasLegacyMatch)
+            {
+                if (string.IsNullOrEmpty(impulse_str) && PoolLogic.controlInNetwork && !pun.BlockLegacyShots)
+                    pun.RequestTurnShot(BuildShotImpulse());
+                return;
+            }
             physicsManager.moveTime = 0;
             physicsManager.endFromNetwork = false;
 
             _targetEquip = TargetEquip.None;
             inShot = true;
-            IsShotAnimating = true;
+            shotAnimating = true;
             Assets.Scripts.Often.GameAudio.Play(Assets.Scripts.Often.SoundCue.Pull, .25f);
             inMove = true;
 
@@ -588,7 +593,6 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
             //Debug.Log("WaitAndStartShot force : " + force + ", pullSliderYPos : " + pullSliderYPos);
             float checkTime = 0f;
             int stepCnt = 4;
-            Impulse impulse;
 
             forceGage.size = new Vector2(0.75f, 0f);
             forceGage.transform.localPosition = new Vector3(0.0f, 0.065f, 0);
@@ -615,10 +619,16 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
                 await UniTask.Yield();
             }
             /////////////////////////////////////////////////////////////////////////////
-            float ang = cuePivot.localEulerAngles.y;
-
-
-            if (PoolLogic.controlInNetwork)
+            if (clock != null)
+            {
+                if (!this) return;
+                if (!isActiveAndEnabled || !session || !session.IsPlayingTurnShot(clock, revision))
+                {
+                    inMove = inShot = shotAnimating = false;
+                    return;
+                }
+            }
+            else if (PoolLogic.controlInNetwork)
             {
                 impulse = BuildShotImpulse();
 
@@ -681,7 +691,7 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
             forceGage.size = new Vector2(0.75f, 1f);
             forceGage.transform.localPosition = new Vector3(0.0f, 0.065f, 0);
 
-            IsShotAnimating = false;
+            shotAnimating = false;
             force = 0;
             CuePutAside(); // 
 
@@ -1176,6 +1186,12 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
             cueSliderDisplacementY = 0f;
             forceHandle.localPosition = Vector3.zero;
             cueSlider.localPosition = Vector3.zero;
+            if (forceGage)
+            {
+                forceGage.size = new Vector2(.75f, 1f);
+                forceGage.transform.localPosition = new Vector3(0, .065f, 0);
+                forceGage.material.SetVector("_Remap", new Vector2(-1, 10));
+            }
             _targetEquip = TargetEquip.None;
             SetFollowThrough(DefaultFollowThrough);
             pushNormal = Vector2.zero;

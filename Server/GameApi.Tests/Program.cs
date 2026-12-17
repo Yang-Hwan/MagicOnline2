@@ -60,6 +60,40 @@ Check((await Call("/api/matches", registration, at)).Status == HttpStatusCode.OK
 Check(!(await Call($"/api/matches/{match}/ready", new { Rules = rules }, at)).Body.GetProperty("Playing").GetBoolean(), "one readiness cannot debit both users");
 var ready = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Call($"/api/matches/{match}/ready", new { Rules = rules }, bt)));
 Check(ready.All(r => r.Status == HttpStatusCode.OK && r.Body.GetProperty("Playing").GetBoolean()), "concurrent ready replies confirm play");
+// Opt in only on an isolated loopback schema. Keep the window active through the normal
+// concurrent result/receipt/ranking checks below.
+long testWindow=0;
+var opsConfig=Environment.GetEnvironmentVariable("ConnectionStrings__GameDb");
+if(args.Contains("--operations"))
+{
+    var cs=new NpgsqlConnectionStringBuilder(opsConfig);
+    if(cs.Host is not ("localhost" or "127.0.0.1") || cs.SearchPath!="mc_ops_verify_1217")
+        throw new Exception("Use only the local mc_ops_verify_1217 schema.");
+    await using var c=new NpgsqlConnection(opsConfig);await c.OpenAsync();
+    await using var create=Database.Command(c,"""
+        INSERT INTO maintenance_windows(scope,emergency,message,reason,notify_at,stop_matches_at,starts_at,ends_at)
+        VALUES('All',true,'검증 중','test',now()-interval '30 minutes',now()-interval '5 minutes',
+          now(),now()+interval '3 minutes') RETURNING id
+        """);
+    testWindow=(long)(await create.ExecuteScalarAsync())!;
+    await using var edges=Database.Command(c,"""
+        SELECT NOT operation_blocked('NewMatch',stop_matches_at-interval '1 millisecond')
+          AND operation_blocked('NewMatch',stop_matches_at) AND NOT operation_blocked('Shop',stop_matches_at)
+          AND operation_blocked('All',starts_at) AND NOT operation_blocked('All',ends_at)
+        FROM maintenance_windows WHERE id=$1
+        """,testWindow);
+    Check(await edges.ExecuteScalarAsync() is true,"maintenance half-open cutoffs");
+    var status=await Call("/api/operations/status",method:"GET");
+    Check(status.Status==HttpStatusCode.OK && status.Body.GetProperty("State").GetString()=="Maintenance","public status before login");
+    Check((await Call("/api/auth/login",new { LoginId="test",Password="invalid" })).Status==HttpStatusCode.ServiceUnavailable,"login held");
+    Check((await Call("/api/matches",registration,at)).Status==HttpStatusCode.OK,"registered retry during outage");
+    var fresh=await Call("/api/matches/prepare",new { RequestId=Guid.NewGuid().ToString("N"),OpponentUserId=bu,HallId=2,Rules=rules },at);
+    Check(fresh.Status==HttpStatusCode.ServiceUnavailable && fresh.Body.GetProperty("Code").GetString()=="Maintenance","new match denied");
+    Check(fresh.Body.GetProperty("RetryAfterSeconds").GetInt32()==30,"maintenance retry interval");
+    Check((await Call($"/api/matches/{Guid.NewGuid():N}/equipment",new { OpponentUserId=bu },at)).Status==HttpStatusCode.ServiceUnavailable,"friendly match denied");
+    Check((await Call("/api/shop/purchases",new {RequestId=Guid.NewGuid(),ProductId=1,ExpectedPriceGem=1,ExpectedRevision=1},at)).Status==HttpStatusCode.ServiceUnavailable,"purchase denied");
+    Check((await Call($"/api/matches/{match}/heartbeat",token:at)).Status==HttpStatusCode.NoContent,"heartbeat during maintenance");
+}
 // Pavilion reserves ScoreTransfer entry in match state and debits at settlement.
 long playingCoin = rules.CoinPolicy == (int)CoinPolicy.ScoreTransfer ? signupCoin : signupCoin - rules.EntryCoin;
 Check((await Call("/api/me", token: at, method: "GET")).Body.GetProperty("Coin").GetInt64() == playingCoin, "entry reservation A");
@@ -73,6 +107,27 @@ Check((await Call($"/api/matches/{match}",token:at,method:"GET")).Body.GetProper
 await Call($"/api/matches/{match}/result", report, at);
 var settles = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Call($"/api/matches/{match}/result", report, bt)));
 Check(settles.All(r => r.Status == HttpStatusCode.OK), "parallel settlement retries all return receipt");
+if(testWindow>0){
+    await using var c=new NpgsqlConnection(opsConfig);await c.OpenAsync();
+    await using var finish=Database.Command(c,"UPDATE maintenance_windows SET stopped_at=now() WHERE id=$1",testWindow);
+    await finish.ExecuteNonQueryAsync();
+    Check((await Call("/api/operations/status",method:"GET")).Body.GetProperty("State").GetString()=="Normal","early release");
+    var games=await Call("/api/me/support/matches",token:at,method:"GET");
+    Check(games.Status==HttpStatusCode.OK && games.Body.GetProperty("Rows").EnumerateArray().Any(g=>
+        g.GetProperty("Id").GetString()==match && g.GetProperty("Result").GetString()=="승리"),"support lists own settled match");
+    var ticket=await Call("/api/me/support/tickets",new {RequestKey=Guid.NewGuid(),Category="경기 결과·순위",
+        Subject="경기 확인",Body="결과 확인 요청",MatchId=match},at);
+    Check(ticket.Status==HttpStatusCode.OK,"member ticket linked to own match");
+    var guestLogin=await Call("/api/auth/guest",new {Secret=Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),Create=true});
+    var guestToken=guestLogin.Body.GetProperty("AccessToken").GetString()!;
+    var question=new {RequestKey=Guid.NewGuid(),Category="게임 오류",Subject="게스트 문의",Body="오류 확인 요청"};
+    var submitted=await Call("/api/me/support/tickets",question,guestToken);
+    var retried=await Call("/api/me/support/tickets",question,guestToken);
+    Check(submitted.Status==HttpStatusCode.OK && retried.Body.GetProperty("Id").GetInt64()==submitted.Body.GetProperty("Id").GetInt64(),"guest submission retries reuse ticket");
+    Check((await Call("/api/me/support/tickets/"+submitted.Body.GetProperty("Id"),token:bt,method:"GET")).Status==HttpStatusCode.NotFound,"guest ticket is private");
+    Check((await Call("/api/me/push",token:at,method:"GET")).Body.GetProperty("Enabled").GetBoolean()==false,"push off without configuration");
+    await DeliveryChecks.Run(opsConfig!,guestLogin.Body.GetProperty("UserId").GetGuid(),Guid.Parse(bu),Check);
+}
 var board = await Call("/api/rankings?period=alltime&ball=4", token:at, method:"GET");
 Check(board.Status == HttpStatusCode.OK && board.Body.GetProperty("Me").GetProperty("Wins").GetInt32()==1,
     "concurrent settlements count one ranking win");

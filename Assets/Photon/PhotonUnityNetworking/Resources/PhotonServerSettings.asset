@@ -93,6 +93,10 @@ MonoBehaviour:
   - CueReleaseRPC
   - MatchIntroCommitRPC
   - MatchIntroReadyRPC
+  - MatchActivityRPC
+  - TurnDecisionRPC
+  - TurnOpenedRPC
+  - TurnFinishedRPC
   DisableAutoOpenWizard: 1
   ShowSettings: 1
   DevRegionSetOnce: 0

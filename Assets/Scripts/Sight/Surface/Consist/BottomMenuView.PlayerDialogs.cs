@@ -30,9 +30,10 @@ namespace Assets.Scripts.Sight.Surface.Consist
             if(!playerPage || playerSaving)return;
             var card=PlayerDialog("닉네임 변경",930,550);
             string current=playerInformation?.Nickname??UserInfo.DisplayName??"";
-            Text("CurrentNicknameLabel",card,"현재 닉네임",70,196,230,48,27,PlayerInk,TextAlignmentOptions.MidlineLeft);
-            Text("CurrentNickname",card,current,316,196,540,48,29,PlayerInk,TextAlignmentOptions.MidlineLeft,true);
-            Text("NewNicknameLabel",card,"새 닉네임",70,270,230,55,27,PlayerInk,TextAlignmentOptions.MidlineLeft);
+            var details=Node("NicknameDetails",card,0,0,930,550);
+            Text("CurrentNicknameLabel",details,"현재 닉네임",70,196,230,48,27,PlayerInk,TextAlignmentOptions.MidlineLeft);
+            Text("CurrentNickname",details,current,316,196,540,48,29,PlayerInk,TextAlignmentOptions.MidlineLeft,true);
+            var label=Text("NewNicknameLabel",card,"새 닉네임",70,270,230,55,27,PlayerInk,TextAlignmentOptions.MidlineLeft);
             var field=Node("NicknameInput",card,309,270,545,58);
             AttendancePaper("InputFace",field,0,0,545,58,PlayerNavy,PlayerCyan,12,2);
             var target=field.gameObject.AddComponent<Image>();target.color=Color.clear;
@@ -42,9 +43,30 @@ namespace Assets.Scripts.Sight.Surface.Consist
             input.textViewport=viewport;input.textComponent=value;input.fontAsset=font;
             input.characterLimit=24;input.lineType=TMP_InputField.LineType.SingleLine;input.richText=false;input.text=current;
             input.caretColor=PlayerCyan;input.customCaretColor=true;input.selectionColor=new Color(.3f,.6f,.4f,.3f);
-            Text("NicknameHint",card,"1~24자까지 입력할 수 있어요.",309,336,545,34,22,PlayerInk,TextAlignmentOptions.MidlineLeft);
-            var status=Text("NicknameStatus",card,"",70,378,790,38,20,PlayerInk,TextAlignmentOptions.Center,true);
-            var button=PlayerButton("SaveNickname",card,"변경하기",264,433,405,57,()=>SavePlayerNickname(input,status));
+            Text("NicknameHint",details,"1~24자까지 입력할 수 있어요.",309,336,545,34,22,PlayerInk,TextAlignmentOptions.MidlineLeft);
+            var status=Text("NicknameStatus",details,"",70,378,790,38,20,PlayerInk,TextAlignmentOptions.Center,true);
+            PlayerButton("SaveNickname",details,"변경하기",264,433,405,57,()=>SavePlayerNickname(input,status));
+
+            TMP_Text counter=null;
+            MobileKeyboardLayout.Attach(input,compact=>{
+                float height=compact?260:550;
+                card.sizeDelta=new Vector2(930,height);
+                ((RectTransform)card.Find("DialogFrame")).sizeDelta=card.sizeDelta;
+                ((RectTransform)card.Find("DialogFrameSolid")).sizeDelta=card.sizeDelta-Vector2.one*12;
+                details.gameObject.SetActive(!compact);
+                label.rectTransform.anchoredPosition=compact?new Vector2(56,-158):new Vector2(70,-270);
+                field.anchoredPosition=compact?new Vector2(211,-158):new Vector2(309,-270);
+                if(compact && !counter)
+                {
+                    counter=Text("NicknameCount",card,"",764,158,120,58,24,PlayerCyan,TextAlignmentOptions.MidlineRight);
+                    input.onValueChanged.AddListener(text=>counter.text=$"{text.Length}/{input.characterLimit}");
+                }
+                if(counter)
+                {
+                    counter.gameObject.SetActive(compact);
+                    if(compact)counter.text=$"{input.text.Length}/{input.characterLimit}";
+                }
+            });
         }
         async void SavePlayerNickname(TMP_InputField input,TMP_Text status)
         {

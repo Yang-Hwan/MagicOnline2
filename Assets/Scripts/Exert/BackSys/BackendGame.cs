@@ -57,7 +57,7 @@ namespace Assets.Scripts.Prack.BackSys
             ApplyProfile(result.Profile);
             return result;
         }
-        void ApplyProfile(UserMainData data)
+        internal void ApplyProfile(UserMainData data)
         {
             UserMainData = data; UserInfo.LoadUserInfo();
             NetworkManager.user_coin = data.Coin;

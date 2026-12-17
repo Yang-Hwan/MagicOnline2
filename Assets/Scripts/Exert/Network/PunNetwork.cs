@@ -84,7 +84,7 @@ namespace Assets.Scripts.Exert.Network
             // Both public HistoryCommit and practice setup explicitly load each peer.
             // PUN scene sync would load the guest a second time after the same commit.
             PhotonNetwork.AutomaticallySyncScene = false;
-            PhotonNetwork.KeepAliveInBackground = BackgroundTimeout;
+            PhotonNetwork.KeepAliveInBackground = Assets.Scripts.Often.MatchReturnWindow.LimitSeconds;
 
         }
 
@@ -894,12 +894,14 @@ namespace Assets.Scripts.Exert.Network
         [PunRPC]
         public override void WaitChangeTurnReadyFromNetwork()
         {
+            if (HasLegacyMatch) return;
             messenger.WaitChangeTurnReadyFromNetwork();
         }
 
         [PunRPC]
         public override void StartSimulate(string impulse)
         {
+            if (HasLegacyMatch) return;
             //Debug.Log("StartSimulate " + impulse + " >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>> ");
             messenger.StartSimulate(impulse);
         }

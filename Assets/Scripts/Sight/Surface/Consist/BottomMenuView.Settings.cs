@@ -204,7 +204,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
             void Done(){if(!busy && !LeavingAccount)CloseModal();}
             ModalBackdrop.Attach(shade,card,Done);shade.color=new Color(0,0,0,.72f);
             Text("Title",panel,"설정",770,75,140,70,53,Color.white);
-            Text("Subtitle",panel,"계정과 게임 환경을 관리하세요",600,145,490,38,25,new Color(.8f,.83f,.94f));
+            if(operations)operations.AddSettingsButton(panel,()=>!busy&&!LeavingAccount);
+            Text("Subtitle",panel,"계정과 게임 환경을 관리하세요",605,145,378,38,23,new Color(.8f,.83f,.94f),autoSize:true);
             Text("AccountHeading",panel,"계정 관리",250,205,180,52,34,Color.white);
             Text("AudioHeading",panel,"소리 설정",915,205,180,52,34,Color.white);
             string loginId=GameApiClient.LoginId??"";
@@ -260,7 +261,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             SettingsArt("HapticRowBorder",panel,862,709,628,44,SettingsGraphic.Shape.Capsule,new Color(.47f,.51f,.78f));
             SettingsArt("HapticRowFill",panel,864,711,624,40,SettingsGraphic.Shape.Capsule,new Color(.045f,.065f,.15f));
             Text("TurnVibrationLabel",panel,"멀티 내 턴 진동",889,709,360,44,25,Color.white,TextAlignmentOptions.MidlineLeft);
-            SettingsSwitch(panel,"TurnVibration",1325,712,()=>TurnFeedback.VibrationEnabled,()=>TurnFeedback.VibrationEnabled=!TurnFeedback.VibrationEnabled);
+            SettingsSwitch(panel,"TurnVibration",1325,712,()=>TurnFeedback.VibrationEnabled,TurnFeedback.ToggleVibration);
             Hit("Done",panel,866,763,618,88,Done);
             Text("DoneLabel",panel,"확인",881,766,588,81,46,Color.black);
         }

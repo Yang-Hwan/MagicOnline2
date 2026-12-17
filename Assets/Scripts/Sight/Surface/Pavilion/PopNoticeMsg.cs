@@ -73,7 +73,16 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             notice.sizeDelta=new Vector2(Mathf.Min(maxWidth,message.GetPreferredValues(text,2000,100).x+88),82);
             rectTransform.anchoredPosition=Vector2.zero;
             // Halfway between the cloth's center and its upper edge.
-            var position=new Vector2(canvasRect.rect.center.x,canvasRect.rect.yMin+canvasRect.rect.height*.65f);
+            PlaceOnTable(notice, canvas, .75f, .65f);
+            notice.gameObject.SetActive(true);
+            // Repeated messages restart the timer rather than racing an earlier async close.
+            expires=Time.unscaledTimeAsDouble+3;
+        }
+
+        internal static void PlaceOnTable(RectTransform notice, Canvas canvas, float clothHeight, float fallbackHeight)
+        {
+            var canvasRect=(RectTransform)canvas.transform;
+            var position=new Vector2(canvasRect.rect.center.x,canvasRect.rect.yMin+canvasRect.rect.height*fallbackHeight);
             var cloth=GameObject.Find("Table/ClothSpace");var camera=Camera.main;
             if(cloth&&camera)
             {
@@ -87,12 +96,9 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
                     if(!RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect,screen,uiCamera,out var point)){valid=false;continue;}
                     min=Vector2.Min(min,point);max=Vector2.Max(max,point);
                 }
-                if(valid)position=new Vector2((min.x+max.x)*.5f,Mathf.Lerp(min.y,max.y,.75f));
+                if(valid)position=new Vector2((min.x+max.x)*.5f,Mathf.Lerp(min.y,max.y,clothHeight));
             }
             notice.position=canvasRect.TransformPoint(position);
-            notice.gameObject.SetActive(true);
-            // Repeated messages restart the timer rather than racing an earlier async close.
-            expires=Time.unscaledTimeAsDouble+3;
         }
         void Update(){if(notice&&notice.gameObject.activeSelf&&Time.unscaledTimeAsDouble>=expires)notice.gameObject.SetActive(false);}
         void OnDisable(){if(notice)notice.gameObject.SetActive(false);expires=0;}

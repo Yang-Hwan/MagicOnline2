@@ -23,7 +23,11 @@ namespace Assets.Scripts.Exert.Network
         string friendlyHostWinner;
         UserMatchHistoryData historyPlayer;
         string historyStartRequest;
-        bool historyStarted, historyEnded;
+        // The table scene must load before the server can start a counted game.
+        bool historyStarted, historyActivated, historyEnded;
+        public bool AwaitingTableEntry => historyStarted && !historyActivated && historyOffer != null;
+        public string StartNotice => BackendMatchHistory.Instance.StartRetryNotice ??
+            (AwaitingTableEntry && !historyEnded && localIntroReady && introComplete == null ? "상대의 경기 시작을 기다리고 있습니다" : null);
         ScoreCoinLedger scoreCoins;
         ScoreCoinLedger previewScoreCoins;
         ScoreCoinLedger DisplayedScoreCoins => previewScoreCoins ?? scoreCoins;
@@ -47,11 +51,10 @@ namespace Assets.Scripts.Exert.Network
             previewScoreCoins = null;
             BackendMatchHistory.Instance.QueueCoinCheckpoint(LegacyMatchId, scoreCoins.Events);
         }
-        async System.Threading.Tasks.Task LoadScoreCoins(string id)
+        void LoadScoreCoins(string id, BackendMatchHistory.State state)
         {
-            var state = await BackendMatchHistory.Instance.GetState(id);
             if (historyOffer?.match.MatchId != id || historyEnded) throw new InvalidOperationException("Match changed during coin setup.");
-            if (historyStarted) return; // Duplicate commit must not reset an active round's ledger.
+            if (historyActivated) return;
             if (state.Phase != "Playing" || state.Rules == null || !state.Rules.SameAs(historyOffer.match.Rules))
                 throw new InvalidOperationException("경기 코인 정보를 확인할 수 없습니다.");
             scoreCoins = state.Rules.CoinPolicy == 2 ? new ScoreCoinLedger(state.StartCoinA, state.StartCoinB,
@@ -292,7 +295,7 @@ namespace Assets.Scripts.Exert.Network
             Debug.Log($"[ShotContacts] received match={id} shot={serial} contacts={contacts.Length}");
         }
         double matchDeadline;
-        bool timeoutPreparing, timeoutReady, peerTimeoutReady, timeoutCommitted;
+        bool timeoutPrepareSent, timeoutPreparing, timeoutReady, peerTimeoutReady, timeoutCommitted;
         bool localTableReady, peerTableReady, openingScatterStarted;
 
         public void MarkTableReady()
@@ -319,7 +322,8 @@ namespace Assets.Scripts.Exert.Network
             return true;
         }
         public bool HasLegacyMatch => LegacyHistoryEnabled && historyStarted && historyOffer != null;
-        public bool BlockLegacyShots => HasLegacyMatch && (timeoutPreparing || historyEnded);
+        public bool BlockLegacyShots => HasLegacyMatch && (timeoutPreparing || historyEnded || !historyActivated);
+        public bool CanPrepareTable => HasLegacyMatch && !historyEnded && HistoryPeerPresent;
         public string BallSkinMatchId => historyOffer?.match?.MatchId;
         public string LegacyMatchId => HasLegacyMatch ? historyOffer.match.MatchId : null;
         public string ConfirmedResultText { get; set; }
@@ -328,7 +332,7 @@ namespace Assets.Scripts.Exert.Network
         // Only the original host starts the clock, after the opening scatter.
         public void StartLegacyClock(int seconds)
         {
-            if (!HasLegacyMatch || historyEnded || matchDeadline > 0 || historyPlayer.SeatNo != 0) return;
+            if (!HasLegacyMatch || !historyActivated || historyEnded || matchDeadline > 0 || historyPlayer.SeatNo != 0) return;
             matchDeadline = PhotonNetwork.Time + seconds;
             view.RPC(nameof(HistoryClockRPC), RpcTarget.Others, LegacyMatchId, matchDeadline);
         }
@@ -371,15 +375,16 @@ namespace Assets.Scripts.Exert.Network
                 if (!panel.LegacyShotBusy) PoolCoach.Instance.CallMatchTimeout();
                 return;
             }
-            if (!timeoutPreparing && historyPlayer.SeatNo == 0 && matchDeadline > 0 && PhotonNetwork.Time >= matchDeadline)
+            if (!timeoutPrepareSent && historyPlayer.SeatNo == 0 && MatchExpiredAt(PhotonNetwork.ServerTimestamp))
             {
-                timeoutPreparing = true;
-                view.RPC(nameof(HistoryTimeoutPrepareRPC), RpcTarget.Others, LegacyMatchId);
+                timeoutPrepareSent = true;
+                view.RPC(nameof(HistoryTimeoutPrepareRPC), RpcTarget.AllViaServer, LegacyMatchId);
             }
             if (!timeoutPreparing) return;
             PoolCoach.Instance.SetCalculateTimeEnable(false);
-            // Ready is sent AFTER any accepted stroke's shot RPC and local scoring.
-            // All of these RPCs use the same reliable channel, so commit cannot overtake a shot.
+            // The prepare RPC is ordered with TurnDecisionRPC. A shot accepted
+            // first must finish on both clients, even before its animation starts.
+            if (turnClock.ShotInProgress) return;
             if (!timeoutReady && !panel.LegacyShotBusy)
             {
                 timeoutReady = true;
@@ -398,12 +403,22 @@ namespace Assets.Scripts.Exert.Network
         bool HistoryPeerPresent => historyOffer != null && PhotonNetwork.InRoom && PhotonNetwork.PlayerList.Length == 2 &&
             PhotonNetwork.PlayerList.All(p => !p.IsInactive && (p.ActorNumber == historyOffer.actor0 || p.ActorNumber == historyOffer.actor1));
 
+        bool Preparing(HistoryStartOffer offer) => this && historyOffer == offer && !historyActivated &&
+            !historyEnded && HistoryPeerPresent && Time.realtimeSinceStartup < historyStartDeadline;
+
+        void FailPreparation(string reason)
+        {
+            AbortLegacyHistory(reason);
+            CallNetworkState(NetworkState.JoinRoomFailed);
+            if (PhotonNetwork.NetworkClientState == Photon.Realtime.ClientState.Joined) PhotonNetwork.LeaveRoom();
+        }
+
         void RequestHistoryStart()
         {
             if (!LegacyHistoryEnabled || PhotonNetwork.IsMasterClient || opponentPlayer == null ||
                 (!historyEnded && (historyStarted || historyStartRequest != null))) return;
             historyStartRequest = Guid.NewGuid().ToString("N");
-            historyStartDeadline = Time.realtimeSinceStartup + 30;
+            historyStartDeadline = Time.realtimeSinceStartup + 60;
             view.RPC(nameof(HistoryStartRequestRPC), PhotonNetwork.MasterClient, historyStartRequest);
         }
 
@@ -467,16 +482,12 @@ namespace Assets.Scripts.Exert.Network
                     view.RPC(nameof(HistoryOfferRPC), opponentPlayer, JsonUtility.ToJson(offer));
                     return;
                 }
-                BackendMatchHistory.Instance.RecordMatch(offer.match, () => {
-                    if (historyOffer != offer || historyEnded || !HistoryPeerPresent ||
-                        PhotonNetwork.MasterClient.ActorNumber != offer.actor0) return;
-                    view.RPC(nameof(HistoryOfferRPC), opponentPlayer, JsonUtility.ToJson(offer));
-                }, error => {
-                    if (historyOffer != offer || historyEnded) return;
-                    AbortLegacyHistory("RegistrationFailed"); CallNetworkState(NetworkState.JoinRoomFailed);
-                });
+                await BackendMatchHistory.Instance.PrepareTableAsync(offer.match, true, () => Preparing(offer));
+                if (!Preparing(offer) || PhotonNetwork.MasterClient.ActorNumber != offer.actor0) return;
+                view.RPC(nameof(HistoryOfferRPC), opponentPlayer, JsonUtility.ToJson(offer));
             }
-            catch (Exception e) { Debug.LogException(e); AbortLegacyHistory("RegistrationFailed"); CallNetworkState(NetworkState.JoinRoomFailed); }
+            catch (OperationCanceledException) { }
+            catch (Exception e) { if (historyOffer?.requestId == requestId && !historyEnded) { Debug.LogWarning(e.Message); FailPreparation("RegistrationFailed"); } }
         }
 
         bool IsSameSeriesRematch(HistoryStartOffer offer) =>
@@ -490,9 +501,10 @@ namespace Assets.Scripts.Exert.Network
             seriesRematch = IsSameSeriesRematch(offer);
             if (!seriesRematch) { seriesWinsA = seriesWinsB = 0; seriesCountedMatch = null; }
             confirmedLoserSeat = -1;
-            historyOffer = offer; historyStarted = historyEnded = false;
+            historyOffer = offer; historyStarted = historyActivated = historyEnded = false;
             localTableReady = peerTableReady = openingScatterStarted = false;
             ResetMatchIntro();
+            ResetTurnClock();
             MatchEquipment = null; nextEquipmentSend = 0; nextEquipmentReceive[0] = nextEquipmentReceive[1] = 0;
             PoolCoach.Instance.ApplyBallSkin(offer.match.MatchId);
             scoreCoins = previewScoreCoins = null;
@@ -501,11 +513,11 @@ namespace Assets.Scripts.Exert.Network
             scoreMotionSerial = -1;
             techniqueMotionSerial = -1;
             matchDeadline = 0;
-            timeoutPreparing = timeoutReady = peerTimeoutReady = timeoutCommitted = false;
+            timeoutPrepareSent = timeoutPreparing = timeoutReady = peerTimeoutReady = timeoutCommitted = false;
             ConfirmedResultText = null;
             friendlyHostWinner = null;
             ResultPrizeCoin = null;
-            historyStartDeadline = Time.realtimeSinceStartup + 30;
+            historyStartDeadline = Time.realtimeSinceStartup + 60;
             historyPlayer = new UserMatchHistoryData {
                 MatchId = offer.match.MatchId, SeatNo = seat, MatchBall = offer.match.MatchBall, HallIdx = offer.match.HallIdx,
                 UserId = seat == 0 ? offer.match.PlayerAUserId : offer.match.PlayerBUserId,
@@ -519,6 +531,7 @@ namespace Assets.Scripts.Exert.Network
         {
             if (!LegacyHistoryEnabled || PhotonNetwork.IsMasterClient || info.Sender != PhotonNetwork.MasterClient ||
                 historyStartRequest == null || json == null || json.Length > 16384 || (historyStarted && !historyEnded)) return;
+            string request = historyStartRequest;
             try
             {
                 var offer = JsonUtility.FromJson<HistoryStartOffer>(json);
@@ -537,11 +550,22 @@ namespace Assets.Scripts.Exert.Network
                 InstallHistoryOffer(offer, 1);
                 await LoadMatchEquipment(offer.match.MatchId);
                 // Readiness claims come from our own runtime/chart, never the peer's contract.
-                if (!IsFriendly) await BackendMatchHistory.Instance.ReadyAsync(offer.match.MatchId, IsGuildWar?GuildWarRules(hall):MatchRulesContract.FromHall(hall, MatchRulesContract.Pavilion));
+                if (!IsFriendly)
+                {
+                    var expected = IsGuildWar ? GuildWarRules(hall) : MatchRulesContract.FromHall(hall, MatchRulesContract.Pavilion);
+                    if (!expected.SameAs(offer.match.Rules)) throw new InvalidOperationException("경기 규칙이 일치하지 않습니다.");
+                    await BackendMatchHistory.Instance.PrepareTableAsync(offer.match, false, () => Preparing(offer));
+                }
                 if (historyEnded || historyOffer != offer || !HistoryPeerPresent) return;
                 view.RPC(nameof(HistoryReadyRPC), info.Sender, offer.match.MatchId, offer.requestId);
             }
-            catch (Exception e) { Debug.LogWarning(e is GameApiException api ? api.UserMessage : e.Message); AbortLegacyHistory("RegistrationFailed"); CallNetworkState(NetworkState.JoinRoomFailed); }
+            catch (OperationCanceledException) { }
+            catch (Exception e)
+            {
+                if (request != historyStartRequest || historyEnded) return;
+                Debug.LogWarning(e is GameApiException api ? api.UserMessage : e.Message);
+                FailPreparation("RegistrationFailed");
+            }
         }
 
         [PunRPC] async void HistoryReadyRPC(string matchId, string requestId, PhotonMessageInfo info)
@@ -550,47 +574,36 @@ namespace Assets.Scripts.Exert.Network
                 info.Sender.ActorNumber != historyOffer.actor1 || historyOffer.match.MatchId != matchId || historyOffer.requestId != requestId) return;
             try
             {
-                if (!IsFriendly)
-                {
-                    await BackendMatchHistory.Instance.WaitPlayingAsync(matchId);
-                    await LoadScoreCoins(matchId);
-                }
-                if (historyEnded || historyStarted || historyOffer?.match.MatchId != matchId || !HistoryPeerPresent) return;
                 await LoadMatchEquipment(matchId);
-                if (historyEnded || historyOffer?.match.MatchId != matchId || !HistoryPeerPresent) return;
+                if (historyEnded || historyStarted || historyOffer?.match.MatchId != matchId || !HistoryPeerPresent) return;
                 long startedAt = BackendMatchHistory.Now;
                 view.RPC(nameof(HistoryCommitRPC), info.Sender, matchId, requestId, startedAt);
                 CommitLegacyHistory(startedAt);
             }
-            catch (Exception e) { Debug.LogWarning(e.Message); AbortLegacyHistory("ServerStartFailed"); CallNetworkState(NetworkState.JoinRoomFailed); }
+            catch (OperationCanceledException) { }
+            catch (Exception e) { if (historyOffer?.match.MatchId == matchId && !historyEnded) { Debug.LogWarning(e.Message); FailPreparation("ServerStartFailed"); } }
         }
 
-        [PunRPC] async void HistoryCommitRPC(string matchId, string requestId, long startedAt, PhotonMessageInfo info)
+        [PunRPC] void HistoryCommitRPC(string matchId, string requestId, long startedAt, PhotonMessageInfo info)
         {
             if (!LegacyHistoryEnabled || !HistoryPeerPresent || historyEnded || historyStarted || startedAt <= 0 ||
                 info.Sender.ActorNumber != historyOffer.actor0 || matchId != historyOffer.match.MatchId ||
                 requestId != historyStartRequest || requestId != historyOffer.requestId) return;
-            try {
-                if (!IsFriendly) await LoadScoreCoins(matchId);
-                await LoadMatchEquipment(matchId);
-                if (historyEnded || historyStarted || historyOffer?.match.MatchId != matchId || !HistoryPeerPresent) return;
-                CommitLegacyHistory(startedAt);
-            } catch (Exception e) { Debug.LogWarning(e.Message); AbortLegacyHistory("CoinSetupFailed"); CallNetworkState(NetworkState.JoinRoomFailed); }
+            // The guest already verified this frozen snapshot before acknowledging.
+            if (MatchEquipment?.MatchId != matchId) { FailPreparation("EquipmentMissing"); return; }
+            CommitLegacyHistory(startedAt);
         }
 
         void CommitLegacyHistory(long startedAt)
         {
             historyStarted = true;
-            if (!IsFriendly) BackendMatchHistory.Instance.Track(historyOffer.match.MatchId);
-            historyOffer.match.StartedAt = startedAt; historyOffer.match.Status = "Playing";
-            try {
-                if (!IsFriendly)
-                {
-                    if (historyPlayer.SeatNo == 0) BackendMatchHistory.Instance.RecordMatch(historyOffer.match);
-                    BackendMatchHistory.Instance.RecordPlayer(historyPlayer);
-                }
+            historyStartDeadline = Time.realtimeSinceStartup + 55;
+            if (IsFriendly)
+            {
+                historyActivated = true;
+                historyOffer.match.StartedAt = startedAt;
+                historyOffer.match.Status = "Playing";
             }
-            catch (Exception e) { Debug.LogException(e); AbortLegacyHistory("StartSaveFailed"); CallNetworkState(NetworkState.JoinRoomFailed); return; }
             // Seat numbers remain stable for results; local player IDs are self=0/other=1.
             PoolPlayer.SetIdx(historyPlayer.SeatNo == historyOffer.startingSeat ? 0 : 1);
             Debug.Log($"[MatchStart] match={LegacyMatchId} startingSeat={historyOffer.startingSeat} localSeat={historyPlayer.SeatNo} rematch={seriesRematch}");
@@ -604,7 +617,7 @@ namespace Assets.Scripts.Exert.Network
             RecordDisplayedLegacyOutcome();
         }
 
-        bool CanReportLocalOutcome => LegacyHistoryEnabled && historyStarted && !historyEnded && historyOffer != null &&
+        bool CanReportLocalOutcome => LegacyHistoryEnabled && historyActivated && !historyEnded && historyOffer != null &&
             PoolLogic.gameState != null && PoolLogic.gameState.gameIsComplete &&
             PoolPlayer.mainPlayer != null && PoolPlayer.otherPlayer != null;
 
@@ -679,6 +692,13 @@ namespace Assets.Scripts.Exert.Network
         {
             if (historyOffer != null && !historyEnded)
             {
+                if (!historyActivated)
+                {
+                    historyEnded = true;
+                    historyStartRequest = null;
+                    if (!IsFriendly) _ = BackendMatchHistory.Instance.CancelPreparationAsync(historyOffer.match.MatchId);
+                    return;
+                }
                 if (!IsFriendly && reason == "Surrender") BackendMatchHistory.Instance.QueueSurrender(historyOffer.match.MatchId);
                 else if (!IsFriendly && (reason.StartsWith("Disconnected:") || reason == "StartTimeout" || reason == "RegistrationFailed"))
                     BackendMatchHistory.Instance.StopHeartbeat(historyOffer.match.MatchId);
@@ -692,21 +712,21 @@ namespace Assets.Scripts.Exert.Network
         void TickLegacyHistory()
         {
             TickLegacyTimeout();
-            if (PracticeMatchTestRoute.Enabled || (historyStarted && !historyEnded) ||
+            TickTurnClock();
+            if (PracticeMatchTestRoute.Enabled || (historyActivated && !historyEnded) ||
                 (historyOffer == null && historyStartRequest == null) ||
                 (historyEnded && historyStartRequest == null) || Time.realtimeSinceStartup < historyStartDeadline) return;
-            AbortLegacyHistory("StartTimeout");
-            CallNetworkState(NetworkState.JoinRoomFailed);
-            if (PhotonNetwork.InRoom) PhotonNetwork.LeaveRoom();
+            FailPreparation("StartTimeout");
         }
 
         void ResetLegacyHistory()
         {
             AbortLegacyHistory("RoomChanged");
+            ResetTurnClock();
             seriesWinsA = seriesWinsB = 0; seriesRematch = false; seriesCountedMatch = null;
             confirmedLoserSeat = -1;
             historyOffer = null; historyPlayer = null; historyStartRequest = null;
-            historyStarted = historyEnded = false;
+            historyStarted = historyActivated = historyEnded = false;
         }
 
         public override void OnMasterClientSwitched(Photon.Realtime.Player newMaster)
