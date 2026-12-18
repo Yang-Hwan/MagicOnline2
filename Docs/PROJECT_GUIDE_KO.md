@@ -52,38 +52,28 @@ flowchart TD
 
 | 씬 | 주요 코드 | 기능 |
 |---|---|---|
-| Arise | BackendDuty, AriseMng | Backend.Initialize(true), AsyncPoll, 시작 로딩 후 Come 이동 |
-| Come | PnlLogin, NetworkDuty | 로그인 → 데이터 로딩 → Photon 접속 → Consist 진입 |
-| Consist | MainSwipe, MainComp, RoomSwipe, PnlLobby, PnlPrime | 세로 메뉴 전환, 경기장 카드, 방 참여 및 대기 |
+| Arise | BackendDuty, AriseMng | 게임 API 준비 후 Come 이동 |
+| Come | PnlLogin, NetworkDuty | API 로그인 → 데이터 로딩 → 내 플레이어 초기화 → Consist 진입 |
+| Consist | BottomMenuView, MainSwipe, RoomSwipe, PnlLobby | 멀티플레이 진입 시 Photon 연결, 경기장 카드, 방 참여 및 대기 |
 | Hall | Hall/PnlLobby, PnlWaitRoom | 별도 로비·대기 흐름. PnlPrime.MatchEnter_Click에서 진입하는 코드가 남아 있음 |
 | Pavilion | PnlMatch, PoolCoach, PoolLogic, PhysicsMng | 경기 초기화, 샷·물리·턴·점수·종료 처리 |
 | SampleScene | 새 프로젝트 기본 씬 | 현재 빌드 설정에는 이 씬만 등록됨 |
 
-**온라인 기능의 기본 시작점은 Arise다.** Consist만 실행하는 것은 UI 확인용에 가깝다. BackendDuty, 로그인된 유저, 로딩된 차트, Photon 연결이 준비됐다는 보장이 없다.
+**온라인 기능의 기본 시작점은 Arise다.** Consist만 실행하면 로그인된 사용자와 로딩된 차트가 없어 UI 확인만 가능하다.
 
-BackendDuty, NetworkDuty, NetworkEngine은 DontDestroyOnLoad를 사용해 씬 전환 뒤에도 유지되는 구조다. MainSwipe의 null 대응은 직접 실행 시 오류를 줄인 조치이며, 로그인·서버 초기화를 대신하지 않는다.
+NetworkDuty는 Come에서 로그인할 때마다 새로 생성된다. BackendDuty와 NetworkEngine은 씬 전환 뒤에도 유지된다. NetworkEngine 오브젝트가 존재해도 Photon에 접속하지 않은 상태일 수 있다.
 
 복구할 때 빌드 씬 목록에 Arise, Come, Consist, Hall, Pavilion을 등록하고 Arise를 첫 씬으로 두어야 한다. 실제 사용하는 Build Profile에 별도 씬 목록이 있다면 그것도 확인한다. 이번 정리 작업에서는 씬 목록을 변경하지 않았다.
 
-## 4. 로그인부터 Photon까지
+## 4. 로그인과 멀티플레이 연결
 
-1. Arise의 BackendDuty.Awake에서 Backend.Initialize(true)를 호출한다.
-2. BackendDuty.Update에서 Backend.AsyncPoll()을 호출해 뒤끝 비동기 응답을 처리한다.
-3. AriseMng의 로딩 완료 콜백이 Come을 연다.
-4. PnlLogin은 CustomLogin 또는 GuestLogin을 호출한다.
-5. 로그인 성공 후 UserMain 존재 확인, 전체 차트 로딩, 출석 데이터 조회를 수행한다.
-6. LoginAfter → NetworkDuty.NetworkSetup에서 계정 정보와 UserMain을 읽는다.
-7. NetworkManager.uuid에 Backend.UserInDate를 넣고 닉네임·보유 코인을 설정한다.
-8. NetworkManager.network 접근 시 Network 오브젝트와 PunNetwork를 생성한다.
-9. PunNetwork.Connect는 AuthenticationValues(uuid)를 지정하고 ConnectUsingSettings()를 호출한다.
-10. OnConnected → NetworkDuty → LoadMainPlayer → PoolPlayer 설정 후 Consist로 이동한다.
-11. OnConnectedToMaster에서는 PhotonNetwork.JoinLobby()를 호출한다.
+1. Come의 PnlLogin이 GameApi 인증, 차트·출석·프로필 조회를 마치면 NetworkDuty가 사용자 ID, 닉네임, 코인을 설정한다.
+2. NetworkManager.LoadMainPlayer가 프로필을 준비하고 PoolPlayer를 초기화하면 Consist로 이동한다. 메인, 싱글, 순위, 상점에서는 Photon에 연결하지 않는다.
+3. 멀티플레이 탭을 열면 Photon에 연결한다. 친구 알림은 API로 받으며 양측이 친선전에 동의했을 때 연결한다. 공식 길드전은 매칭 시작 시 연결한다.
+4. OnConnectedToMaster에서 기본 로비에 참가한다. 현재 로그인 계정으로 로비 참가가 완료되어 NetworkManager.LobbyReady가 참이 되면 경기장에 입장할 수 있다.
+5. 대기실, 대기 중 연습, 경기, 결과와 재대결은 같은 연결을 유지한다. 멀티플레이 탭으로 돌아오면 다시 로비에 참가한다. 메인 등 다른 탭으로 나가면 자동 재연결도 중지한다.
 
-주의: 현재 Consist 이동 신호는 OnConnected에 걸려 있다. 로비 참가 완료인 OnJoinedLobby보다 빠를 수 있으므로, 재연결 시 '메인 화면이 떴다'는 사실만으로 매칭 준비 완료로 판단하지 않는다.
-
-Photon의 LocalPlayer.NickName에도 Backend.UserInDate를 넣는다. 따라서 이 프로젝트의 Photon NickName은 화면 표시용 별명보다 **뒤끝 사용자 조회용 식별값**에 가깝다. 상대 실제 별명·코인·아바타·전적은 BackendGame.UserMainOther에서 뒤끝을 조회해 얻는다.
-
-AuthenticationValues에 ID를 넣는 코드는 있지만, 뒤끝 토큰을 Photon 서버가 검증하는 Custom Authentication 연결 구현은 이번 소스에서 확인되지 않았다.
+Photon의 인증 ID와 LocalPlayer.NickName에는 GameApiClient.UserId를 사용한다. 화면 표시용 별명은 게임 프로필에서 읽는다.
 
 ## 5. Photon 재연결 위치와 조건
 
@@ -94,10 +84,10 @@ AuthenticationValues에 ID를 넣는 코드는 있지만, 뒤끝 토큰을 Photo
 | AppIdRealtime | 값 있음. 기존 Photon 프로젝트와 일치하는지 콘솔에서 확인 필요 |
 | AppIdFusion / Chat / Voice | 비어 있음 |
 | AppVersion | 비어 있음 |
-| FixedRegion / DevRegion | 비어 있음 |
+| FixedRegion | kr |
 | UseNameServer | 활성화 |
 | StartInOfflineMode | 비활성화 |
-| SendRate / SerializationRate | PunNetwork.Awake에서 모두 10으로 지정 |
+| SendRate / SerializationRate | PunNetwork.Awake에서 각각 30, 10으로 지정 |
 
 재연결 절차:
 
@@ -112,9 +102,8 @@ PUN은 Realtime App ID로 접속하며, 버전이 다른 클라이언트는 분�
 ### 방 생성·참가 방식
 
 - 방 최대 인원은 2명이다.
-- JoinRandomRoom이라는 이름이지만, Photon의 무작위 매칭 API를 직접 호출하지 않는다.
-- 로컬에 저장한 방 목록 중 HallIdx가 같고 자리가 있는 방을 찾아 JoinRoom한다.
-- 없으면 '생성자 gamerId;HallIdx' 형식의 이름으로 방을 만든다.
+- 일반 대전은 PhotonNetwork.JoinRandomOrCreateRoom으로 같은 경기장, 규칙, 프로토콜의 방에 참가하거나 새 방을 만든다.
+- 일반 대전의 새 방 이름은 임의의 GUID와 HallIdx를 세미콜론으로 구분한다.
 - OnRoomListUpdate에서 방 이름을 세미콜론으로 나눠 경기장별 인원을 집계한다.
 - JoinLobby(long)는 Lobby_1 객체를 만드는 코드가 있지만, 실제 OnConnectedToMaster에서는 매개변수 없이 기본 로비에 참가한다.
 
@@ -223,7 +212,7 @@ PhotonView의 자동 관찰 동기화는 Off다. 주요 동기화는 명시적�
 | 시작 씬 의존 | Consist/Pavilion 직접 실행 시 유저·차트·네트워크 초기화가 빠짐 |
 | DB 결과 저장 연결 | BackendGame.UserMainDataUpdate는 정의돼 있으나 Assets의 C# 검색에서 호출부가 없음. 경기 결과 표시와 영구 저장을 별도로 검증해야 함 |
 | 신규 유저 생성 순서 | UserMainDataIsExists에서 비동기 Insert 후 로그인 후속 흐름이 계속됨. 첫 로그인에서 생성 완료 전에 Load가 실행될 가능성 |
-| 접속 완료 판정 | OnConnected에서 메인 화면으로 이동하므로 로비 참가 완료와 구분 필요 |
+| 접속 완료 판정 | 로그인 후 메인 진입과 멀티플레이 탭의 Photon 로비 참가 완료를 별도로 확인 |
 | 프로필 임시값 | LoadMainPlayer는 nick에 UserInDate, coin에 0을 넣음. 별도 유저 데이터 로딩과 혼재 |
 | 로그인 코드 | 테스트 계정 로그인 버튼과 비밀번호 로그 출력이 남아 있음. 배포 전 제거 대상 |
 | 차트 재로딩 | LoadAllChart 계열이 기존 리스트를 비우지 않고 Add하므로 반복 로그인 시 중복 가능 |
@@ -241,7 +230,7 @@ PhotonView의 자동 관찰 동기화는 Off다. 주요 동기화는 명시적�
 3. Photon App ID와 뒤끝 인증값은 우선 기존 프로젝트 기준으로 검증한다. 처음부터 SDK 전체 교체와 서버 신규 생성을 함께 진행하지 않는다.
 4. 빌드 씬 목록을 복구하고 Arise부터 실행한다.
 5. 뒤끝 초기화 → 기존 계정 로그인 → UserMain·차트·출석 조회까지 각각 확인한다.
-6. Photon OnConnectedToMaster → OnJoinedLobby까지 확인한다.
+6. 메인에서 Photon 미접속을 확인하고, 멀티플레이 탭을 열어 OnConnectedToMaster → OnJoinedLobby 순서를 확인한다.
 7. 서로 다른 뒤끝 계정으로 두 클라이언트를 실행한다. 같은 앱·버전·리전에서 동일 HallIdx의 방을 찾는지 확인한다.
 8. 2명 입장 → 프로필 교환 → 카운트다운 → Pavilion 진입을 확인한다.
 9. 샷, 상대 공 이동, 점수, 턴 타이머, 상대 이탈, 재경기를 검증한다.

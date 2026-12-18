@@ -10,8 +10,6 @@ namespace Assets.Scripts.Sight.Surface.Come
 {
     public class NetworkDuty : MonoBehaviour
     {
-        NetworkState state;
-        NetworkEngine subscribedNetwork;
         static NetworkDuty active;
         System.Threading.Tasks.TaskCompletionSource<bool> pendingLogin;
         bool allowLoginScene;
@@ -51,44 +49,14 @@ namespace Assets.Scripts.Sight.Surface.Come
         private void OnEnable()
         {
             active=this;
-            BindNetwork();
             NetworkManager.OnMainPlayerLoaded += NetworkManager_OnMainPlayerLoaded;
-        }
-
-        void BindNetwork()
-        {
-            if(subscribedNetwork)subscribedNetwork.OnNetwork -= NetworkManager_network_OnNetwork;
-            subscribedNetwork=NetworkManager.network;
-            subscribedNetwork.OnNetwork -= NetworkManager_network_OnNetwork;
-            subscribedNetwork.OnNetwork += NetworkManager_network_OnNetwork;
         }
 
         private void OnDisable()
         {
             allowLoginScene=false;pendingLogin?.TrySetCanceled();
-            if (subscribedNetwork) subscribedNetwork.OnNetwork -= NetworkManager_network_OnNetwork;
-            subscribedNetwork = null;
             NetworkManager.OnMainPlayerLoaded -= NetworkManager_OnMainPlayerLoaded;
             if(active==this)active=null;
-        }
-
-
-
-
-        void NetworkManager_network_OnNetwork(NetworkState state)
-        {
-            Debug.Log($"NetworkDuty NetworkManager_network_OnNetwork this.state : {this.state}, state : {state}");
-            this.state = state;
-            switch (this.state)
-            {
-                case NetworkState.Connected:
-                    if(allowLoginScene)NetworkManager.LoadMainPlayer().Forget();
-                    break;
-                case NetworkState.LostConnection:
-                    pendingLogin?.TrySetException(new System.InvalidOperationException("LoginConnectionLost"));
-                    break;
-
-            }
         }
 
 
@@ -117,12 +85,12 @@ namespace Assets.Scripts.Sight.Surface.Come
                     NetworkSetup();
                     var elapsed=System.Threading.Tasks.Task.Delay(30000,timeout.Token);
                     if(await System.Threading.Tasks.Task.WhenAny(completion.Task,elapsed)!=completion.Task)
-                        throw new System.InvalidOperationException("LoginConnectionTimeout");
+                        throw new System.InvalidOperationException("ProfileSetupTimeout");
                     await completion.Task;succeeded=true;
                 }
                 finally{
                     timeout.Cancel();pendingLogin=null;
-                    if(!succeeded){allowLoginScene=false;if(NetworkManager.TryGetExistingNetwork(out var network))network.Disconnect();}
+                    if(!succeeded)allowLoginScene=false;
                 }
             }
         }
@@ -131,7 +99,6 @@ namespace Assets.Scripts.Sight.Surface.Come
         {
             if(!isActiveAndEnabled || active!=this)
                 throw new System.InvalidOperationException("LoginListenerUnavailable");
-            BindNetwork();
             allowLoginScene=true;
             UserInfo.LoadUserInfo();
             // Profile was awaited before entering the network flow.
@@ -140,10 +107,9 @@ namespace Assets.Scripts.Sight.Surface.Come
             NetworkManager.uuid = GameApiClient.UserId;
             NetworkManager.nickName = UserInfo.DisplayName;
             NetworkManager.user_coin = BackendGame.Instance.UserMainData.Coin;
-            NetworkManager.network.Connect();
+            // The API already provided the profile. A Photon lobby is only needed for multiplayer.
             NetworkManager.initialized = true;
-            state = NetworkManager.network.state;
-            Debug.Log("NetworkSetup userid : " + UserInfo.userInfo.gamerId + ", nick : " + UserInfo.userInfo.nickname +  ", coin  : " + NetworkManager.user_coin + ", state : " + state.ToString());
+            NetworkManager.LoadMainPlayer().Forget();
         }
 
     }

@@ -150,7 +150,12 @@ public sealed class EquipmentMatchE2E : MonoBehaviour
             login.transform.Find("InpId").GetComponent<TMP_InputField>().text=Environment.GetEnvironmentVariable("MAGIC_EQUIPMENT_LOGIN");
             login.transform.Find("InpPw").GetComponent<TMP_InputField>().text=Environment.GetEnvironmentVariable("MAGIC_EQUIPMENT_PASSWORD");
             login.transform.Find("BtnLogin").GetComponent<Button>().onClick.Invoke();
-            await Until(()=>PhotonNetwork.InLobby && SceneManager.GetActiveScene().name=="Consist",90,"login and Photon lobby");
+            await Until(()=>SceneManager.GetActiveScene().name=="Consist",90,"login to main menu");
+            if (PhotonNetwork.IsConnected || (NetworkManager.TryGetExistingNetwork(out var idle) && idle.ConnectionRequested))
+                throw new Exception("Login unexpectedly started Photon.");
+            var menu=FindAnyObjectByType<BottomMenuView>();
+            if(menu)menu.SelectPage(2);else FindAnyObjectByType<MainSwipe>().SetScrollBarValue(2);
+            await Until(()=>NetworkManager.LobbyReady,60,"multiplayer tab to Photon lobby");
             report.LoginForm=true; report.UserId=GameApiClient.UserId; Stage("joining");
             FindAnyObjectByType<RoomSwipe>(FindObjectsInactive.Include).GotoWaitRoom(int.Parse(Arg("-equipment-hall")));
             await Until(()=>PhotonNetwork.InRoom,60,"isolated room"); Stage("waiting");

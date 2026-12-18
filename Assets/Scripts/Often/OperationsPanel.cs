@@ -167,8 +167,13 @@ namespace Assets.Scripts.Often
             bar.SetSiblingIndex(layer);
             stamp=Signature();
             if(login){
-                ButtonAt(bar,"Announcements","공지사항",469,794,322,74,()=>{if(idle())OpenNotices();},false);
-                ButtonAt(bar,"Support","계정·로그인 문의",811,794,392,74,()=>{if(idle())LoginHelp();},false);
+                // Keep the links below the account dialog's backdrop, even though it was built first.
+                var credentials=host.Find("Credentials");
+                if(credentials)bar.SetSiblingIndex(credentials.GetSiblingIndex());
+                var footer=Rect("LoginFooter",bar,0,H-LoginFooterGraphic.Height,W,LoginFooterGraphic.Height).gameObject.AddComponent<LoginFooterGraphic>();
+                footer.raycastTarget=false;
+                LoginLink("Announcements","공지사항",500,276,LoginFooterGraphic.NewsX,()=>OpenNotices());
+                LoginLink("Support","계정·로그인 문의",782,390,LoginFooterGraphic.SupportX,LoginHelp);
                 return;
             }
             if(HasUnread)Dot(bar,1613,14);
@@ -190,6 +195,23 @@ namespace Assets.Scripts.Often
             Label(banner,"More",">",558,24,53,75,37,Gold);
             Tap(banner,0,0,616,127,()=>{if(w!=null)ShowWindow(w);else OpenNotices(urgent);});
             banner.gameObject.SetActive(idle());
+        }
+        void LoginLink(string name,string title,float x,float width,float iconX,Action open)
+        {
+            // The whole icon/text area is tappable, including the breathing room around the label.
+            var hit=Panel(bar,name,x,H-LoginFooterGraphic.Height/2-52,width,104,Color.clear);
+            hit.raycastTarget=true;
+            float labelX=iconX+58-x;
+            var label=Label(hit.transform,"Label",title,labelX,0,width-labelX-10,104,32,Color.white,true);
+            label.textWrappingMode=TextWrappingModes.NoWrap;
+            var button=hit.gameObject.AddComponent<Button>();
+            button.targetGraphic=label;
+            var colors=button.colors;
+            colors.highlightedColor=colors.selectedColor=new Color32(255,235,143,255);
+            colors.pressedColor=new Color32(255,212,44,255);
+            colors.disabledColor=new Color(.72f,.76f,.85f,.72f);
+            button.colors=colors;
+            button.onClick.AddListener(()=>{if(idle()&&!Showing)open();});
         }
         void LateUpdate()
         {

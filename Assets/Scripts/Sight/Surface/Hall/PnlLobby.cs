@@ -38,7 +38,7 @@ namespace Assets.Scripts.Sight.Surface.Hall
 
         private void OnEnable()
         {
-            Debug.Log("PnlLobby OnEnable start start");
+            NetworkManager.SetMultiplayerActive(true);
             //NetworkManager.network.OnNetworkAllPlayer += NetworkManager_OnNetworkAllPlayer;
             NetworkManager.network.OnNetworkLobbyPlayer += NetworkManager_OnNetworkLobbyPlayer;
             NetworkManager.network.OnNetworkRoomUpdate += NetworkManager_OnNetworkRoomUpdate;
@@ -95,6 +95,7 @@ namespace Assets.Scripts.Sight.Surface.Hall
 
         public void GotoWaitRoom(int hallIdx)
         {
+            if (!NetworkManager.LobbyReady) return;
             NetworkManager.hallIdx = hallIdx;
 
             Debug.Log($"GotoWaitRoom hallIdx : {hallIdx}");
@@ -181,7 +182,7 @@ namespace Assets.Scripts.Sight.Surface.Hall
 
         void btnMain_Click()
         {
-            Debug.Log("btnMain_Click ");
+            NetworkManager.SetMultiplayerActive(false);
             SceneMove.LoadScene(SceneNames.Consist);
         }
 

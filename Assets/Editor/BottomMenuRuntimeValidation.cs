@@ -36,18 +36,24 @@ public static class BottomMenuRuntimeValidation
         Application.logMessageReceived += (message, trace, type) =>
         {
             if (SessionState.GetInt(Key + "stage", 0) > 0 && EditorApplication.isPlaying && (type == LogType.Exception || type == LogType.Error))
+            {
+                SessionState.SetBool(Key+"sawErrors",true);
                 File.AppendAllText("Logs/BottomMenu/runtime-errors.txt", message + "\n" + trace + "\n");
+            }
         };
     }
     static void Tick()
     {
         if (EditorApplication.isCompiling || EditorApplication.isUpdating) return;
-        const string request = "Logs/bottom-menu-runtime.request";
+        const string offlineRequest = "Logs/menu-connection-runtime.request";
+        string request = File.Exists(offlineRequest) ? offlineRequest : "Logs/bottom-menu-runtime.request";
         if (File.Exists(request) && !EditorApplication.isPlayingOrWillChangePlaymode && SessionState.GetInt(Key + "stage", 0) == 0)
         {
             File.Delete(request);
             for (int i = 0; i < SceneManager.sceneCount; i++)
                 if (SceneManager.GetSceneAt(i).isDirty) { File.WriteAllText("Logs/BottomMenu/runtime-blocked.txt", "Unsaved scene: runtime validation did not run."); return; }
+            SessionState.SetBool(Key+"offlineRoutes",request==offlineRequest);
+            SessionState.SetBool(Key+"sawErrors",false);
             SessionState.SetString(Key + "setup", JsonUtility.ToJson(new Setup { scenes = EditorSceneManager.GetSceneManagerSetup() }));
             SessionState.SetInt(Key + "stage", 1); SessionState.SetInt(Key + "mode", 0);
             EditorSceneManager.OpenScene("Assets/Scenes/Consist.unity");
@@ -60,6 +66,12 @@ public static class BottomMenuRuntimeValidation
         {
             if (deadline > 0 && EditorApplication.timeSinceStartup > deadline) throw new Exception("Runtime navigation timed out");
             int mode = SessionState.GetInt(Key + "mode", 0);
+            bool offlineRoutes=SessionState.GetBool(Key+"offlineRoutes",false);
+            if (offlineRoutes && SessionState.GetBool(Key+"sawErrors",false))
+                throw new Exception("Runtime error during offline navigation. See Logs/BottomMenu/runtime-errors.txt");
+            if (offlineRoutes && (Photon.Pun.PhotonNetwork.IsConnected ||
+                (Assets.Scripts.Exert.Network.NetworkManager.TryGetExistingNetwork(out var net) && net.ConnectionRequested)))
+                throw new Exception("Unexpected Photon connection outside multiplayer, route "+mode);
             if (stage == 1 || stage == 3)
             {
                 var view = UnityEngine.Object.FindAnyObjectByType<BottomMenuView>();
@@ -68,7 +80,10 @@ public static class BottomMenuRuntimeValidation
                 if (mode == 5)
                 {
                     if (!view.DesignRoot.Find("StageList")) throw new Exception("Missing stage list after returning");
-                    File.WriteAllText("Logs/BottomMenu/runtime-result.json", "{\"passed\":true,\"nativeNavigation\":5,\"practiceAndReplayRoutes\":4,\"stageCards\":100,\"stageDemoAndAim\":true,\"sixFailuresAndRefill\":true,\"stageUnlock\":true}");
+                    if (offlineRoutes)
+                        File.WriteAllText("Logs/BottomMenu/offline-routes-result.txt","PASS: five tabs, nickname input, 3/4-ball practice, both replay routes and stage entry/return without Photon.");
+                    else
+                        File.WriteAllText("Logs/BottomMenu/runtime-result.json", "{\"passed\":true,\"nativeNavigation\":5,\"practiceAndReplayRoutes\":4,\"stageCards\":100,\"stageDemoAndAim\":true,\"sixFailuresAndRefill\":true,\"stageUnlock\":true}");
                     File.Delete("Logs/BottomMenu/runtime-failure.txt");
                     EditorApplication.isPlaying = false; return;
                 }
@@ -81,20 +96,39 @@ public static class BottomMenuRuntimeValidation
                     if (!view.DesignRoot.Find("Attendance")) throw new Exception("Attendance dialog missing");
                     view.SelectPage(0);
                     view.DesignRoot.Find("Profile").GetComponent<Button>().onClick.Invoke();
+                    view.GetComponentsInChildren<Button>().Single(b=>b.name=="ChangeNickname").onClick.Invoke();
                     if (!view.GetComponentInChildren<TMPro.TMP_InputField>()) throw new Exception("Profile input missing");
                     view.SelectPage(2);
                     view.transform.parent.gameObject.SetActive(false); view.transform.parent.gameObject.SetActive(true);
                     if (view.CurrentPage != 2) throw new Exception("Waiting-room return reset page");
                 }
                 view.SelectPage(mode==3?0:1);
-                string buttonName=mode==3?"HomeAction2":"Practice"+Math.Min(mode,3);
-                view.GetComponentsInChildren<Button>().Single(b => b.name == buttonName).onClick.Invoke();
+                void Press(string name) => view.GetComponentsInChildren<Button>().Single(b=>b.name==name).onClick.Invoke();
+                if (mode < 2)
+                {
+                    Press("Single0");
+                    Press("Practice option "+mode);
+                    Press("Practice option 2");
+                    Press("Start Practice");
+                }
+                else if (mode == 2) Press("Single2");
+                else if (mode == 3) Press("HomeAction2");
+                else Press("Single1");
                 if(mode==4)
                 {
+                    if (offlineRoutes)
+                    {
+                        Press("일반");
+                        var challenge=view.GetComponentsInChildren<Button>().First(b=>b.name.StartsWith("Challenge",StringComparison.Ordinal));
+                        challenge.onClick.Invoke();
+                        SessionState.SetInt(Key+"stage",2);next=EditorApplication.timeSinceStartup+3;
+                        return;
+                    }
                     if(!string.IsNullOrEmpty(Assets.Scripts.Exert.BackSys.GameApiClient.UserId)) throw new Exception("Stage test requires the guest profile");
                     SessionState.SetInt(Key+"savedGuest",PlayerPrefs.GetInt(GuestStage,-1));
                     SessionState.SetBool(Key+"restoreGuest",true);
                     PlayerPrefs.DeleteKey(GuestStage);
+                    Press("일반");
                     var cards=view.DesignRoot.Find("StageList/Viewport/Cards");
                     if(!cards || cards.childCount!=100)throw new Exception("Stage catalog missing");
                     var strip=cards.parent.GetComponent<ScrollRect>();
@@ -116,6 +150,14 @@ public static class BottomMenuRuntimeValidation
                 if (SceneManager.GetActiveScene().path != PracticeSceneFlow.ScenePath) return;
                 var expected = new[] { PracticeSceneFlow.Mode.ThreeBall, PracticeSceneFlow.Mode.FourBall, PracticeSceneFlow.Mode.Replay, PracticeSceneFlow.Mode.MatchReplay, PracticeSceneFlow.Mode.Stage };
                 if (PracticeSceneFlow.SelectedMode != expected[mode]) throw new Exception("Practice/replay mode mismatch");
+                if (offlineRoutes)
+                {
+                    PracticeSceneFlow.ReturnToMenu();
+                    SessionState.SetInt(Key+"mode", mode+1);
+                    SessionState.SetInt(Key+"stage",3);
+                    next=EditorApplication.timeSinceStartup+2;
+                    return;
+                }
                 if(stage==2 && (mode==0 || mode==1))
                 {
                     ScreenCapture.CaptureScreenshot("Logs/BottomMenu/practice-hud-"+(mode==0?"3":"4")+".png");
@@ -300,7 +342,7 @@ public static class BottomMenuRuntimeValidation
                 throw new Exception("Stage starting position mismatch");
         }
     }
-    const string GuestStage="StageMissions.v1..1";
+    static string GuestStage=>"StageMissions.v2..Normal."+StageMissions.Get(1).id;
     static void CheckStageScores()
     {
         void Check(StageMissions.Mission m,string contacts,bool scored,bool passed)

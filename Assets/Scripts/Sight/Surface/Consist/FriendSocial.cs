@@ -38,7 +38,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
         public event Action FriendsChanged;
         public event Action GuildChanged;
         bool InMenu => Menu && Menu.isActiveAndEnabled && !Menu.LeavingAccount;
-        bool Available => InMenu && !Menu.IsGuildWarSearching && PhotonNetwork.IsConnectedAndReady && !PhotonNetwork.InRoom;
+        // Presence and invitations travel through the API, even with Photon offline.
+        bool Available => InMenu && !Menu.IsGuildWarSearching && !Menu.IsEnteringFriendly && !PhotonNetwork.InRoom;
         bool CanNotify => InMenu || (Lounge && Lounge.isActiveAndEnabled);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]

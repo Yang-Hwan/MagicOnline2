@@ -158,7 +158,7 @@ public sealed class LocalApiMatchE2E : MonoBehaviour
                 form.transform.Find("InpId").GetComponent<TMP_InputField>().text=login;
                 form.transform.Find("InpPw").GetComponent<TMP_InputField>().text=password;
                 form.transform.Find("BtnEntry").GetComponent<Button>().onClick.Invoke();
-                await Until(()=>PhotonNetwork.InLobby && SceneManager.GetActiveScene().name == "Consist",60,"registration form to lobby");
+                await Until(()=>SceneManager.GetActiveScene().name == "Consist",60,"registration form to main menu");
                 report.UsedLoginForm=true;
             }
             else await GameApiClient.Login(login,password,true);
@@ -166,13 +166,18 @@ public sealed class LocalApiMatchE2E : MonoBehaviour
             report.UserId = GameApiClient.UserId; report.InitialCoin = BackendGame.Instance.UserMainData.Coin; Save();
             if(restartTest && report.Role == "A") BackendMatchHistory.Instance.PauseWritesForDevelopmentTest=true;
             if(!publicTest) FindAnyObjectByType<NetworkDuty>().NetworkSetup();
-            await Until(()=>PhotonNetwork.InLobby && SceneManager.GetActiveScene().name == "Consist",60,"Photon lobby");
+            await Until(()=>SceneManager.GetActiveScene().name == "Consist",60,"main menu");
+            if (PhotonNetwork.IsConnected || (NetworkManager.TryGetExistingNetwork(out var idle) && idle.ConnectionRequested))
+                throw new Exception("Login unexpectedly started Photon.");
+            var bottomMenu=FindAnyObjectByType<BottomMenuView>();
+            if (bottomMenu) bottomMenu.SelectPage(2);
+            else FindAnyObjectByType<MainSwipe>().SetScrollBarValue(2);
+            await Until(()=>NetworkManager.LobbyReady,60,"multiplayer tab to Photon lobby");
             int hall = int.Parse(Arg("-e2e-hall"));
             if(publicTest)
             {
-                var bottomMenu=FindAnyObjectByType<BottomMenuView>();
                 if(bottomMenu){
-                    bottomMenu.SelectPage(2);int index=BackendChart.skillMatchData.FindIndex(h=>h.HallIdx==hall);
+                    int index=BackendChart.skillMatchData.FindIndex(h=>h.HallIdx==hall);
                     var carousel=bottomMenu.GetComponentInChildren<ArenaSnapCarousel>();carousel.SnapTo(index);
                     await Until(()=>carousel.Settled,15,"arena card settled");await Task.Delay(250);
                     string hallName=BackendChart.skillMatchData[index].HallName;

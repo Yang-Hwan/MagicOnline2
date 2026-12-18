@@ -36,10 +36,12 @@ public static class ReloginLifecycleValidation
             return go.AddComponent<T>();
         }
         try{
-            var oldNetwork=Make<PunNetwork>("Retired connection");networkField.SetValue(null,oldNetwork);
+            networkField.SetValue(null,null);
             first=Make<NetworkDuty>("First login listener");first.gameObject.SetActive(true);Invoke(first,"OnEnable");
             Check(ReferenceEquals(activeField.GetValue(null),first),"First login must own its listener");
-            Invoke(first,"OnDisable");oldNetwork.Disable();
+            Check(!NetworkManager.TryGetExistingNetwork(out _),"Login must not create a Photon client");
+            Invoke(first,"OnDisable");
+            var oldNetwork=Make<PunNetwork>("Retired connection");
             var newNetwork=Make<PunNetwork>("Second connection");networkField.SetValue(null,newNetwork);
             second=Make<NetworkDuty>("Second login listener");second.gameObject.SetActive(true);Invoke(second,"OnEnable");
             Check(ReferenceEquals(activeField.GetValue(null),second),"Second login must replace the retired listener");
@@ -47,22 +49,23 @@ public static class ReloginLifecycleValidation
             try{first.NetworkSetup();throw new Exception("Retired listener accepted a login");}
             catch(InvalidOperationException e){Check(e.Message=="LoginListenerUnavailable","Unexpected retired-listener error");}
             Check(ReferenceEquals(activeField.GetValue(null),second),"Retired login must not replace the active listener");
-            int events=0;newNetwork.OnNetwork+=_=>events++;
-            newNetwork.OnConnected();Check(events==0,"Transport connection must not finish login");
-            newNetwork.OnJoinedLobby();Check(events==1,"Lobby readiness must notify login");
-            Check(newNetwork.state==NetworkState.Connected,"Lobby readiness must set connected state");
-            // Account teardown clears delegates. Rebinding must restore exactly one listener.
-            newNetwork.Disable();Invoke(second,"BindNetwork");Invoke(second,"BindNetwork");
-            var callbacks=(Delegate)typeof(NetworkEngine).GetField("OnNetwork",Instance).GetValue(newNetwork);
-            Check(callbacks!=null&&callbacks.GetInvocationList().Length==1,"Rebinding must install exactly one login callback");
-            Check(ReferenceEquals(callbacks.Target,second),"Connection must notify the second listener");
+            var callbacks=typeof(NetworkEngine).GetField("OnNetwork",Instance);
+            Check(callbacks.GetValue(newNetwork)==null,"Login must not subscribe to Photon callbacks");
             var pending=new TaskCompletionSource<bool>();typeof(NetworkDuty).GetField("pendingLogin",Instance).SetValue(second,pending);
-            typeof(NetworkEngine).GetMethod("CallNetworkState",Instance).Invoke(oldNetwork,new object[]{NetworkState.LostConnection});
-            Check(!pending.Task.IsCompleted,"Retired connection must not fail a new login");
-            typeof(NetworkEngine).GetMethod("CallNetworkState",Instance).Invoke(newNetwork,new object[]{NetworkState.LostConnection});
-            Check(pending.Task.IsFaulted,"Current connection failures must reach the current login");
+            foreach(var net in new[]{oldNetwork,newNetwork})
+            {
+                typeof(NetworkEngine).GetMethod("CallNetworkState",Instance).Invoke(net,new object[]{NetworkState.LostConnection});
+                Check(!pending.Task.IsCompleted,"A Photon disconnect must not fail profile setup");
+                net.OnConnected();
+                net.OnJoinedLobby();
+                Check(!pending.Task.IsCompleted,"A late lobby event must not finish login");
+                Check(!net.ConnectionRequested && net.state==NetworkState.Disconnected,"Late lobby must stay closed outside multiplayer");
+            }
+            Check(!NetworkManager.LobbyReady,"Disconnected client cannot enter a room");
+            Invoke(second,"OnDisable");
+            Check(pending.Task.IsCanceled,"Leaving the login screen cancels its own outstanding work");
             Check(!PhotonNetwork.IsConnected,"Regression check must not start a real connection");
-            File.WriteAllText("Logs/relogin-lifecycle-result.txt","PASS: 13 logout/relogin ownership, retired listener, subscription replacement, readiness and failure-routing checks. No external login or connection.");
+            File.WriteAllText("Logs/relogin-lifecycle-result.txt","PASS: account ownership, Photon-free login, late callbacks, room gating and login cancellation.");
         }catch(Exception ex){File.WriteAllText("Logs/relogin-lifecycle-result.txt",ex.ToString());Debug.LogException(ex);}
         finally{
             if(first)Invoke(first,"OnDisable");if(second)Invoke(second,"OnDisable");

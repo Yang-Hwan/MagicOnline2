@@ -14,7 +14,9 @@ namespace Assets.Scripts.Exert.Network
 
         private PhotonView view;
         private Player opponentPlayer;
-        private bool tryToConnect;
+        public bool LobbyReady => isConnectOk && PhotonNetwork.InLobby && PhotonNetwork.IsConnectedAndReady &&
+            !string.IsNullOrEmpty(NetworkManager.uuid) && PhotonNetwork.LocalPlayer?.UserId == NetworkManager.uuid &&
+            NetworkManager.uuid == GameApiClient.UserId;
         private PoolNetMsg messenger;
 
         private List<RoomInfo> roomList;
@@ -90,33 +92,19 @@ namespace Assets.Scripts.Exert.Network
 
         public override void Connect()
         {
-            Debug.Log($"PunNetwork Connect view : {view} .. reachable : {reachable}");
+            if (string.IsNullOrEmpty(NetworkManager.uuid) || NetworkManager.uuid != GameApiClient.UserId) return;
             isConnectOk = true;
-
-            if (view && reachable)
-            {
-                if (PhotonNetwork.InLobby && PhotonNetwork.LocalPlayer?.UserId == NetworkManager.uuid)
-                {
-                    CallNetworkState(NetworkState.Connected);
-                    return;
-                }
-                if (!PhotonNetwork.IsConnected)
-                {
-                    // New matches load only after both peers accept the setup protocol.
-                    PhotonNetwork.AutomaticallySyncScene = false;
-                    AuthenticationValues authValues = new AuthenticationValues(NetworkManager.uuid);
-                    PhotonNetwork.AuthValues = authValues;
-                    Debug.Log($"111.PunNetwork Connect view : {view} .. reachable : {reachable}  .. PhotonNetwork.IsConnected : {PhotonNetwork.IsConnected}");
-                    var settings = Assets.Scripts.Often.PracticeMatchTestRoute.ConnectionSettings(
-                        PhotonNetwork.PhotonServerSettings.AppSettings, Application.version);
-                    PhotonNetwork.ConnectUsingSettings(settings, PhotonNetwork.PhotonServerSettings.StartInOfflineMode);
-                    tryToConnect = true;
-                }
-                else if (!tryToConnect)
-                {
-                    PhotonNetwork.Disconnect();
-                }
-            }
+            if (!view || !reachable || Assets.Scripts.Often.PracticeSceneFlow.OnlineSession != null) return;
+            // Start, reconnect and repeated tab taps can all request the same lobby.
+            // Let PUN finish any previous disconnect or game-server transition first.
+            var client = PhotonNetwork.NetworkClientState;
+            if (client != ClientState.PeerCreated && client != ClientState.Disconnected) return;
+            PhotonNetwork.AutomaticallySyncScene = false;
+            PhotonNetwork.AuthValues = new AuthenticationValues(NetworkManager.uuid);
+            var settings = Assets.Scripts.Often.PracticeMatchTestRoute.ConnectionSettings(
+                PhotonNetwork.PhotonServerSettings.AppSettings, Application.version);
+            if (!PhotonNetwork.ConnectUsingSettings(settings, PhotonNetwork.PhotonServerSettings.StartInOfflineMode))
+                CallNetworkState(NetworkState.LostConnection);
         }
 
         public override void JoinLobby(long coins)
@@ -168,37 +156,31 @@ namespace Assets.Scripts.Exert.Network
         public override void OnConnectedToMaster()
         {
             if (Assets.Scripts.Often.PracticeSceneFlow.OnlineSession != null) return;
+            if (!isConnectOk) { Disconnect(); return; }
             LogMatchContext("ConnectedToMaster");
-            Debug.LogWarning("### PunNetwork OnConnectedToMaster ");
             ClearArenaPopulation();
-            PhotonNetwork.JoinLobby();
+            if (!PhotonNetwork.JoinLobby()) DisconnectForRetry();
         }
 
         // 포톤연결후   
         public override void OnJoinedLobby()
         {
+            // A late callback cannot reactivate a menu that has already been left.
+            if (!isConnectOk) { Disconnect(); return; }
+            if (!LobbyReady) { DisconnectForRetry(); return; }
             LogMatchContext("JoinedLobby");
-            // Photon can join before LoadMainPlayer's deferred profile initialization.
-            // Lobby identity comes from the authenticated session, not the profile cache.
-            var localPlayer=PhotonNetwork.LocalPlayer;
-            var userId=GameApiClient.UserId;
-            if(localPlayer!=null&&!string.IsNullOrEmpty(userId))localPlayer.NickName=userId;
+            PhotonNetwork.LocalPlayer.NickName = NetworkManager.uuid;
             CallNetworkState(NetworkState.Connected);
         }
 
 
-        public override void SetHandConnect(bool conn)
+        void DisconnectForRetry()
         {
-            isConnectOk = conn;
-            //if (!conn)
-            //{
-            //    PhotonNetwork.Disconnect();
-            //}
-            //else
-            //{
-            //    Connect();
-            //}
+            // Keep the connection request so the normal retry timer can start a fresh attempt.
+            PhotonNetwork.Disconnect();
         }
+
+        public override void SetHandConnect(bool conn) => isConnectOk = conn;
 
         // 
         public override void LoadPlayers(ref PlayerProfile[] players)
@@ -1075,13 +1057,11 @@ namespace Assets.Scripts.Exert.Network
 
         public override void Disconnect()
         {
-            Debug.LogWarning("PunNetwork Disconnect    ");
-            if (PhotonNetwork.NetworkClientState != ClientState.Disconnected)
-            {
-                PhotonNetwork.Disconnect();
-            }
-            CallNetworkState(NetworkState.Disconnected);
             isConnectOk = false;
+            var client = PhotonNetwork.NetworkClientState;
+            if (client != ClientState.PeerCreated && client != ClientState.Disconnected && client != ClientState.Disconnecting)
+                PhotonNetwork.Disconnect();
+            CallNetworkState(NetworkState.Disconnected);
 
         }
 
@@ -1090,12 +1070,10 @@ namespace Assets.Scripts.Exert.Network
             ClearArenaPopulation();
             if (Assets.Scripts.Often.PracticeSceneFlow.OnlineSession != null) return;
             matchRequestPending = false;
+            if (!isConnectOk) return;
             LogMatchContext("Disconnected:" + cause);
             AbortLegacyHistory("Disconnected:" + cause);
-            //Debug.LogWarning("PunNetwork OnDisconnected    ");
             CallNetworkState(NetworkState.LostConnection);
-            tryToConnect = false;
-            Debug.LogWarning(state);
         }
 
         public override void OnCreateRoomFailed(short returnCode, string message)

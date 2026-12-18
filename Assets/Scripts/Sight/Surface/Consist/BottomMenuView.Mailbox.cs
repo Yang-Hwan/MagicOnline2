@@ -19,18 +19,13 @@ namespace Assets.Scripts.Sight.Surface.Consist
         readonly List<MailItem> mailSessionRows = new List<MailItem>();
         readonly HashSet<long> mailReceived = new HashSet<long>();
         RectTransform mailSession;
-        TMP_Text receiveAllLabel;
+        MailboxLayout rewardLayout;
         [Serializable] sealed class MailList { public long ServerTime; public MailItem[] Rows; }
-        const int MailRowHeight = 64;
-        const int MailVisibleRows = 8;
-        const int MailListWidth = 1250;
-        const int MailListHeight = MailRowHeight * MailVisibleRows;
-        readonly Dictionary<string,Texture2D> mailArt = new Dictionary<string,Texture2D>();
         readonly List<(MailItem item,TMP_Text text)> mailTimers = new List<(MailItem,TMP_Text)>();
         MailItem[] mailItems = Array.Empty<MailItem>();
-        RectTransform mailBadge, mailContent;
-        TMP_Text mailCountText, mailStatus, rewardTab, messageTab;
-        ScrollRect mailScroll;
+        RectTransform mailBadge;
+        RectTransform mailContent => rewardLayout?.Content;
+        TMP_Text mailCountText,mailStatus;
         Button receiveAll;
         float nextMailTick, nextMailRefresh, mailClockStart;
         long serverTime;
@@ -39,32 +34,10 @@ namespace Assets.Scripts.Sight.Surface.Consist
         string mailOwner;
         long MailNow => serverTime + (long)(Time.realtimeSinceStartup - mailClockStart);
 
-        Texture2D MailTexture(string key)
-        {
-            if (!mailArt.TryGetValue(key,out var texture))
-                mailArt[key]=texture=Resources.Load<Texture2D>("Menu/Mail/"+key);
-            return texture;
-        }
-
-        RawImage MailArt(string key,Transform parent,float x,float y,float w,float h)
-        {
-            var texture = MailTexture(key);
-            if (texture)
-            {
-                float scale = Mathf.Min(w / texture.width, h / texture.height);
-                float fittedWidth = texture.width * scale, fittedHeight = texture.height * scale;
-                x += (w - fittedWidth) / 2;
-                y += (h - fittedHeight) / 2;
-                w = fittedWidth;
-                h = fittedHeight;
-            }
-            return Art(key,parent,texture,x,y,w,h);
-        }
-
         void BuildMailBadge()
         {
             mailBadge=Node("ClaimableMailBadge",body,898,150,75,75);
-            MailArt("Badge",mailBadge,0,0,75,75);
+            Art("Badge",mailBadge,Resources.Load<Texture2D>("Menu/Mail/Badge"),0,0,75,75);
             mailCountText=Text("Count",mailBadge, "",8,3,59,65,33,Color.white,TextAlignmentOptions.Center,true);
             UpdateMailBadge();
         }
@@ -73,52 +46,28 @@ namespace Assets.Scripts.Sight.Surface.Consist
         {
             int rewards=mailLoaded && mailOwner==GameApiClient.UserId ? mailItems.Length : 0;
             int messages=operations?operations.MessageCount:0;
-            if(rewardTab)rewardTab.text="보상함  "+rewards;
-            if(messageTab)messageTab.text="메시지  "+messages;
+            rewardLayout?.Counts(rewards,messages);
+            if(operations) operations.RefreshMailboxCounts(rewards,messages);
             if (!mailBadge) return;
             int count=rewards+messages;
             mailBadge.gameObject.SetActive(count>0);
             mailCountText.text=count.ToString("N0",CultureInfo.InvariantCulture);
         }
 
-        void OpenMailbox()
+        void OpenMailbox() => OpenRewardMailbox(null);
+
+        void OpenRewardMailbox(Action previous)
         {
             CloseModal();
             modal=Node("Mailbox",design,0,0,Width,Height);
-            Box("Shade",modal,0,0,Width,Height,new Color(0,0,0,.75f)).raycastTarget=true;
-            mailSession = modal;
+            mailSession=modal;
             mailSessionRows.Clear(); mailReceived.Clear();
-            const float panelWidth = 1340, topHeight = 130;
-            var panel=Node("MailPanel",modal,(Width-panelWidth)/2,60,panelWidth,820);
-            Assets.Scripts.Often.ModalBackdrop.Attach(modal.Find("Shade").GetComponent<UnityEngine.UI.Image>(),panel,CloseModal);
-            AttendancePaper("Paper",panel,0,0,1340,816,new Color(.025f,.055f,.16f),new Color(.4f,.47f,.95f),32,4);
-            AttendancePaper("Header",panel,5,5,1330,130,new Color(.07f,.14f,.32f),new Color(.29f,.4f,.71f),28);
-            MailArt("Envelope",panel,24,-3,145,145);
-            Text("Title",panel,"우편함",175,29,225,72,53,Color.white,TextAlignmentOptions.MidlineLeft);
-            rewardTab=Text("Rewards",panel,"보상함",400,30,270,72,33,Yellow);
-            Box("Underline",panel,405,108,260,6,Yellow);
-            messageTab=Text("Messages",panel,"메시지",692,30,284,72,33,Color.white);
+            rewardLayout=new MailboxLayout(modal,font,false,
+                ()=>{ if(!mailBusy && operations){ CloseModal(); operations.Messages(); } },
+                ()=>{ if(!mailBusy){ CloseModal(); previous?.Invoke(); } });
             UpdateMailBadge();
-            Hit("MessagesTab",panel,689,15,290,95,()=>{if(!mailBusy&&operations){CloseModal();operations.Messages();}});
-            Text("Back",panel,"<  이전",1113,29,180,75,31,Yellow);
-            Hit("BackButton",panel,1110,20,190,94,()=>{if(!mailBusy)CloseModal();});
-            var viewport=Node("MailViewport",panel,45,topHeight+10,MailListWidth,MailListHeight);
-            var surface=viewport.gameObject.AddComponent<Image>();
-            surface.color=Color.clear; surface.raycastTarget=true;
-            viewport.gameObject.AddComponent<RectMask2D>();
-            mailScroll=viewport.gameObject.AddComponent<ScrollRect>();
-            mailScroll.horizontal=false; mailScroll.vertical=true;
-            mailScroll.viewport=viewport;
-            mailScroll.movementType=ScrollRect.MovementType.Clamped;
-            mailScroll.scrollSensitivity=45;
-            mailContent=Node("MailRows",viewport,0,0,MailListWidth,MailListHeight);
-            mailScroll.content=mailContent;
-            float footerY = topHeight + MailListHeight + 45;
-            Box("FooterLine",panel,45,footerY-15,1250,1,new Color(.79f,.72f,.55f));
-            mailStatus=Text("MailStatus",panel,"",60,footerY+6,410,45,20,Color.white,TextAlignmentOptions.MidlineLeft);
-            MailGloss("ReceiveAllFace",panel,520,footerY,300,60,false);
-            receiveAllLabel=Text("ReceiveAllLabel",panel,"모두 받기",520,footerY,300,60,29,Color.white);
-            receiveAll=MailHit("모두받기",panel,520,footerY,300,60,()=>ClaimMail(null));
+            mailStatus=rewardLayout.Label(rewardLayout.Panel,"MailStatus","",60,693,430,54,20,Color.white,true);
+            receiveAll=rewardLayout.Footer("모두받기","모두 받기",()=>ClaimMail(null),MailActionGraphic.Icon.Gift);
             DrawMailRows(false);
             LoadMailbox();
         }
@@ -174,44 +123,26 @@ namespace Assets.Scripts.Sight.Surface.Consist
 
         void DrawMailRows(bool preserveScroll)
         {
-            if(!mailContent || !mailContent.gameObject.activeInHierarchy || modal != mailSession) return;
+            if(!mailSession || !mailSession.gameObject.activeInHierarchy || modal!=mailSession) return;
             mailSessionRows.RemoveAll(r => !mailReceived.Contains(r.PostId) && !mailItems.Any(m => m.PostId == r.PostId));
             foreach(var item in mailItems)
                 if(!mailSessionRows.Any(r => r.PostId == item.PostId)) mailSessionRows.Add(item);
             var display = mailSessionRows.ToArray();
-            float offset=preserveScroll?mailContent.anchoredPosition.y:0;
-            Clear(mailContent);mailTimers.Clear();
-            int height=Math.Max(MailListHeight,display.Length*MailRowHeight);
-            mailContent.sizeDelta=new Vector2(MailListWidth,height);
-            mailScroll.StopMovement();
-            mailScroll.vertical=display.Length>MailVisibleRows;
-            mailContent.anchoredPosition=new Vector2(0,Mathf.Clamp(offset,0,height-MailListHeight));
-            receiveAll.interactable=!mailBusy && mailItems.Length>0;
-            receiveAllLabel.text=mailBusy?"받는 중…":"모두 받기";
+            rewardLayout.Rows(display.Length,preserveScroll?rewardLayout.Offset:0);
+            mailTimers.Clear();
+            MailboxLayout.SetEnabled(receiveAll,!mailBusy && mailItems.Length>0,mailBusy?"받는 중…":"모두 받기");
             mailStatus.text=mailBusy?"수령 중…":!mailLoaded?"불러오는 중…":"";
             if(mailLoaded && display.Length==0)
-                Text("Empty",mailContent,"받을 수 있는 우편이 없습니다.",0,180,MailListWidth,64,28,Color.white);
+                rewardLayout.Label(mailContent,"Empty","받을 수 있는 우편이 없습니다.",0,205,MailboxLayout.ListWidth,64,28,Color.white);
             for(int i=0;i<display.Length;i++)
             {
                 var item=display[i];
                 bool received=mailReceived.Contains(item.PostId);
-                var row=Node("Mail"+item.PostId,mailContent,0,i*MailRowHeight,MailListWidth,60);
-                AttendancePaper("Tile",row,0,0,MailListWidth,60,new Color(.09f,.16f,.32f),new Color(.32f,.45f,.73f),12);
-                var ink=received?Color.gray:Color.white;
-                var avatar=MailArt("Operator",row,12,7,46,46);
-                if(received) avatar.color=new Color(1,1,1,.45f);
-                Text("Sender",row,"운영자",67,0,84,60,20,ink);
-                foreach(float x in new[]{162f,735f,905f,1082f})
-                    Box("Divider",row,x,16,1,28,new Color(.76f,.71f,.56f,.65f));
-                Text("Subject",row,item.Message,181,0,536,60,23,ink,TextAlignmentOptions.MidlineLeft,true);
-                var time=Text("Remaining",row,received?"수령 완료":MailTime(item.ExpiresAt),750,0,142,60,18,ink,TextAlignmentOptions.Center,true);
+                var row=rewardLayout.Row("Mail"+item.PostId,i,item.Message,received?"수령 완료":MailTime(item.ExpiresAt),received,false,out var time);
                 if(!received) mailTimers.Add((item,time));
-                var icon=MailCurrency(item.Currency,row,921,17,29,26);
-                if(received) icon.gameObject.AddComponent<CanvasGroup>().alpha=.4f;
-                Text("Amount",row,"× "+item.Amount.ToString("N0",CultureInfo.InvariantCulture),957,0,117,60,18,ink,TextAlignmentOptions.MidlineLeft,true);
-                MailGloss("ReceiveFace",row,1097,9,137,42,received);
-                Text("ReceiveLabel",row,received?"수령 완료":"받기",1097,9,137,42,21,Color.white);
-                MailHit("받기",row,1097,9,137,42,()=>ClaimMail(item.PostId)).interactable=!mailBusy && !received;
+                rewardLayout.Amount(row,item.Currency,item.Amount,received);
+                var button=rewardLayout.RowAction(row,"받기",received?"수령 완료":"받기",()=>ClaimMail(item.PostId),false);
+                if(mailBusy || received) MailboxLayout.SetEnabled(button,false);
             }
         }
 
@@ -247,9 +178,9 @@ namespace Assets.Scripts.Sight.Surface.Consist
                     DrawMailRows(true);
                     // Keep the currently processed row visible during a long receive-all queue.
                     int index=mailSessionRows.FindIndex(r=>r.PostId==item.PostId);
-                    float y=index*MailRowHeight, offset=mailContent.anchoredPosition.y;
-                    if(y<offset || y+MailRowHeight>offset+MailListHeight)
-                        mailContent.anchoredPosition=new Vector2(0,Mathf.Clamp(y,0,mailContent.sizeDelta.y-MailListHeight));
+                        float y=index*MailboxLayout.RowHeight, offset=rewardLayout.Offset;
+                        if(y<offset || y+MailboxLayout.RowHeight>offset+MailboxLayout.ListHeight)
+                        mailContent.anchoredPosition=new Vector2(0,Mathf.Clamp(y,0,mailContent.sizeDelta.y-MailboxLayout.ListHeight));
                     await ShowMailReward(opened,item);
                 }
             }
@@ -276,39 +207,6 @@ namespace Assets.Scripts.Sight.Surface.Consist
             }
         }
 
-        Button MailHit(string name, Transform parent, float x, float y, float w, float h, UnityEngine.Events.UnityAction action)
-        {
-            var button=Hit(name,parent,x,y,w,h,action);
-            var colors=button.colors; colors.disabledColor=Color.clear; button.colors=colors;
-            return button;
-        }
-
-        static void MailGloss(string name, Transform parent, float x, float y, float w, float h, bool muted)
-        {
-            AttendancePaper(name+"Shadow",parent,x,y+3,w,h,new Color(0,.12f,.08f,.15f),Color.clear,h/2,0);
-            AttendancePaper(name+"Rim",parent,x,y,w,h,muted?new Color(.67f,.78f,.68f):new Color(.91f,.75f,.36f),new Color(1,.94f,.72f),h/2,1);
-            var graphic=Node(name,parent,x+3,y+3,w-6,h-6).gameObject.AddComponent<MailGlossGraphic>();
-            graphic.Muted=muted; graphic.raycastTarget=false;
-        }
-
-        RectTransform MailCurrency(string currency, Transform parent, float x, float y, float w, float h)
-        {
-            var root=Node("CurrencyIcon",parent,x,y,w,h);
-            var texture=currency=="Coin"?Resources.Load<Texture2D>("Gameplay/level-up-Coin"):currency=="Jem"?Resources.Load<Texture2D>("Gameplay/level-up-Jem"):null;
-            if(texture)
-            {
-                float scale=Mathf.Min(w/texture.width,h/texture.height);
-                Art("Currency",root,texture,(w-texture.width*scale)/2,(h-texture.height*scale)/2,texture.width*scale,texture.height*scale);
-            }
-            else
-            {
-                bool gold=currency=="Gold";
-                AttendancePaper("CurrencyBadge",root,0,0,w,h,gold?new Color(1,.79f,.24f):new Color(.29f,.67f,.47f),gold?new Color(.78f,.54f,.13f):new Color(.16f,.45f,.29f),gold?Mathf.Min(w,h)/2:8,2);
-                Text("Symbol",root,gold?"G":currency=="Cash"?"C":currency,0,0,w,h,h*.52f,Color.white);
-            }
-            return root;
-        }
-
         async Task ShowMailReward(RectTransform opened, MailItem item)
         {
             var overlay=Node("RewardOverlay",opened,0,0,Width,Height);
@@ -323,7 +221,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 AttendancePaper("Glow"+i,card,-i*6,-i*6,400+i*12,330+i*12,new Color(1,.83f,.32f,.035f),Color.clear,28+i*5,0);
             AttendancePaper("Card",card,0,0,400,330,new Color(1,.98f,.90f),new Color(.78f,.61f,.28f),28,2);
             Text("Title",card,"보상 획득",35,22,330,40,28,AttendanceInk);
-            MailCurrency(item.Currency,card,152,77,96,84);
+            rewardLayout.Currency(item.Currency,card,152,77,96,84);
             Text("Amount",card,"+"+item.Amount.ToString("N0",CultureInfo.InvariantCulture),24,167,352,58,44,AttendanceInk,TextAlignmentOptions.Center,true);
             string currency=item.Currency=="Coin"?"코인":item.Currency=="Jem"?"젬":item.Currency=="Gold"?"골드":item.Currency=="Cash"?"캐시":item.Currency;
             Text("Currency",card,currency,35,228,330,27,19,new Color(.43f,.52f,.41f));
@@ -346,30 +244,6 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 }
             }
             finally { if(overlay) { overlay.gameObject.SetActive(false); Dispose(overlay.gameObject); } }
-        }
-    }
-
-    [RequireComponent(typeof(CanvasRenderer))]
-    public sealed class MailGlossGraphic : MaskableGraphic
-    {
-        public bool Muted;
-        protected override void OnPopulateMesh(VertexHelper vh)
-        {
-            vh.Clear(); var r=rectTransform.rect; float radius=r.height/2;
-            const int slices=32;
-            for(int i=0;i<=slices;i++)
-            {
-                float t=i/(float)slices, y=r.yMin+t*r.height;
-                float inset=radius-Mathf.Sqrt(Mathf.Max(0,radius*radius-(y-r.center.y)*(y-r.center.y)));
-                Color c=Color.Lerp(new Color(.005f,.19f,.12f),new Color(.04f,.62f,.39f),t);
-                // The narrow upper reflection fades into the darker curved lower surface.
-                float shine=Mathf.Exp(-Mathf.Pow((t-.85f)/.105f,2))*.65f;
-                c=Color.Lerp(c,new Color(.83f,1,.88f),shine);
-                if(Muted) c=Color.Lerp(new Color(.39f,.53f,.44f),new Color(.81f,.89f,.79f),t*.55f+shine*.35f);
-                vh.AddVert(new Vector2(r.xMin+inset,y),c,Vector2.zero);
-                vh.AddVert(new Vector2(r.xMax-inset,y),Color.Lerp(c,Muted?new Color(.46f,.60f,.50f):new Color(.01f,.28f,.17f),.24f),Vector2.zero);
-                if(i>0){int n=i*2;vh.AddTriangle(n-2,n,n-1);vh.AddTriangle(n-1,n,n+1);}
-            }
         }
     }
 

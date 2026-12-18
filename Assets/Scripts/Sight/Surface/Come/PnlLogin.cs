@@ -136,7 +136,7 @@ namespace Assets.Scripts.Sight.Surface.Come
                     }
                     step = "차트 불러오기";
                     LoginProgress("게임 정보를 불러오고 있습니다.");
-                    await BackendChart.LoadAllAsync();
+                    await BackendChart.LoadAllAsync(message => { if (this) LoginProgress(message); });
                     step = "출석 정보 불러오기";
                     await BackendAttendance.Instance.LoadAsync();
                     step = "프로필 불러오기";
@@ -147,7 +147,7 @@ namespace Assets.Scripts.Sight.Surface.Come
                     inpPw.text = "";
                     _ = BackendMatchHistory.Instance;
                     BackendDuty.Instance.ConsistPage(0);
-                    step="게임 서버 연결";LoginProgress("게임 서버에 연결하고 있습니다.");
+                    step="플레이어 준비";LoginProgress("플레이어 정보를 준비하고 있습니다.");
                     // Resolve after authentication, not during scene Awake while
                     // the previous scene's objects may still await destruction.
                     net=NetworkDuty.ForLogin();
@@ -168,14 +168,15 @@ namespace Assets.Scripts.Sight.Surface.Come
 
         static string FailureMessage(Exception error, string step)
         {
-            if(error.Message=="LoginConnectionTimeout")return "게임 서버 연결 시간이 초과됐습니다. 다시 로그인해 주세요.";
-            if(error.Message=="LoginConnectionLost")return "게임 서버 연결이 끊어졌습니다. 다시 로그인해 주세요.";
+            if(error.Message=="ProfileSetupTimeout")return "플레이어 정보 준비 시간이 초과됐습니다. 다시 로그인해 주세요.";
             if (error is GameApiException api)
             {
                 if (api.Message == "MatchProtocolMismatch") return api.UserMessage;
                 if (api.Message == "GuestLinked") return "이미 연동된 계정입니다. 연동한 아이디와 비밀번호로 로그인해 주세요.";
                 if (api.Message == "GuestUnavailable") return "기존 게스트 계정에 접속할 수 없습니다. 관리자에게 문의해 주세요.";
                 if (api.Message == "InvalidToken") return "자동 로그인이 만료됐습니다. 다시 로그인해 주세요.";
+                if (step == "차트 불러오기" && api.TransientReadFailure)
+                    return "게임 정보를 받지 못했습니다. 인터넷 연결을 확인한 후 다시 로그인해 주세요.";
                 if (api.Status == 0)
                     return "게임 서버에 연결할 수 없습니다. 서버가 실행 중인지 확인한 후 다시 시도해 주세요.";
                 if (api.Message == "InvalidLogin")
