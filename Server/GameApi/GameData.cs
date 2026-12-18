@@ -38,7 +38,8 @@ public sealed class GameData(Database db)
         var rows = await cmd.ExecuteScalarAsync() as string ?? throw new ApiFault(404, "ChartNotFound");
         var chart = JsonSerializer.Deserialize<JsonElement>(rows);
         return name == "SkillMatch"
-            ? JsonSerializer.SerializeToElement(chart.EnumerateArray().Where(ArenaVisible))
+            ? JsonSerializer.SerializeToElement(chart.EnumerateArray().Where(ArenaVisible)
+                .OrderBy(hall => hall.GetProperty("HallIdx").GetInt32()))
             : chart;
     }
 }

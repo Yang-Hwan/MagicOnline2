@@ -27,6 +27,7 @@ namespace Assets.Scripts.Exert.BackSys
                 throw new GameApiException(409, "MatchProtocolMismatch");
             var codes = await Load<CommonCodeData>("CommonCode");
             var halls = await Load<SkillMatchData>("SkillMatch");
+            halls.Sort((a, b) => a.HallIdx.CompareTo(b.HallIdx));
             var attendance = await Load<AttendanceData>("Attendance");
             commonCodeData = codes; skillMatchData = halls; attendanceData = attendance;
             await Assets.Scripts.Exert.Network.MatchEquipmentRuntime.RefreshLocalAsync();

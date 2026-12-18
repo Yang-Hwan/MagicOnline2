@@ -13,6 +13,11 @@ string schema="chart_test_"+Guid.NewGuid().ToString("N");
 async Task Sql(string sql){await using var cmd=root.CreateCommand(sql); await cmd.ExecuteNonQueryAsync();}
 int count=0;
 void Check(bool ok,string label){if(!ok)throw new Exception(label); Console.WriteLine("PASS: "+label);count++;}
+var arenas=AdminReadService.ChartTable("SkillMatch", """
+[{"HallIdx":10},{"HallIdx":2,"IsVisible":"N"},{"HallIdx":1}]
+""");
+Check(arenas.Rows.Select(row=>row[1]).SequenceEqual(new[]{"1","2","10"}) && arenas.Rows[1][0]=="숨김"
+    && arenas.SourceRows!.SequenceEqual(new[]{2,1,0}), "numeric HallIdx order preserves hidden rows and edit/delete indices");
 var ordered=AdminReadService.ChartTable("CommonCode", """
 [{"GrpCd":"B","ComCd":"b","Ord":1},{"GrpCd":"A","ComCd":"a10","Ord":10},{"GrpCd":"#","ComCd":"header"},{"GrpCd":"A","ComCd":"legacy"},{"GrpCd":"A","ComCd":"a2","Ord":2},{"GrpCd":"A","ComCd":"tie","Ord":2}]
 """);
@@ -128,7 +133,9 @@ try
         if(name=="SkillMatch") {
             Check(added.Rows.Last()!["IsVisible"]!.ToString()=="Y","legacy halls default to visible");
             var game=new GameData(new Database(source));
-            Check((await game.Chart(name)).EnumerateArray().Any(h=>h.GetProperty("HallIdx").GetInt32()==2147483646),"new hall is listed");
+            var hallIds=(await game.Chart(name)).EnumerateArray().Select(h=>h.GetProperty("HallIdx").GetInt32()).ToArray();
+            Check(hallIds.Contains(2147483646),"new hall is listed");
+            Check(hallIds.SequenceEqual(hallIds.Order()),"game API lists halls by ascending HallIdx");
             values["IsVisible"]="invalid";
             await Reject(name,added.Rows.Count-1,added.Revision,values,400);
             values["IsVisible"]="N";

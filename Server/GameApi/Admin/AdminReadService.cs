@@ -111,6 +111,8 @@ public sealed partial class AdminReadService(Database db)
         var columns = rows.SelectMany(row => row.Value.EnumerateObject().Select(p => p.Name)).Distinct().ToArray();
         if (name == "SkillMatch")
         {
+            // Keep the original chart indices for edit and delete links.
+            rows = rows.OrderBy(row => row.Value.GetProperty("HallIdx").GetInt32()).ToArray();
             var keys=columns.Where(key=>key!="IsVisible").ToArray();
             return new(["노출", ..keys],rows.Select(row=>new[]{GameData.ArenaVisible(row.Value)?"표시":"숨김"}
                 .Concat(keys.Select(key=>row.Value.TryGetProperty(key,out var value)?value.ToString():"—")).ToArray()).ToList())
