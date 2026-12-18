@@ -267,10 +267,31 @@ namespace Assets.Scripts.Sight.Surface.Consist
             catch(Exception e){if(panel && panel.gameObject.activeInHierarchy)FriendSocial.Instance.Toast(e.Message);}
             finally{sendingChallenge=false;}
         }
+        FriendSocial.Invite pendingFriendly;
+        internal bool IsEnteringFriendly => pendingFriendly != null;
+
         internal void EnterFriendly(FriendSocial.Invite invite)
         {
-            if(!legacyRooms || !NetworkManager.TryGetExistingNetwork(out var net) || !(net is PunNetwork pun))
-            {FriendSocial.Instance.Toast("경기 서버 연결을 확인해 주세요.");return;}
+            if (!isActiveAndEnabled || LeavingAccount || IsEnteringFriendly || IsGuildWarSearching) return;
+            var panel = Dialog("친선전", "경기 서버에 연결하고 있습니다.");
+            SolidButton("취소", panel, 270, 270, 300, 72, CloseModal);
+            pendingFriendly = invite;
+            SyncMenuConnection();
+            TickFriendlyEntry();
+        }
+
+        void TickFriendlyEntry()
+        {
+            if (LeavingAccount || GameApiClient.UserId != NetworkManager.uuid) { CloseModal(); return; }
+            if (Time.unscaledTime >= lobbyDeadline || !legacyRooms)
+            {
+                CloseModal();
+                FriendSocial.Instance.Toast("친선전 서버에 연결하지 못했습니다. 다시 요청해 주세요.");
+                return;
+            }
+            if (!NetworkManager.LobbyReady || !NetworkManager.TryGetExistingNetwork(out var net) || !(net is PunNetwork pun)) return;
+            var invite = pendingFriendly;
+            pendingFriendly = null;
             CloseModal();
             legacyRooms.GotoFriendRoom(pun,invite.Hall,invite.Id,invite.Other);
         }

@@ -255,6 +255,23 @@ namespace Assets.Scripts.Exert.Network
         }
 
 
+        // A room takes over the connection from its menu until we return to a menu page.
+        public static bool LobbyReady => _network is PunNetwork pun && pun && pun.LobbyReady;
+
+        public static void SetMultiplayerActive(bool active)
+        {
+            if (!Application.isPlaying) return;
+            if (active && !string.IsNullOrEmpty(uuid) && uuid == GameApiClient.UserId)
+            {
+                network.Connect();
+            }
+            else if (_network && _network.ConnectionRequested)
+            {
+                // Keep the local player and account. Stop background reconnects as well.
+                _network.Disconnect();
+            }
+        }
+
         // Teardown must never use the lazy getter: it could recreate Network/PhotonMono.
         public static bool TryGetExistingNetwork(out NetworkEngine existing)
         {

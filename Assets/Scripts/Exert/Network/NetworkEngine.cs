@@ -59,6 +59,7 @@ namespace Assets.Scripts.Exert.Network
         private float reachableTimer = 0.0f;
         protected bool oldReachable = false;
         protected bool isConnectOk = false;
+        public bool ConnectionRequested => isConnectOk;
         public bool opponenWaitingForYourTurn { get; protected set; }
         protected int OtherDisconnect = 0;
         protected int OtherDisconnectMax = 1;

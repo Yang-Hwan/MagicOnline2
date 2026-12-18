@@ -19,6 +19,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             public RawImage TierBadge;
             public string ImageBinding;
             public Graphic Entry;
+            public Button HitArea;
             public TMP_Text Title,Status,Prize,Rules,Goal,Time,Finish,Action;
             public int Logical=int.MinValue,Index=-1;
             public bool Selected;
@@ -134,6 +135,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 if(!arenaCarousel.Settled || c.Logical!=arenaCarousel.Target)arenaCarousel.SnapTo(c.Logical);
                 else if(c.Index<BackendChart.skillMatchData.Count)EnterArena(BackendChart.skillMatchData[c.Index]);
             });
+            c.HitArea=hit;
             hit.transition=UnityEngine.UI.Selectable.Transition.None;
             hit.targetGraphic.color=Color.clear;
             return c;
@@ -165,7 +167,12 @@ namespace Assets.Scripts.Sight.Surface.Consist
                     StartCoroutine(LoadArenaImage(c,hall.ArenaImage,imageBinding));
             }
             c.Title.text=hall.HallName;
-            c.Status.text=roomCounts.TryGetValue(hall.HallIdx,out int count)?$"접속자 {count:N0}명":"접속자 확인 중";
+            bool connected = !Application.isPlaying || arenaReady;
+            c.Status.text = !connected
+                ? (arenaRetrying ? "서버 재연결 중…" : "서버 연결 중…")
+                : roomCounts.TryGetValue(hall.HallIdx,out int count) ? $"접속자 {count:N0}명" : "접속자 확인 중";
+            c.HitArea.interactable = !c.Selected || connected;
+            c.Entry.color = connected ? Color.white : new Color(1,1,1,.35f);
             c.Prize.text=$"{hall.PrizeCoin:N0} 코인";
             c.Rules.text=$"{hall.MatchBall}구";c.Goal.text=$"{hall.TargetHit}개";c.Time.text=$"{hall.MatchTotMin}분";
             // Finish rules remain active in play; omit this row from the arena card.

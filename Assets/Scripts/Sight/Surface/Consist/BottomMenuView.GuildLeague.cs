@@ -42,7 +42,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 GButton("4구",match,708,70,155,46,()=>{leagueBall=4;DrawGuildLeague();},!leagueSearching,leagueBall==4);
                 GButton("3구",match,881,70,155,46,()=>{leagueBall=3;DrawGuildLeague();},!leagueSearching,leagueBall==3);
                 GButton(leagueSearching?"매칭 취소":"공식 길드전 시작",match,647,184,390,61,()=>{if(leagueSearching)StopGuildWarSearch();else StartGuildWarSearch();DrawGuildLeague();},leagueSearching || s.TodayGames<s.DailyLimit,true);
-                Text("MatchPolicy",match,leagueSearching?"비슷한 실력의 다른 길드원을 찾는 중…":"입장 무료 · 등급과 레벨이 비슷한 상대 매칭\n같은 상대는 하루 한 번만 점수 반영",24,190,593,67,22,Color.cyan,TextAlignmentOptions.MidlineLeft,true);
+                Text("MatchPolicy",match,leagueSearching?(NetworkManager.LobbyReady?"비슷한 실력의 다른 길드원을 찾는 중…":"경기 서버에 연결하고 있습니다."):"입장 무료 · 등급과 레벨이 비슷한 상대 매칭\n같은 상대는 하루 한 번만 점수 반영",24,190,593,67,22,Color.cyan,TextAlignmentOptions.MidlineLeft,true);
                 var recent=GPanel("RecentGuildWars",guildBody,454,405,1082,145);
                 Text("RecentTitle",recent,"최근 길드전",15,8,260,35,25,Yellow,TextAlignmentOptions.MidlineLeft);
                 for(int i=0;i<2 && i<s.Recent.Length;i++){var r=s.Recent[i];Text("Result"+i,recent,$"{ResultLabel(r.Result)}   {r.Delta:+0;-0;0}점   vs {r.Opponent}",20,49+i*43,1035,40,25,Color.white,TextAlignmentOptions.MidlineLeft,true);}
@@ -116,13 +116,14 @@ namespace Assets.Scripts.Sight.Surface.Consist
         }
         void StartGuildWarSearch()
         {
-            if(leagueSearching)return;
-            if(!Photon.Pun.PhotonNetwork.IsConnectedAndReady || Photon.Pun.PhotonNetwork.InRoom){GuildError(new Exception("경기 서버 연결을 확인해 주세요."));return;}
+            if(leagueSearching || LeavingAccount || IsEnteringFriendly || Photon.Pun.PhotonNetwork.InRoom)return;
             leagueSearchVersion++;leagueSearching=true;leagueNextQueue=0;
+            SyncMenuConnection();
         }
         void StopGuildWarSearch()
         {
             bool was=leagueSearching;leagueSearching=false;leagueSearchVersion++;
+            if(was) SyncMenuConnection();
             if(was && Application.isPlaying && guildOwner==GameApiClient.UserId)CancelLeagueQueue();
         }
         async void CancelLeagueQueue()
@@ -134,7 +135,17 @@ namespace Assets.Scripts.Sight.Surface.Consist
         }
         void TickGuildWarSearch()
         {
-            if(Application.isPlaying && leagueSearching && !leaguePolling && Time.unscaledTime>=leagueNextQueue)PollGuildWarQueue();
+            if (!Application.isPlaying || !leagueSearching || leaguePolling) return;
+            if (!NetworkManager.LobbyReady)
+            {
+                if (Time.unscaledTime < lobbyDeadline) return;
+                StopGuildWarSearch();
+                if (guildTab == 3) DrawGuildLeague();
+                GuildError(new Exception("경기 서버에 연결하지 못했습니다. 다시 시도해 주세요."));
+                return;
+            }
+            if (leagueNextQueue == 0 && guildTab == 3) DrawGuildLeague();
+            if (Time.unscaledTime >= leagueNextQueue) PollGuildWarQueue();
         }
         async void PollGuildWarQueue()
         {
@@ -153,7 +164,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 if(!GuildCurrent(version)||!leagueSearching||search!=leagueSearchVersion)return;
                 if(ticket.State=="Matched")
                 {
-                    if(!legacyRooms || !NetworkManager.TryGetExistingNetwork(out var net) || !(net is PunNetwork pun))throw new Exception("경기 서버 연결을 확인해 주세요.");
+                    if(!NetworkManager.LobbyReady || !legacyRooms || !NetworkManager.TryGetExistingNetwork(out var net) || !(net is PunNetwork pun))throw new Exception("경기 서버 연결을 확인해 주세요.");
                     leagueSearching=false;CloseModal();legacyRooms.GotoGuildWarRoom(pun,ticket.HallId,ticket.MatchId,ticket.OpponentUserId);
                 }
             }

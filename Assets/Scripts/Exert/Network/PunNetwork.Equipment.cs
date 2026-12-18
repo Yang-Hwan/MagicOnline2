@@ -102,11 +102,14 @@ namespace Assets.Scripts.Exert.Network
         static string profileOwner,practiceRun;
         static int practiceShot;
         public static void ClearLocal(){localProfile=practiceProfile=stageProfile=null;profileOwner=practiceRun=null;practiceShot=0;}
-        public static async Task RefreshLocalAsync()
+        public static async Task RefreshLocalAsync(Action<string> loginProgress = null)
         {
             var owner=GameApiClient.UserId;if(string.IsNullOrEmpty(owner))return;
             await FlushProgressAsync();
-            var p=await GameApiClient.Request<MatchEquipmentProfile>("/api/me/cue");
+            if(GameApiClient.UserId!=owner)throw new InvalidOperationException("AccountChanged");
+            var p=loginProgress == null
+                ? await GameApiClient.Request<MatchEquipmentProfile>("/api/me/cue")
+                : await GameApiClient.GetLoginData<MatchEquipmentProfile>("/api/me/cue", loginProgress);
             if(GameApiClient.UserId==owner){localProfile=p;profileOwner=owner;}
         }
         public static void BeginPracticeRun()

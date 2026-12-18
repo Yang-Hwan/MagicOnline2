@@ -13,24 +13,24 @@ namespace Assets.Scripts.Exert.BackSys
         public static List<AttendanceData> attendanceData = new List<AttendanceData>();
         [Serializable] sealed class Rows<T> { public T[] Items; }
         [Serializable] sealed class Protocol { public int Version; }
-        static async Task<List<T>> Load<T>(string name)
+        static async Task<List<T>> Load<T>(string name, Action<string> progress)
         {
-            var json = await GameApiClient.Request<string>("/api/charts/" + name);
+            var json = await GameApiClient.GetLoginData<string>("/api/charts/" + name, progress);
             return new List<T>(JsonUtility.FromJson<Rows<T>>("{\"Items\":" + json + "}").Items);
         }
-        public static async Task LoadAllAsync()
+        public static async Task LoadAllAsync(Action<string> progress = null)
         {
             Protocol protocol;
-            try { protocol = await GameApiClient.Request<Protocol>("/api/match-protocol"); }
+            try { protocol = await GameApiClient.GetLoginData<Protocol>("/api/match-protocol", progress); }
             catch (GameApiException e) when (e.Status == 404) { throw new GameApiException(409, "MatchProtocolMismatch"); }
             if (protocol == null || protocol.Version != MatchRulesContract.CurrentVersion)
                 throw new GameApiException(409, "MatchProtocolMismatch");
-            var codes = await Load<CommonCodeData>("CommonCode");
-            var halls = await Load<SkillMatchData>("SkillMatch");
+            var codes = await Load<CommonCodeData>("CommonCode", progress);
+            var halls = await Load<SkillMatchData>("SkillMatch", progress);
             halls.Sort((a, b) => a.HallIdx.CompareTo(b.HallIdx));
-            var attendance = await Load<AttendanceData>("Attendance");
+            var attendance = await Load<AttendanceData>("Attendance", progress);
+            await Assets.Scripts.Exert.Network.MatchEquipmentRuntime.RefreshLocalAsync(progress);
             commonCodeData = codes; skillMatchData = halls; attendanceData = attendance;
-            await Assets.Scripts.Exert.Network.MatchEquipmentRuntime.RefreshLocalAsync();
         }
         public static async void LoadAllChart() { try { await LoadAllAsync(); } catch(Exception e) { Debug.LogWarning(e.Message); } }
         public static void LoadCommonCode() => LoadAllChart();

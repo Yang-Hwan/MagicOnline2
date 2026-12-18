@@ -312,7 +312,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
 			//circleContents[currentPage].localScale = Vector3.one * circleContentScale;
 			circleContents[currentPage].transform.GetChild(0).GetComponent<Image>().sprite = nav_bg_on;
 
-			mainComps[4 - currentPage].CompOpen(true);
+            Assets.Scripts.Exert.Network.NetworkManager.SetMultiplayerActive(currentPage == 2);
+            mainComps[4 - currentPage].CompOpen(true);
 			practiceMenu.SetVisible(currentPage == 3);
 			Vector3 pos = circleContents[currentPage].GetComponent<RectTransform>().anchoredPosition;
 			circleContents[currentPage].transform.GetChild(1).GetComponent<Image>().color = new Color(1, 1, 1, 1f);

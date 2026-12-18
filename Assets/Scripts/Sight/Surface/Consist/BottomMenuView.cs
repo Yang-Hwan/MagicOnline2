@@ -42,6 +42,9 @@ namespace Assets.Scripts.Sight.Surface.Consist
         RawImage backplate, navIcon;
         RoomSwipe legacyRooms;
         NetworkEngine subscribedNetwork;
+        bool arenaReady, arenaRetrying;
+        float lobbyDeadline;
+        const float LobbyTimeout = 20f;
         bool initialized;
         int selectedHall, rankFilter, shopFilter;
         bool walletRefreshPending, bustCheckPending;
@@ -141,7 +144,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 Hit("Nav" + i, design, i * Width / 5, 838, Width / 5, 103, () => {if(page==4){shopFilter=0;shopPage=0;}SelectPage(page);});
             }
             if(Application.isPlaying)operations=OperationsPanel.Install(design,font,false,()=>CurrentPage==0&&!modal&&!playerPage);
-            if(operations)operations.BindMailbox(OpenMailbox,()=>mailItems.Length,UpdateMailBadge);
+            if(operations)operations.BindMailbox(OpenRewardMailbox,()=>mailOwner==GameApiClient.UserId?mailItems.Length:0,UpdateMailBadge);
             initialized = true;
             RefreshUser(); Resize(); Subscribe();
             int initial = PracticeSceneFlow.ReturnToPracticeMenu ? (PracticeSceneFlow.SelectedMode == PracticeSceneFlow.Mode.MatchReplay ? 0 : 1) : (BackendDuty.Instance != null ? BackendDuty.Instance.mainP : 0);
@@ -160,6 +163,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             CurrentPage = Mathf.Clamp(page, 0, 4);
             if (CurrentPage != 2 && bustNotice) HideBustNotice();
             ClosePlayerPage();CloseModal(); Clear(body);
+            SyncMenuConnection();
             backplate.texture = plates[CurrentPage];
             for (int i = 0; i < navLabels.Count; i++) navLabels[i].color = i == CurrentPage ? Yellow : Color.white;
             float[] ix = { 115, 404, 728, 1093, 1417 };
@@ -226,8 +230,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
         {
             if (!CanEnter(hall, BackendGame.Instance.UserMainData.Coin))
             { Dialog("입장 조건", $"보유 코인이 {hall.PrizeCoin:N0} ~ {hall.MaxCoin:N0} 코인인 경우 입장할 수 있습니다."); return; }
-            if (!legacyRooms || !NetworkManager.TryGetExistingNetwork(out var network))
-            { Dialog("경기장", "서버 연결을 확인한 후 다시 시도해 주세요."); return; }
+            if (CurrentPage != 2 || !isActiveAndEnabled || !legacyRooms || !NetworkManager.LobbyReady ||
+                IsEnteringFriendly || IsGuildWarSearching || LeavingAccount) return;
             // Keep the original matchmaking, waiting room, cancellation and match transition.
             legacyRooms.GotoWaitRoom(hall.HallIdx);
         }
@@ -258,7 +262,12 @@ namespace Assets.Scripts.Sight.Surface.Consist
             return panel;
         }
 
-        void CloseModal() { CloseGuildState(); if (modal) { GameAudio.Play(SoundCue.Close, .35f); modal.gameObject.SetActive(false); Dispose(modal.gameObject); modal = null; } }
+        void CloseModal()
+        {
+            CloseGuildState();
+            if (IsEnteringFriendly) { pendingFriendly = null; SyncMenuConnection(); }
+            if (modal) { GameAudio.Play(SoundCue.Close, .35f); modal.gameObject.SetActive(false); Dispose(modal.gameObject); modal = null; }
+        }
         void RefreshUser()
         {
             if (!initialized) return;
@@ -308,13 +317,41 @@ namespace Assets.Scripts.Sight.Surface.Consist
             if (!initialized || !Application.isPlaying) return;
             BackendGame.Instance.onGameDataLoadEvent.RemoveListener(UserDataChanged);
             BackendGame.Instance.onGameDataLoadEvent.AddListener(UserDataChanged);
-            if (subscribedNetwork == null && !string.IsNullOrEmpty(GameApiClient.UserId))
+        }
+
+        void SyncMenuConnection()
+        {
+            if (!Application.isPlaying || !initialized || !isActiveAndEnabled) return;
+            bool arenas = CurrentPage == 2;
+            bool requested = !LeavingAccount && (arenas || IsEnteringFriendly || IsGuildWarSearching);
+            if (subscribedNetwork && !arenas)
             {
-                var network = NetworkManager.network;
-                subscribedNetwork = network; network.OnNetworkRoomUpdate += RoomCountsChanged; network.GetRoomsInfo();
+                subscribedNetwork.OnNetworkRoomUpdate -= RoomCountsChanged;
+                subscribedNetwork = null;
+                roomCounts.Clear();
+            }
+            NetworkManager.SetMultiplayerActive(requested);
+            lobbyDeadline = Time.unscaledTime + LobbyTimeout;
+            arenaReady = arenas && NetworkManager.LobbyReady;
+            arenaRetrying = false;
+            if (arenas && !subscribedNetwork && NetworkManager.TryGetExistingNetwork(out var network))
+            {
+                subscribedNetwork = network;
+                network.OnNetworkRoomUpdate += RoomCountsChanged;
+                if (arenaReady) network.GetRoomsInfo();
             }
         }
-        void OnEnable() { FriendSocial.Menu=this; if(FriendSocial.Instance){FriendSocial.Instance.FriendsChanged+=RefreshFriends;FriendSocial.Instance.GuildChanged+=RefreshGuild;} if (initialized) { RefreshUser(); Subscribe(); nextWalletRefresh = 0; if (CurrentPage == 2) CheckBustOnMultiplayerEntry(); if (CurrentPage == 3) SelectPage(3); else RefreshWalletFromServer(); } }
+
+        void OnEnable()
+        {
+            FriendSocial.Menu=this;
+            if(FriendSocial.Instance){FriendSocial.Instance.FriendsChanged+=RefreshFriends;FriendSocial.Instance.GuildChanged+=RefreshGuild;}
+            if (!initialized) return;
+            RefreshUser(); Subscribe(); SyncMenuConnection();
+            nextWalletRefresh = 0;
+            if (CurrentPage == 2) { RefreshArenaCards(); CheckBustOnMultiplayerEntry(); }
+            if (CurrentPage == 3) SelectPage(3); else RefreshWalletFromServer();
+        }
         void OnDisable()
         {
             rankingRequest++;
@@ -328,6 +365,10 @@ namespace Assets.Scripts.Sight.Surface.Consist
             BackendGame.Instance.onGameDataLoadEvent.RemoveListener(UserDataChanged);
             if (subscribedNetwork != null) subscribedNetwork.OnNetworkRoomUpdate -= RoomCountsChanged;
             subscribedNetwork = null;
+            roomCounts.Clear();
+            pendingFriendly = null;
+            // The waiting panel replaces this menu before PUN has joined the room.
+            if (!legacyRooms || !legacyRooms.OpeningRoom) NetworkManager.SetMultiplayerActive(false);
             HideBustNotice();
         }
         void HideBustNotice()
@@ -339,7 +380,20 @@ namespace Assets.Scripts.Sight.Surface.Consist
         void LateUpdate()
         {
             if(playerPage && playerOwner!=GameApiClient.UserId)ClosePlayerPage();
+            if (IsEnteringFriendly) TickFriendlyEntry();
             TickGuild();
+            if (CurrentPage == 2)
+            {
+                bool ready = NetworkManager.LobbyReady;
+                if (arenaReady && !ready) { roomCounts.Clear(); lobbyDeadline = Time.unscaledTime + LobbyTimeout; }
+                bool retrying = !ready && Time.unscaledTime >= lobbyDeadline;
+                if (arenaReady != ready || arenaRetrying != retrying)
+                {
+                    arenaReady = ready;
+                    arenaRetrying = retrying;
+                    RefreshArenaCards();
+                }
+            }
             TickMailbox();
             Resize();
             RefreshWalletFromServer();

@@ -5,6 +5,7 @@ using Assets.Scripts.Exert.BackSys;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using MailIcon = Assets.Scripts.Sight.Surface.Consist.MailActionGraphic.Icon;
 using static Assets.Scripts.Exert.BackSys.ServiceStatus;
 
 namespace Assets.Scripts.Often
@@ -74,14 +75,15 @@ namespace Assets.Scripts.Often
                 unreadAnswers=data.UnreadAnswers;RefreshSettings();
             }catch(Exception){if(this&&op==revision)nextNews=Time.realtimeSinceStartup+10;}
         }
-        TMP_InputField Field(string name,string value,string placeholder,float y,float height,int limit,Action<string> changed)
+        TMP_InputField Field(string name,string value,string placeholder,float y,float height,int limit,Action<string> changed,RectTransform card=null)
         {
-            var bg=Panel(reader,name,208,y,1256,height,Blue);bg.raycastTarget=true;
+            float width=card?card.rect.width-88:1256;
+            var bg=Panel(card?card:reader,name,card?44:208,y,width,height,card?Ink:Blue);bg.raycastTarget=true;
             var input=bg.gameObject.AddComponent<TMP_InputField>();
-            var viewport=Rect("Clip",bg.transform,19,10,1218,height-20);
+            var viewport=Rect("Clip",bg.transform,19,10,width-38,height-20);
             viewport.gameObject.AddComponent<RectMask2D>();
-            var text=Label(viewport,"Input","",0,0,1218,height-20,32,Color.white,true);
-            var hint=Label(viewport,"Hint",placeholder,0,0,1218,height-20,30,Muted,true);
+            var text=Label(viewport,"Input","",0,0,width-38,height-20,card?28:32,Color.white,true);
+            var hint=Label(viewport,"Hint",placeholder,0,0,width-38,height-20,card?27:30,Muted,true);
             foreach(var t in new[]{text,hint}){
                 t.enableAutoSizing=false;t.overflowMode=TextOverflowModes.Overflow;t.fontStyle=FontStyles.Normal;
                 if(limit>100)t.alignment=TextAlignmentOptions.TopLeft;
@@ -98,9 +100,29 @@ namespace Assets.Scripts.Often
             ButtonAt(reader,"New","문의하기",207,211,277,75,Compose,create);
             ButtonAt(reader,"History","내 문의 내역"+(unreadAnswers>0?"   "+unreadAnswers:""),503,211,327,75,History,!create);
         }
-        void StartQuestion(long message,long previous,string title)
+        void StartQuestion(long message,long previous,string title,Action backToLetter=null)
         {
-            draft=new Question{MessageId=message,PreviousId=previous,Subject=title,Category="기타"};matchText="";Compose();
+            if(backToLetter==null || draft.MessageId!=message || draft.PreviousId!=previous)
+            {
+                draft=new Question{MessageId=message,PreviousId=previous,Subject=title,Category="기타"};
+                matchText="";
+            }
+            if(backToLetter==null){Compose();return;}
+            var view=InboxFrame(backToLetter);
+            var card=LetterCard(view,draft.Subject,"문의하기",message>0?"메시지 #"+message:"문의 #"+previous);
+            var count=view.Label(card,"Count","문의 내용     "+draft.Body.Length+" / 2,000",44,180,1100,46,24,Muted,true);
+            Field("Body",draft.Body,"문의 내용을 입력해 주세요. 비밀번호와 인증번호는 제외해 주세요.",232,184,2000,x=>{
+                draft.Body=x;count.text="문의 내용     "+x.Length+" / 2,000";
+            },card);
+            UpdateDraftDevice();
+            var status=view.Label(card,"Info","기기 정보   "+draft.Device,44,429,1162,48,22,Muted,true);
+            view.Footer("Send","문의 접수",()=>Submit(status,0),MailIcon.Question,355);
+            view.Footer("Options","문의 유형·경기 설정",Compose,x:685,secondary:true);
+        }
+        void UpdateDraftDevice()
+        {
+            string device=Application.platform+" · "+SystemInfo.deviceModel+" · 앱 "+Application.version;
+            draft.Device=device.Length>180?device.Substring(0,180):device;
         }
         void Compose()
         {
@@ -113,8 +135,7 @@ namespace Assets.Scripts.Often
             Field("Subject",draft.Subject,"문의 제목을 입력하세요.",471,69,100,x=>{draft.Subject=x;subject.text="제목     "+x.Length+" / 100";});
             var body=Label(reader,"Body","문의 내용     "+draft.Body.Length+" / 2,000",210,549,900,42,25,Muted,true);
             Field("Body",draft.Body,"발생 시각과 상황을 적어 주세요. 비밀번호와 인증번호는 제외해 주세요.",594,139,2000,x=>{draft.Body=x;body.text="문의 내용     "+x.Length+" / 2,000";});
-            string device=Application.platform+" · "+SystemInfo.deviceModel+" · 앱 "+Application.version;
-            draft.Device=device.Length>180?device.Substring(0,180):device;
+            UpdateDraftDevice();
             Label(reader,"Device","함께 전송   "+draft.Device,209,748,887,45,24,Muted,true);
             string relation=draft.MessageId>0?"관련 메시지 #"+draft.MessageId:draft.PreviousId>0?"이전 문의 #"+draft.PreviousId:"";
             var info=Label(reader,"Info",relation,209,791,912,48,25,Gold,true);
@@ -210,19 +231,44 @@ namespace Assets.Scripts.Often
             }
             Pager(index,(data.Length+3)/4,i=>HistoryPage(data,i));
         }
-        async void Conversation(long id,Action previous)
+        async void Conversation(long id,Action previous,bool fromMailbox=false)
         {
-            Frame("문의 상세",previous);var layer=reader;CenterText("문의 내용을 불러오고 있습니다.");
+            if(fromMailbox)InboxFrame(previous);else Frame("문의 상세",previous);
+            var layer=reader;CenterText("문의 내용을 불러오고 있습니다.");
             try{
                 string path=Tickets+"/"+id;
                 var data=await GameApiClient.Request<Detail>(path);
                 if(!this||!layer||reader!=layer)return;
-                Frame("문의 상세",previous);var t=data.Ticket;
-                Label(reader,"Title",t.Subject,218,219,1000,69,39,Color.white,true);
-                Label(reader,"State",t.Status,1230,218,226,67,31,Ice);
-                Label(reader,"Reference","접수번호 #"+id+"   ·   "+t.Category+"   ·   "+TimeText(t.CreatedAt),217,288,1207,51,27,Muted,true);
-                var area=Panel(reader,"Dialogue",212,354,1248,371,Color.clear);area.raycastTarget=true;
-                area.gameObject.AddComponent<RectMask2D>();var list=Rect("Rows",area.transform,0,0,1248,371);
+                var t=data.Ticket;
+                bool closed=t.State=="Closed";
+                string followTitle=closed?"새 문의로 이어가기":"추가 문의";
+                void ContinueTicket()
+                {
+                    Action back=fromMailbox?()=>Conversation(id,previous,true):null;
+                    if(closed)StartQuestion(0,id,t.Subject,back);else FollowUp(t,back);
+                }
+                Image area;
+                if(fromMailbox)
+                {
+                    var view=InboxFrame(previous);
+                    var card=LetterCard(view,t.Subject,"문의 #"+id+"   ·   "+t.Status,TimeText(t.UpdatedAt));
+                    area=Panel(card,"Dialogue",8,185,1234,300,Color.clear);
+                    view.Footer("History","내 문의 내역",History,x:355,secondary:true);
+                    view.Footer("Follow",followTitle,ContinueTicket,MailIcon.Question,685);
+                }
+                else
+                {
+                    Frame("문의 상세",previous);
+                    Label(reader,"Title",t.Subject,218,219,1000,69,39,Color.white,true);
+                    Label(reader,"State",t.Status,1230,218,226,67,31,Ice);
+                    Label(reader,"Reference","접수번호 #"+id+"   ·   "+t.Category+"   ·   "+TimeText(t.CreatedAt),217,288,1207,51,27,Muted,true);
+                    area=Panel(reader,"Dialogue",212,354,1248,371,Color.clear);
+                    ButtonAt(reader,"History","내 문의 내역",214,747,317,78,History,false);
+                    ButtonAt(reader,"Follow",followTitle,1062,747,390,78,ContinueTicket);
+                }
+                area.raycastTarget=true;
+                var size=area.rectTransform.sizeDelta;
+                area.gameObject.AddComponent<RectMask2D>();var list=Rect("Rows",area.transform,0,0,size.x,size.y);
                 float y=0;
                 foreach(var e in data.Rows){
                     float x=e.Staff?0:134;
@@ -234,23 +280,35 @@ namespace Assets.Scripts.Often
                     body.rectTransform.sizeDelta=new Vector2(1045,height-64);bg.rectTransform.sizeDelta=new Vector2(1100,height);
                     y+=height+19;
                 }
-                list.sizeDelta=new Vector2(1248,Mathf.Max(371,y));
+                list.sizeDelta=new Vector2(size.x,Mathf.Max(size.y,y));
                 var scroll=area.gameObject.AddComponent<ScrollRect>();scroll.viewport=area.rectTransform;scroll.content=list;scroll.horizontal=false;
                 scroll.movementType=ScrollRect.MovementType.Clamped;scroll.scrollSensitivity=40;scroll.verticalNormalizedPosition=0;
-                ButtonAt(reader,"History","내 문의 내역",214,747,317,78,History,false);
-                bool closed=t.State=="Closed";
-                ButtonAt(reader,"Follow",closed?"새 문의로 이어가기":"추가 문의",1062,747,390,78,()=>{
-                    if(closed)StartQuestion(0,id,t.Subject);else FollowUp(t);
-                });
                 if(t.Unread){
                     await GameApiClient.Request<object>(path+"/read?through="+data.Rows.Last().Id,"POST");
                     if(this)await RefreshSupport();
                 }
-            }catch(Exception){Failure(layer,()=>Conversation(id,previous),previous);}
+            }catch(Exception){
+                if(fromMailbox && this && layer && reader==layer)
+                {
+                    var view=InboxFrame(previous);
+                    CenterText("문의 내역을 불러오지 못했습니다.");
+                    view.Footer("Retry","다시 시도",()=>Conversation(id,previous,true));
+                }
+                else Failure(layer,()=>Conversation(id,previous),previous);
+            }
         }
-        void FollowUp(Ticket t)
+        void FollowUp(Ticket t,Action back=null)
         {
             if(followId!=t.Id){follow=new More();followId=t.Id;}
+            if(back!=null)
+            {
+                var view=InboxFrame(back);
+                var card=LetterCard(view,t.Subject,"추가 문의","문의 #"+t.Id);
+                Field("Follow",follow.Body,"추가 문의를 입력해 주세요. (최대 2,000자)",196,212,2000,x=>follow.Body=x,card);
+                var info=view.Label(card,"Info","같은 접수번호로 문의를 이어갑니다.",44,426,1162,52,24,Muted,true);
+                view.Footer("Send","추가 문의 접수",()=>Submit(info,t.Id),MailIcon.Question);
+                return;
+            }
             Frame("추가 문의",()=>Conversation(t.Id,History));
             Label(reader,"Subject","#"+t.Id+"   "+t.Subject,210,247,1251,90,37,Gold,true);
             Field("Follow",follow.Body,"추가 문의를 입력해 주세요. (최대 2,000자)",366,314,2000,x=>follow.Body=x);

@@ -811,7 +811,8 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             Physics.SyncTransforms();
             shotController.CuePutAside();
             await StartShot(new Impulse(Vector3.zero, Vector3.zero, Vector3.zero));
-            if (version != scatterVersion) return;
+            // StartShot yields a frame. Returning to the menu may have unloaded this table.
+            if (!this || version != scatterVersion) return;
 
             float minSpeed = Mathf.Max(0.1f, Mathf.Min(scatterMinSpeed, scatterMaxSpeed));
             float maxSpeed = Mathf.Max(minSpeed, scatterMaxSpeed);

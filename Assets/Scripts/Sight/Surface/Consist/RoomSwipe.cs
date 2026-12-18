@@ -163,6 +163,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
 
 		public void GotoWaitRoom(int hallIdx)
         {
+            if (!NetworkManager.LobbyReady) return;
             OpenWaitingPanel(hallIdx);
             NetworkManager.network.JoinRandomRoom(hallIdx);
         }
@@ -177,10 +178,13 @@ namespace Assets.Scripts.Sight.Surface.Consist
             OpenWaitingPanel(hall);network.JoinGuildWarRoom(hall,match,other);
         }
 
+        internal bool OpeningRoom { get; private set; }
         void OpenWaitingPanel(int hallIdx)
         {
             NetworkManager.hallIdx = hallIdx;
-            pnlMainSwipe.SetActive(false);
+            OpeningRoom = true;
+            try { pnlMainSwipe.SetActive(false); }
+            finally { OpeningRoom = false; }
             pnlSubLobby.SetActive(true);
         }
 

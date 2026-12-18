@@ -94,10 +94,10 @@ Unity 로그인 화면의 가입 버튼으로도 각 계정을 생성할 수 있
 
 1. `Assets/Resources/GameApiConfig.json`의 `BaseUrl`이 `http://127.0.0.1:5080`인지 확인한다.
 2. Unity에서 `Assets/Scenes/Arise.unity`를 열고 Play를 누른다.
-3. 로그인 화면의 **로그인1**은 `user01 / 11111111`, **로그인2**는 `user02 / 11111111`을 자동 입력하고 즉시 로그인한다.
-4. 로그인 후 서버 차트·출석·프로필 로딩과 Photon 연결을 확인한다. 처리 중에는 로그인 버튼이 잠시 비활성화된다.
+3. 게임 계정으로 로그인한다. 관리자 계정과 게임 계정은 별개다.
+4. 차트·출석·프로필을 불러오는 동안 로그인 버튼이 잠기고, Photon 연결 없이 메인으로 진입하는지 확인한다.
+5. 멀티플레이 탭에서 Photon 로비에 접속하면 경기장 입장이 활성화된다. 싱글 탭으로 이동하면 연결이 종료된다.
 
-게임 계정과 관리자 계정은 별개다. 테스트 로그인 버튼은 현재 빌드에도 표시된다.
 Photon 설정은 `Assets/Photon/PhotonUnityNetworking/Resources/PhotonServerSettings.asset`을 사용한다.
 DB 로그인은 성공하지만 대전 연결이 실패한다면 Photon 설정과 인터넷 연결도 확인한다.
 

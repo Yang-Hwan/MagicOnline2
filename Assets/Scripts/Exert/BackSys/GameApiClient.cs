@@ -10,7 +10,25 @@ namespace Assets.Scripts.Exert.BackSys
     public sealed class GameApiException : Exception
     {
         public readonly long Status;
+        internal readonly string FailedPath;
+        internal readonly UnityWebRequest.Result Result;
+        internal readonly ulong ReceivedBytes;
+        internal readonly bool TimedOut;
         public GameApiException(long status, string code) : base(code) { Status = status; }
+        internal GameApiException(long status, string code, string path, UnityWebRequest.Result result,
+            ulong receivedBytes, bool timedOut) : this(status, code)
+        {
+            FailedPath = path;
+            Result = result;
+            ReceivedBytes = receivedBytes;
+            TimedOut = timedOut;
+        }
+
+        // A transfer can fail after the server has already returned HTTP 200.
+        internal bool TransientReadFailure => Message != "Maintenance" &&
+            (Status <= 0 || Status == 408 || Status == 500 || Status == 502 || Status == 503 || Status == 504 ||
+             (Status >= 200 && Status < 300 &&
+              (Result == UnityWebRequest.Result.ConnectionError || Result == UnityWebRequest.Result.DataProcessingError)));
         public string UserMessage => Status==503 && Message=="Maintenance" ? "점검 중인 기능입니다. 메인에서 종료 예정 시각을 확인해 주세요." :
             Message == "MatchProtocolMismatch" ? "게임과 서버 버전이 다릅니다. 게임을 업데이트한 후 다시 로그인해 주세요." :
             Message == "MatchRulesMismatch" ? "경기장 규칙이 변경됐습니다. 다시 로그인해 경기장 정보를 갱신해 주세요." :
@@ -253,6 +271,39 @@ namespace Assets.Scripts.Exert.BackSys
                 finally { Clear(); }
             }
         }
+        // Only opt in for read-only login data. Never replay authentication,
+        // attendance, or a failed token refresh on behalf of a chart request.
+        internal static async Task<T> GetLoginData<T>(string path, Action<string> progress)
+        {
+            const int maxRetries = 3;
+            int session = generation;
+            for (int attempt = 0; ; attempt++)
+            {
+                if (session != generation) throw new InvalidOperationException("AccountChanged");
+                var start = Time.realtimeSinceStartupAsDouble;
+                try
+                {
+                    var data = await Request<T>(path);
+                    if (attempt > 0)
+                    {
+                        Debug.Log($"[LoginData] GET {path} recovered retry={attempt}");
+                        progress?.Invoke("게임 정보를 불러오고 있습니다.");
+                    }
+                    return data;
+                }
+                catch (GameApiException e) when (e.FailedPath == path && session == generation)
+                {
+                    bool retry = attempt < maxRetries && e.TransientReadFailure;
+                    var elapsed = (Time.realtimeSinceStartupAsDouble - start) * 1000;
+                    Debug.LogWarning($"[LoginData] GET {path} attempt={attempt + 1} http={e.Status} result={e.Result} " +
+                        $"timeout={e.TimedOut} bytes={e.ReceivedBytes} elapsedMs={elapsed:F0} retry={retry}");
+                    if (!retry) throw;
+                    progress?.Invoke($"게임 정보 다시 연결 중 ({attempt + 1}/{maxRetries})");
+                    await Task.Delay(500 << attempt);
+                }
+            }
+        }
+
         public static async Task<T> Request<T>(string path, string method = "GET", object body = null, bool authenticated = true, int timeoutSeconds = 12)
         {
             var owner = UserId; var access = tokens?.AccessToken;
@@ -302,9 +353,13 @@ namespace Assets.Scripts.Exert.BackSys
                 if (request.result != UnityWebRequest.Result.Success)
                 {
                     string code = "서버에 연결할 수 없습니다.";
-                    try { code = JsonUtility.FromJson<Error>(request.downloadHandler.text)?.Code ?? code; } catch (ArgumentException) { }
+                    if (request.result == UnityWebRequest.Result.ProtocolError)
+                        try { code = JsonUtility.FromJson<Error>(request.downloadHandler.text)?.Code ?? code; } catch (ArgumentException) { }
                     if(request.responseCode==503 && code=="Maintenance") ServiceStatus.Invalidate();
-                    throw new GameApiException(request.responseCode, code);
+                    string error = request.error ?? "";
+                    bool timedOut = error.IndexOf("timed out", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                    error.IndexOf("timeout", StringComparison.OrdinalIgnoreCase) >= 0;
+                    throw new GameApiException(request.responseCode, code, path, request.result, request.downloadedBytes, timedOut);
                 }
                 var text = request.downloadHandler.text;
                 if (typeof(T) == typeof(string)) return (T)(object)text;
