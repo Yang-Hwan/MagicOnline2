@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Assets.Scripts.Exert.BackSys;
+using Assets.Scripts.Exert.Network;
 using Assets.Scripts.Prack.BackSys.ChartData;
 using Assets.Scripts.Prack.BackSys;
 using TMPro;
@@ -15,6 +16,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             public RectTransform Root,Swing;
             public Graphic Blue,Gold;
             public RawImage Entrance;
+            public GameObject GuideBadge;
 
             public RawImage TierBadge;
             public string ImageBinding;
@@ -107,6 +109,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             var entranceMask=Rounded("Entrance Mask",content,new Rect(20,216,280,174),18,Color.white);
             entranceMask.gameObject.AddComponent<Mask>().showMaskGraphic=false;
             c.Entrance=Art("Arena Entrance",entranceMask.transform,Resources.Load<Texture2D>("Menu/Arenas/Entrances"),0,0,280,174);
+            c.GuideBadge=CreateGuideBadge(entranceMask.transform);
             Box("Presence Backing",content,20,390,280,28,new Color(.015f,.06f,.10f));
             c.Status=Text("ArenaPresence",content,"",30,390,260,28,20,Color.white,autoSize:true);
             TMP_Text Row(string label,float y,out TMP_Text value)
@@ -138,11 +141,30 @@ namespace Assets.Scripts.Sight.Surface.Consist
             hit.targetGraphic.color=Color.clear;
             return c;
         }
+        GameObject CreateGuideBadge(Transform photo)
+        {
+            var badge=Rounded("Guide Limit Badge",photo,new Rect(7,128,196,40),20,new Color(1,.79f,.16f)).rectTransform;
+            var ink=new Color(.035f,.04f,.055f);
+            Rounded("Backing",badge,new Rect(2,2,192,36),18,ink);
+            Rounded("Sight",badge,new Rect(14,8,24,24),12,Color.white);
+            Rounded("Sight Center",badge,new Rect(16,10,20,20),10,ink);
+            Box("Top",badge,25,5,2,7,Color.white);
+            Box("Bottom",badge,25,28,2,7,Color.white);
+            Box("Left",badge,11,19,7,2,Color.white);
+            Box("Right",badge,34,19,7,2,Color.white);
+            var slash=Rounded("Slash",badge,new Rect(0,0,38,4),2,new Color(1,.09f,.1f)).rectTransform;
+            slash.pivot=new Vector2(.5f,.5f);
+            slash.anchoredPosition=new Vector2(26,-20);
+            slash.localRotation=Quaternion.Euler(0,0,42);
+            Text("Guide Limit Label",badge,"조준선 제한",45,0,141,40,24,new Color(1,.96f,.81f)).fontStyle|=FontStyles.Italic;
+            return badge.gameObject;
+        }
         void BindArenaCard(ArenaCard c)
         {
             if(c.Index<0 || c.Index>=BackendChart.skillMatchData.Count)return;
             var hall=BackendChart.skillMatchData[c.Index];
             int tier=Mathf.Clamp(hall.ArenaTier,0,4);
+            c.GuideBadge.SetActive(MatchEquipmentRuntime.IsGuideRestricted(hall.ArenaTier));
             var crop=new[]{new Rect(245,194,124,52),new Rect(580,194,125,52),new Rect(915,194,126,52),new Rect(1250,194,127,52),new Rect(1571,192,145,54)}[tier];
             c.TierBadge.uvRect=new Rect(crop.x/1752,1-(crop.y+crop.height)/897,crop.width/1752,crop.height/897);
             string imageBinding=hall.HallIdx+":"+tier+":"+hall.ArenaImage;

@@ -7,6 +7,8 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
 {
     public partial class ShotCtrl
     {
+        static float EffectiveGuideScale => Assets.Scripts.Exert.Network.MatchEquipmentRuntime.ArenaGuideScale(
+            Assets.Scripts.Exert.Network.MatchEquipmentRuntime.Shooter, Assets.Scripts.Often.PracticeSceneFlow.Configuration.HallId);
         ShotPrediction prediction;
         bool predictionDirty=true;
         Impulse previousPreviewImpulse;
@@ -162,7 +164,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 if(prediction.cuePath.Count<2 || prediction.PathDistance<.0001f)return;
                 // Keep the geometric approach when a weak shot stops before contact.
                 if(prediction.FirstContactDistance<0 && Assets.Scripts.Often.ElevatedCuePhysics.Angle(cueSlider.forward)<=.001f)return;
-                float cueLimit=Assets.Scripts.Often.CueGuideLength.CueLimit(prediction.FirstContactDistance,Assets.Scripts.Exert.Network.MatchEquipmentRuntime.Shooter.GuideScale);
+                float cueLimit=Assets.Scripts.Often.CueGuideLength.CueLimit(prediction.FirstContactDistance,EffectiveGuideScale);
                 DrawPredictedPath(cueBallLines,cueBallLineMaterials,prediction.cuePath,cueLimit);
                 bool reachesTarget=Assets.Scripts.Often.CueGuideLength.ReachesContact(prediction.cuePath,
                     cueLimit,1f,prediction.ContactPathIndex);
@@ -176,7 +178,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
 
         void RenderPredictedPath(LineRenderer[] lines,Material[] materials,List<Vector3> points,float limit)
         {
-            limit=Assets.Scripts.Often.CueGuideLength.Limit(points,limit,Assets.Scripts.Exert.Network.MatchEquipmentRuntime.Shooter.GuideScale);
+            limit=Assets.Scripts.Often.CueGuideLength.Limit(points,limit,EffectiveGuideScale);
             DrawPredictedPath(lines,materials,points,limit);
         }
         void DrawPredictedPath(LineRenderer[] lines,Material[] materials,List<Vector3> points,float limit)

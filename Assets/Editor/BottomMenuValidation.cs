@@ -21,6 +21,13 @@ public static class BottomMenuValidation
         {
             const string request = "Logs/bottom-menu-validation.request";
             const string ranks = "Logs/ranking-validation.request";
+            const string arena = "Logs/arena-guide-preview.request";
+            if (File.Exists(arena) && !EditorApplication.isCompiling && !EditorApplication.isUpdating && !EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                File.Delete(arena);
+                Run(false, arenaOnly:true);
+                return;
+            }
             if (File.Exists(ranks) && !EditorApplication.isCompiling && !EditorApplication.isUpdating && !EditorApplication.isPlayingOrWillChangePlaymode)
             {
                 File.Delete(ranks);
@@ -41,7 +48,7 @@ public static class BottomMenuValidation
     [MenuItem("Tools/Magic Online/Validate Player Ranking")]
     public static void RunRanking() => Run(false, true);
 
-    static void Run(bool homeOnly, bool rankingOnly = false)
+    static void Run(bool homeOnly, bool rankingOnly = false, bool arenaOnly = false)
     {
         var preview = default(UnityEngine.SceneManagement.Scene);
         var savedHalls = BackendChart.skillMatchData;
@@ -51,7 +58,7 @@ public static class BottomMenuValidation
         try
         {
             Directory.CreateDirectory("Logs/BottomMenu");
-            if (!rankingOnly) foreach (string name in new[] { "home", "single", "multiplayer", "ranking", "shop" })
+            if (!rankingOnly && !arenaOnly) foreach (string name in new[] { "home", "single", "multiplayer", "ranking", "shop" })
             {
                 var importer = (TextureImporter)AssetImporter.GetAtPath("Assets/Resources/Menu/" + name + ".png");
                 importer.textureType = TextureImporterType.Default; importer.mipmapEnabled = false;
@@ -72,6 +79,30 @@ public static class BottomMenuValidation
             camera.rect = new Rect(0, 0, 1, 1); camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = Color.black;
             canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = camera; canvas.planeDistance = 1;
             var events = roots.SelectMany(r => r.GetComponentsInChildren<EventSystem>(true)).First();
+            if (arenaOnly)
+            {
+                var names = new[] { "동네 당구장", "캐롬 클럽", "네온 아레나", "골드 라운지", "마스터 홀" };
+                BackendChart.skillMatchData = Enumerable.Range(0,5).Select(tier => new SkillMatchData {
+                    HallIdx=901+tier, HallName=names[tier], ArenaTier=tier, MatchBall=3, MatchCushion=3,
+                    TargetHit=10, PrizeCoin=new[]{1000,3000,10000,30000,100000}[tier], MaxCoin=1000000, MatchTotMin=20
+                }).ToList();
+                view.SelectPage(2);
+                var carousel = view.GetComponentInChildren<ArenaSnapCarousel>(true);
+                for (int center=0;center<5;center++)
+                {
+                    carousel.Initialize(5,center);
+                    var titles=view.GetComponentsInChildren<TMP_Text>().Where(t=>t.name=="ArenaTitle").ToArray();
+                    Require(titles.Length==5 && titles.Any(t=>t.text==names[center]),"Arena cards missing");
+                    foreach (var title in titles)
+                    {
+                        var badge=title.transform.parent.Find("Entrance Mask/Guide Limit Badge");
+                        Require(badge && badge.gameObject.activeSelf==(title.text==names[3] || title.text==names[4]),"Guide badge "+title.text);
+                    }
+                    if(center==3) Render(1600,900,"Logs/BottomMenu/arena-guide.png");
+                }
+                File.WriteAllText("Logs/BottomMenu/arena-guide-check.txt","PASS: 5 tiers x 5 carousel positions");
+                return;
+            }
             if (rankingOnly)
             {
                 view.SelectPage(3);

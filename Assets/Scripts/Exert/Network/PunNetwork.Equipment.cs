@@ -95,6 +95,18 @@ namespace Assets.Scripts.Exert.Network
 
     public static class MatchEquipmentRuntime
     {
+        public static bool IsGuideRestricted(int tier) => tier == 3 || tier == 4;
+
+        // Apply the arena rule at display time without modifying either player's saved cue.
+        public static float ArenaGuideScale(MatchEquipmentProfile cue, int hallId)
+        {
+            if (hallId > 0 && BackendChart.skillMatchData != null)
+                foreach (var hall in BackendChart.skillMatchData)
+                    if (hall != null && hall.HallIdx == hallId)
+                        return IsGuideRestricted(hall.ArenaTier) ? .1f : cue.GuideScale;
+            return cue.GuideScale;
+        }
+
         static readonly MatchEquipmentProfile basic = new MatchEquipmentProfile();
         static MatchEquipmentProfile localProfile,practiceProfile;
         static MatchEquipmentProfile stageProfile;
