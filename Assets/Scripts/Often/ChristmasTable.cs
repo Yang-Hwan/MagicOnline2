@@ -28,7 +28,7 @@ namespace Assets.Scripts.Often
             return points;
         }
 
-        public static void Install(Transform panel,bool practice,BackendChart.Season settings)
+        public static void Install(Transform panel,bool practice,BackendChart.Season settings,bool showHud=true)
         {
             if(settings==null || !settings.Enabled || panel.Find(LayerName)) return;
             if(practice && PracticeSceneFlow.Configuration.Execution==MatchExecutionMode.Replay) return;
@@ -47,6 +47,7 @@ namespace Assets.Scripts.Often
                 AddArt(layer.transform,atlas,1,flip?1718:202,230,130,flip,1920,1080);
                 AddArt(layer.transform,atlas,0,flip?1714:206,992,161,flip,1920,1080);
             }
+            if(!showHud) return;
             var hud=new GameObject(LayerName,typeof(RectTransform)).GetComponent<RectTransform>();
             hud.SetParent(panel.Find("PlayerBoxs"),false);
             hud.anchorMin=Vector2.zero; hud.anchorMax=Vector2.one;
@@ -55,12 +56,19 @@ namespace Assets.Scripts.Often
             AddArt(hud,atlas,2,1531,39,80,true,1560,178);
             AddArt(hud,atlas,3,824,29,67,false,1560,178);
 
+        }
+
+        protected override void Start()
+        {
+            base.Start();
+            // Practice constructs its panel in Awake, before sceneLoaded creates the viewport.
+            if(margin || !Application.isPlaying) return;
             var viewport=GameplayViewport.For(Camera.main);
-            if(viewport && viewport.gameObject.scene==panel.gameObject.scene)
+            if(viewport && viewport.gameObject.scene==gameObject.scene)
                 for(int side=0;side<2;side++)
                 {
                     var parent=viewport.SideMargin(side);
-                    if(!parent.Find(LayerName)) Create(parent,settings,true);
+                    if(!parent.Find(LayerName)) Create(parent,new BackendChart.Season{Snow=snow},true);
                 }
         }
 

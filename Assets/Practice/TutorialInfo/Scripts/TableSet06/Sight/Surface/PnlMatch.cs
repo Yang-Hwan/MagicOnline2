@@ -212,6 +212,9 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Surface
                 }
                 gameObject.AddComponent<Assets.Scripts.Sight.Surface.Pavilion.PracticeStoryPreview>().PracticePhysics = physicsManager;
             }
+            // Stage and online practice sessions do not build the normal match HUD.
+            if (!practiceHud)
+                Assets.Scripts.Often.ChristmasTable.Install(transform, true, Assets.Scripts.Exert.BackSys.BackendChart.Christmas, false);
             BindRuntimeEvents();
             //physicsManager.OnBallAllStop += PhysicsManager_OnBallAllStop;
             //Debug.Log($"PnlMatch Awake -----------------");
