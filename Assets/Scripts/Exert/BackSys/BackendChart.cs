@@ -12,7 +12,15 @@ namespace Assets.Scripts.Exert.BackSys
         public static List<SkillMatchData> skillMatchData = new List<SkillMatchData>();
         public static List<AttendanceData> attendanceData = new List<AttendanceData>();
         [Serializable] sealed class Rows<T> { public T[] Items; }
-        [Serializable] sealed class Protocol { public int Version; }
+        [Serializable] public sealed class Season
+        {
+            public bool Enabled, Lights, Snow, Practice, AllHalls;
+            public int[] Halls;
+            public bool Applies(bool single, int hall) => Enabled && (single ? Practice :
+                AllHalls || (Halls != null && Array.IndexOf(Halls, hall) >= 0));
+        }
+        public static Season Christmas { get; private set; }
+        [Serializable] sealed class Protocol { public int Version; public Season Christmas; }
         static async Task<List<T>> Load<T>(string name, Action<string> progress)
         {
             var json = await GameApiClient.GetLoginData<string>("/api/charts/" + name, progress);
@@ -30,6 +38,7 @@ namespace Assets.Scripts.Exert.BackSys
             halls.Sort((a, b) => a.HallIdx.CompareTo(b.HallIdx));
             var attendance = await Load<AttendanceData>("Attendance", progress);
             await Assets.Scripts.Exert.Network.MatchEquipmentRuntime.RefreshLocalAsync(progress);
+            Christmas = protocol.Christmas;
             commonCodeData = codes; skillMatchData = halls; attendanceData = attendance;
         }
         public static async void LoadAllChart() { try { await LoadAllAsync(); } catch(Exception e) { Debug.LogWarning(e.Message); } }

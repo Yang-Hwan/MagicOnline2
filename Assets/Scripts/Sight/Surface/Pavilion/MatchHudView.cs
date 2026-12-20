@@ -97,7 +97,9 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         public static MatchHudView Install(Transform panel,bool localPractice=false)
         {
             var existing=panel.GetComponent<MatchHudView>();if(existing)return existing;
-            var view=panel.gameObject.AddComponent<MatchHudView>();view.localPractice=localPractice;view.Build();view.shotClockAlarm=ShotClockAlarm.Install(view,localPractice);return view;
+            var view=panel.gameObject.AddComponent<MatchHudView>();view.localPractice=localPractice;view.Build();
+            ChristmasTable.Install(panel,localPractice,BackendChart.Christmas);
+            view.shotClockAlarm=ShotClockAlarm.Install(view,localPractice);return view;
         }
         static RectTransform Node(string name,Transform parent,float x,float y,float w,float h)
         {

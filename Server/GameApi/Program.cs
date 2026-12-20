@@ -128,7 +128,7 @@ app.MapGet("/health", async (Database db) => {
     var cueCatalogRevision=await cmd.ExecuteScalarAsync() as string;
     return Results.Ok(new { Ok = true, Database = "Connected", ApiVersion = 1, MatchProtocolVersion = MatchRulesContract.CurrentVersion, CueCatalogRevision=cueCatalogRevision });
 });
-app.MapGet("/api/match-protocol", () => new { Version = MatchRulesContract.CurrentVersion }).RequireAuthorization();
+app.MapGet("/api/match-protocol", ChristmasSettings.Protocol).RequireAuthorization();
 app.MapPost("/api/auth/register", (Credentials input, Accounts accounts) => accounts.Register(input)).RequireRateLimiting("auth");
 app.MapPost("/api/auth/guest", (GuestInput input, Accounts accounts, HttpRequest request) =>
     accounts.Guest(input,request.Headers["X-Game-Restore"]=="1")).RequireRateLimiting("auth");
