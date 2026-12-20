@@ -184,7 +184,24 @@ namespace Assets.Scripts.Sight.Surface.Consist
             if (!token.IsCancellationRequested && isActiveAndEnabled && !WaitingRoomPractice.StartBlocked &&
                 Photon.Pun.PhotonNetwork.InRoom && Photon.Pun.PhotonNetwork.PlayerList.Length == 2 &&
                 Photon.Pun.PhotonNetwork.PlayerList.All(p => !p.IsInactive))
+            {
                 NetworkManager.network.WaitCountdowned();
+                if (PracticeMatchTestRoute.Enabled) return;
+                double started = Time.realtimeSinceStartupAsDouble;
+                string lastNotice = null;
+                while (!token.IsCancellationRequested && this && isActiveAndEnabled && SameParticipants() &&
+                    NetworkManager.TryGetExistingNetwork(out var net) && net is PunNetwork pun)
+                {
+                    string notice = pun.StartNotice ?? (Time.realtimeSinceStartupAsDouble - started < 3
+                        ? "경기 시작 준비 중" : "양쪽 선수의 경기 준비를 확인하고 있습니다.");
+                    if (notice != lastNotice)
+                    {
+                        txtCounter.text = notice + "\n준비가 끝나면 자동으로 시작됩니다.";
+                        lastNotice = notice;
+                    }
+                    if (await UniTask.Delay(300, ignoreTimeScale: true, cancellationToken: token).SuppressCancellationThrow()) return;
+                }
+            }
         }
 
 

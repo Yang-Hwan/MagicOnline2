@@ -21,8 +21,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
             modal=Node("Stage Course Selection",design,0,0,Width,Height);
             var shade=Box("Shade",modal,0,0,Width,Height,new Color(0,0,0,.9f));shade.raycastTarget=true;
             // Keep the approved artwork's aspect ratio; all tap regions share its coordinates.
-            const float zoom=.86f,cropX=150,cropY=40,cropW=1220,cropH=910;
-            var panel=Node("Stage Course Panel",modal,(Width-cropW*zoom)/2,(Height-cropH*zoom)/2-12,cropW*zoom,cropH*zoom);
+            const float zoom=.80f,cropX=150,cropY=40,cropW=1220,cropH=910;
+            var panel=Node("Stage Course Panel",modal,(Width-cropW*zoom)/2,23,cropW*zoom,cropH*zoom);
             var art=Art("Stage course artwork",panel,Resources.Load<Texture2D>("PracticeMenu/StageCourseSelection"),0,0,cropW*zoom,cropH*zoom);
             art.uvRect=new Rect(cropX/1536,1-(cropY+cropH)/1024,cropW/1536,cropH/1024);
             Rect[] choices={new Rect(240,337,510,480),new Rect(779,337,510,480)};
@@ -33,6 +33,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
                     GameAudio.Play(SoundCue.Click,.45f);StageMissions.Select(course);OpenStages();
                 });
             }
+            SeriesButton(modal,"유저 미션   ›",482,765,708,98,true,()=>SeriesHub(false));
             ModalBackdrop.Attach(shade,panel,CloseModal);
             shade.color=new Color(0,0,0,.9f);
             Text("Dismiss hint",modal,"바깥 영역을 누르면 닫힙니다",400,Height-40,872,32,23,Color.white);
@@ -48,7 +49,11 @@ namespace Assets.Scripts.Sight.Surface.Consist
             var title=Text("Course title",modal,StageMissions.CourseName+" 스테이지",195,25,820,95,66,Color.white);
             title.alignment=TMPro.TextAlignmentOptions.MidlineLeft;title.fontStyle|=TMPro.FontStyles.Italic;
             Text("Count",modal,$"완료 {done} / {StageMissions.Count}",1260,49,347,71,42,Color.white);
-            Hit("Back",modal,38,25,140,110,OpenStageSelection);
+            if(StageMissions.IsUser){title.text=StageMissions.CourseName;title.richText=false;title.enableAutoSizing=true;title.fontSizeMax=62;title.fontSizeMin=21;}
+            Hit("Back",modal,38,25,140,110,()=>{
+                if(StageMissions.IsUser){StageMissions.Select(StageMissions.Course.Normal);SeriesHub(false);}
+                else OpenStageSelection();
+            });
             var viewport=Node("Viewport",modal,0,170,Width,650);
             viewport.gameObject.AddComponent<RectMask2D>();
             viewport.gameObject.AddComponent<Image>().color=Color.clear;
@@ -104,9 +109,19 @@ namespace Assets.Scripts.Sight.Surface.Consist
             Rect Local(Rect r)=>new Rect((r.x-source.x)*sx,r.y-source.y,r.width*sx,r.height);
             var label=Text("Stage label",card,"STAGE",45,26,150,29,25,Color.white);
             label.alignment=TMPro.TextAlignmentOptions.MidlineLeft;label.fontStyle|=TMPro.FontStyles.Italic;
+            if(StageMissions.IsUser) {
+                label.text="MISSION";
+                var name=Text("Mission title",card,StageMissions.Get(id).reference,43,109,264,32,24,Color.white,TMPro.TextAlignmentOptions.Center,true);
+                name.richText=false;
+            }
             var number=Text("Number",card,id.ToString("00"),53,46,240,100,66,Color.white);
             var digits=Resources.Load<TMPro.TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
             if(digits){number.font=digits;number.fontSharedMaterial=digits.material;number.fontSize=82;}
+            if(StageMissions.IsUser){
+                Place(number.rectTransform,53,34,240,88);
+                number.fontSize=60;
+                number.overflowMode=TMPro.TextOverflowModes.Overflow;
+            }
             number.fontStyle|=TMPro.FontStyles.Italic;
             if(challenge)Text("Available",card,"도전 가능",199*sx,16,129*sx,35,24,Color.black);
             Rect felt=Local(!open?new Rect(1176,369,206,259):challenge?new Rect(817,369,211,259):new Rect(124,369,205,259));

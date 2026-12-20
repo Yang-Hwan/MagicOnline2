@@ -11,6 +11,11 @@ namespace Assets.Scripts.Often
     {
         public const string LayerName = "Christmas decorations";
         bool lights, snow, margin;
+        RawImage leftForest, rightForest;
+        Material forestMaterial;
+        float lastExtra = -1;
+        const float Gutter = 146;
+        const float WingWidth = 250;
         float nextFrame;
         Rect bounds;
         Vector2 scale;
@@ -39,7 +44,6 @@ namespace Assets.Scripts.Often
             if(!atlas) return;
 
             var layer=Create(panel,settings,false);
-            layer.transform.SetAsFirstSibling();
             // Atlas quadrants: upper row contains both corner sprays, lower row holly and hat.
             for(int side=0;side<2;side++)
             {
@@ -68,21 +72,126 @@ namespace Assets.Scripts.Often
                 for(int side=0;side<2;side++)
                 {
                     var parent=viewport.SideMargin(side);
-                    if(!parent.Find(LayerName)) Create(parent,new BackendChart.Season{Snow=snow},true);
+                    if(!parent.Find(LayerName)) Create(parent,new BackendChart.Season{Snow=snow,Lights=lights},true);
                 }
         }
 
         static ChristmasTable Create(Transform parent,BackendChart.Season s,bool outside)
         {
-            var go=new GameObject(LayerName,typeof(RectTransform),typeof(CanvasRenderer));
-            go.transform.SetParent(parent,false);
+            var root=new GameObject(LayerName,typeof(RectTransform)).GetComponent<RectTransform>();
+            root.SetParent(parent,false);
+            root.SetAsFirstSibling();
+            root.anchorMin=Vector2.zero; root.anchorMax=Vector2.one;
+            root.offsetMin=root.offsetMax=Vector2.zero;
+            var go=new GameObject("Snow and lights",typeof(RectTransform),typeof(CanvasRenderer));
+            go.transform.SetParent(root,false);
             var effect=go.AddComponent<ChristmasTable>();
             effect.raycastTarget=false;
             effect.margin=outside; effect.lights=s.Lights && !outside; effect.snow=s.Snow;
             var rt=effect.rectTransform;
             rt.anchorMin=Vector2.zero; rt.anchorMax=Vector2.one;
             rt.offsetMin=rt.offsetMax=Vector2.zero;
+            effect.InstallForest(root,s.Lights);
             return effect;
+        }
+
+        void InstallForest(Transform parent,bool flicker)
+        {
+            var forest=Resources.Load<Texture2D>("ChristmasForest");
+            if(!forest) return;
+            var shader=Resources.Load<Shader>("ChristmasForestFX");
+            if(shader && shader.isSupported)
+            {
+                forestMaterial=new Material(shader){hideFlags=HideFlags.HideAndDontSave};
+                forestMaterial.SetFloat("_Flicker",flicker?1:0);
+            }
+            if(!margin || parent.parent.GetSiblingIndex()==0) leftForest=Background(false);
+            if(!margin || parent.parent.GetSiblingIndex()==1) rightForest=Background(true);
+            if(!margin && forestMaterial)
+            {
+                // Let the actual transparent HUD silhouette occlude the sky. Only the
+                // small strips near the rail ends need rounded table clipping.
+                for(int i=0;i<2;i++)
+                {
+                    Wing(i==1,0,232);
+                    Wing(i==1,1010,70);
+                }
+            }
+            FitForest();
+
+            void Wing(bool right,float top,float height)
+            {
+                var art=Background(right);
+                art.name=(right?"Right":"Left")+(top==0?" sky":" lower corner");
+                float x=right?1920-Gutter-WingWidth:Gutter;
+                var r=art.rectTransform;
+                r.anchorMin=new Vector2(x/1920,1-(top+height)/1080);
+                r.anchorMax=new Vector2((x+WingWidth)/1920,1-top/1080);
+                // Negative U identifies the extension. Its magnitude is the design X.
+                art.uvRect=new Rect(-x/1920,1-(top+height)/1080,-WingWidth/1920,height/1080);
+            }
+
+            RawImage Background(bool right)
+            {
+                var art=new GameObject(right?"Winter valley":"Winter cabin",typeof(RectTransform),typeof(CanvasRenderer),typeof(RawImage)).GetComponent<RawImage>();
+                var r=art.rectTransform;
+                r.SetParent(parent,false);
+                r.SetAsFirstSibling();
+                float fraction=margin?1:Gutter/1920;
+                r.anchorMin=new Vector2(right?1-fraction:0,0);
+                r.anchorMax=new Vector2(right?1:fraction,1);
+                r.offsetMin=r.offsetMax=Vector2.zero;
+                art.texture=forest;
+                art.material=forestMaterial;
+                art.raycastTarget=false;
+                return art;
+            }
+        }
+
+        // Use one continuous UV interval across the gameplay camera and the outer overlay.
+        // Narrow layouts crop into the cabin instead of shrinking the whole forest to a sliver.
+        public static Rect ForestUV(bool right,bool outside,float extra)
+        {
+            float total=Gutter+extra;
+            float span=Mathf.Clamp(total*1536/1080,340,504);
+            float start=(right?516:4)+(504-span)*.82f;
+            float offset=right?(outside?Gutter:0):(outside?0:extra);
+            return new Rect((start+offset*span/total)/1024,0,(outside?extra:Gutter)*span/total/1024,1);
+        }
+
+        void FitForest()
+        {
+            if(!leftForest && !rightForest) return;
+            float extra=0;
+            if(margin)
+            {
+                var r=rectTransform.rect;
+                if(r.height>0) extra=r.width*1080/r.height;
+            }
+            else if(canvas && canvas.worldCamera)
+            {
+                var view=canvas.worldCamera.rect;
+                if(view.width>0) extra=960*Mathf.Max(0,1/view.width-1);
+            }
+            if(Mathf.Approximately(lastExtra,extra)) return;
+            lastExtra=extra;
+            if(forestMaterial)
+                forestMaterial.SetFloat("_Narrow",1-Mathf.InverseLerp(0,94,extra));
+            if(leftForest) leftForest.uvRect=ForestUV(false,margin,extra);
+            if(rightForest) rightForest.uvRect=ForestUV(true,margin,extra);
+            if(!margin && forestMaterial)
+                forestMaterial.SetVector("_ForestEdges",new Vector4(leftForest.uvRect.xMax,
+                    rightForest.uvRect.xMin,leftForest.uvRect.width/Gutter,Gutter));
+        }
+
+        protected override void OnDestroy()
+        {
+            if(forestMaterial)
+            {
+                if(Application.isPlaying) Destroy(forestMaterial);
+                else DestroyImmediate(forestMaterial);
+            }
+            base.OnDestroy();
         }
 
         static void AddArt(Transform parent,Texture2D atlas,int tile,float x,float y,float size,bool flip,float width,float height)
@@ -99,6 +208,7 @@ namespace Assets.Scripts.Often
 
         void Update()
         {
+            FitForest();
             if(!(lights||snow) || Time.unscaledTime<nextFrame) return;
             nextFrame=Time.unscaledTime+1f/30;
             SetVerticesDirty();
@@ -147,7 +257,7 @@ namespace Assets.Scripts.Often
 
         void Side(VertexHelper vh,float x,float w,float time,int seed)
         {
-            Box(vh,x,0,w,1080,new Color(.018f,.05f,.105f,.79f));
+            Box(vh,x,0,w,1080,new Color(.018f,.05f,.105f,(leftForest || rightForest) ? .10f : .79f));
             if(!snow || w<16) return;
             int count=Mathf.Clamp(Mathf.RoundToInt(w*.14f),3,48);
             for(int i=0;i<count;i++)
@@ -177,7 +287,7 @@ namespace Assets.Scripts.Often
             if(margin)
             {
                 scale=Vector2.one*(bounds.height/1080);
-                Side(vh,0,bounds.width/scale.x,time,transform.parent.GetSiblingIndex()*113+81);
+                Side(vh,0,bounds.width/scale.x,time,transform.parent.parent.GetSiblingIndex()*113+81);
                 return;
             }
             scale=new Vector2(bounds.width/1920,bounds.height/1080);

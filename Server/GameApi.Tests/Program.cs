@@ -32,6 +32,7 @@ var b = await Call("/api/auth/register", new { LoginId = "verify_b_" + suffix, P
 Check(a.Status == HttpStatusCode.OK && b.Status == HttpStatusCode.OK, "two new accounts created");
 string at = a.Body.GetProperty("AccessToken").GetString()!, bt = b.Body.GetProperty("AccessToken").GetString()!;
 string au = a.Body.GetProperty("UserId").GetString()!, bu = b.Body.GetProperty("UserId").GetString()!;
+await UserSeriesChecks.Run(at,bt,Call,Check);
 Check(au != bu, "server-generated distinct IDs");
 Check((await Call("/api/auth/register", new { LoginId = "VERIFY_A_" + suffix, Password = password })).Status == HttpStatusCode.Conflict, "case-insensitive login uniqueness");
 Check((await Call("/api/auth/login", new { LoginId = "verify_a_" + suffix, Password = "incorrect-password" })).Status == HttpStatusCode.Unauthorized, "wrong password rejected");
@@ -60,6 +61,11 @@ Check((await Call("/api/matches", registration, at)).Status == HttpStatusCode.OK
 Check(!(await Call($"/api/matches/{match}/ready", new { Rules = rules }, at)).Body.GetProperty("Playing").GetBoolean(), "one readiness cannot debit both users");
 var ready = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Call($"/api/matches/{match}/ready", new { Rules = rules }, bt)));
 Check(ready.All(r => r.Status == HttpStatusCode.OK && r.Body.GetProperty("Playing").GetBoolean()), "concurrent ready replies confirm play");
+var nextRoom = new { RequestId = Guid.NewGuid().ToString("N"), OpponentUserId = bu, HallId = 2, Rules = rules };
+var pendingHost = await Call("/api/matches/prepare", nextRoom, at);
+var pendingGuest = await Call("/api/matches/check-availability", token:bt);
+Check(new[]{pendingHost,pendingGuest}.All(x=>x.Status==HttpStatusCode.Conflict &&
+    x.Body.GetProperty("Code").GetString()=="PreviousMatchPending"), "both seats wait for previous match without evicting it");
 // Opt in only on an isolated loopback schema. Keep the window active through the normal
 // concurrent result/receipt/ranking checks below.
 long testWindow=0;
@@ -152,6 +158,12 @@ Check(pa.GetProperty("Ball_4_Win").GetInt32() == 1 && pb.GetProperty("Ball_4_Los
 Check((await Call("/api/me/history", token: at, method: "GET")).Body.GetArrayLength() == 1, "one personal history");
 // A real rematch can lose the network between accepting the invitation and
 // reaching the table. The cancellation must also release both active slots.
+Check((await Call("/api/matches/check-availability",token:bt)).Status==HttpStatusCode.NoContent,
+    "guest released after settlement");
+Check((await Call("/api/matches/prepare",nextRoom,at)).Status==HttpStatusCode.OK,
+    "same pending request can register after settlement");
+Check((await Call($"/api/matches/{nextRoom.RequestId}/cancel-preparation",token:at)).Body.GetProperty("Cancelled").GetBoolean(),
+    "release test reservation");
 var pending = Guid.NewGuid().ToString("N");
 var pendingInput = new { RequestId = pending, OpponentUserId = bu, HallId = 2, Rules = rules };
 var beforeA = (await Call("/api/me",token:at,method:"GET")).Body;
@@ -214,9 +226,20 @@ service.ConfirmResult(draw, au, new ResultReport(2,2,-1)); service.ConfirmResult
 pa = (await Call("/api/me", token: at, method: "GET")).Body;
 Check(pa.GetProperty("Coin").GetInt64() == signupCoin + 1 && pa.GetProperty("Ball_3_Draw").GetInt32() == 1, "3-ball draw refunds fees and counts separately");
 string abandon = Register(3); service.Ready(abandon, au); service.Ready(abandon, bu);
+var admissionDb = new Database(source);
+var admission = new Matches(admissionDb, new GameData(admissionDb), service);
+bool stillPlaying = false;
+try { await admission.CheckAvailability(Guid.Parse(au)); }
+catch(ApiFault e) when (e.Status == 409 && e.Message == "PreviousMatchPending") { stillPlaying = true; }
+Check(stillPlaying, "admission does not surrender or cancel a live game");
 clock.UtcMilliseconds += 46000; service.Heartbeat(abandon, au);
+await Task.WhenAll(admission.CheckAvailability(Guid.Parse(au)), admission.CheckAvailability(Guid.Parse(bu)));
+Check((await Call("/api/matches/check-availability",token:at)).Status==HttpStatusCode.NoContent &&
+    (await Call("/api/matches/check-availability",token:bt)).Status==HttpStatusCode.NoContent,
+    "concurrent re-entry releases both slots after a peer timeout");
 Check(service.EvaluateDisconnect(abandon, au)?.WinnerUserId == au, "server heartbeat timeout forfeits disconnected user");
 string both = Register(4); service.Ready(both, au); service.Ready(both, bu); clock.UtcMilliseconds += 46000;
+await admission.CheckAvailability(Guid.Parse(bu));
 Check(service.EvaluateDisconnect(both, au)?.Reason == "BothDisconnected", "both disconnected refunds without a loss");
 var third = await new Accounts(new Database(source)).Register(new Credentials("verify_c_"+suffix,password));
 string invite = Guid.NewGuid().ToString("N"), otherGame = Guid.NewGuid().ToString("N");

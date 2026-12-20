@@ -19,6 +19,7 @@ namespace Assets.Scripts.Often
         [Serializable] public sealed class Mission
         {
             public string id, reference;
+            [NonSerialized] public byte[] userReplay;
             public int episode, originalSlot;
             public int[] contactFrames;
             public int[] objectBalls;
@@ -120,11 +121,33 @@ namespace Assets.Scripts.Often
             }
             return events.ToArray();
         }
-        public enum Course { Training, Normal }
-        static readonly Catalog[] catalogs=new Catalog[2];
+        public enum Course { Training, Normal, User }
+        static readonly Catalog[] catalogs=new Catalog[3];
+        public static bool IsUser => SelectedCourse==Course.User;
+        static string seriesTitle;
+        public static void UseSeries(Assets.Scripts.Prack.BackSys.GameData.MissionSeries series)
+        {
+            var items=series.Missions.ConvertAll(entry=>{
+                var a=entry.Analysis;
+                Vector2 Position(int frame,int ball){
+                    var p=a.Motion[frame,ball];
+                    return new Vector2((p.x+1.304f)/2.606f,(.473f-p.z)/1.265f);
+                }
+                var layout=new Vector2[a.Balls];
+                for(int i=0;i<a.Balls;i++)layout[i]=Position(0,i);
+                var route=a.Frames.ConvertAll(f=>Position(f,a.Cue));
+                route.Insert(0,layout[a.Cue]);
+                return new Mission{id=series.Id+"-"+entry.Id,reference=entry.Title,userReplay=a.Bytes,
+                    balls=a.Balls,cue=a.Cue,order=a.Order,scoreFrame=a.Score,objectBalls=a.Objects.ToArray(),
+                    contactFrames=a.Frames.ToArray(),layout=layout,route=route.ToArray()};
+            });
+            catalogs[(int)Course.User]=new Catalog{missions=items.ToArray()};
+            seriesTitle=series.Title;
+            Select(Course.User);
+        }
         public static Course SelectedCourse { get; private set; } = Course.Normal;
         public static bool IsTraining => SelectedCourse==Course.Training;
-        public static string CourseName => IsTraining?"훈련":"일반";
+        public static string CourseName => IsUser?seriesTitle:IsTraining?"훈련":"일반";
         static Catalog ActiveCatalog => CatalogFor(SelectedCourse);
         static Catalog CatalogFor(Course course) {
             int index=(int)course;
@@ -140,6 +163,7 @@ namespace Assets.Scripts.Often
         public const int Chances = 6;
         public static int Current { get; private set; } = 1;
         public static void Select(Course course) {
+            if(course!=Course.User)catalogs[(int)Course.User]=null;
             SelectedCourse=course;Current=1;
         }
         public static Mission Get(int stage) => ActiveCatalog.missions[stage-1];
@@ -165,7 +189,7 @@ namespace Assets.Scripts.Often
         {
             PlayerPrefs.SetInt(Key(Current),best*10+spent);
             PlayerPrefs.Save();
-            StageSync.Changed(SelectedCourse+"."+Get(Current).id);
+            if(!IsUser)StageSync.Changed(SelectedCourse+"."+Get(Current).id);
         }
         public static int BeginAttempt()
         {

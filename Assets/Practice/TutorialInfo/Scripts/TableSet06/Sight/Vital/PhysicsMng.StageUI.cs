@@ -127,7 +127,10 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             stageBar=StageNode(parent,"Stage Mission",new Vector2(0,-30),new Vector2(1120,66));
             stageBar.anchorMin=stageBar.anchorMax=stageBar.pivot=new Vector2(.5f,1);
             StageGold(stageBar);
-            StageLabel(stageBar,"StageTitle",new Vector2(-474,0),new Vector2(136,44),StageMissions.CourseName+" 스테이지",23);
+            var courseLabel=StageLabel(stageBar,"StageTitle",new Vector2(-474,0),new Vector2(136,44),
+                StageMissions.IsUser?StageMissions.CourseName:StageMissions.CourseName+" 스테이지",23);
+            courseLabel.richText=false;
+            courseLabel.overflowMode=TextOverflowModes.Ellipsis;
             var badge=StageNode(stageBar,"Stage Number Badge",new Vector2(-372,0),new Vector2(62,44));
             StageGold(badge,true);StageDigits(badge,"Stage Number",Vector2.zero,32,52);
             for(int i=0;i<3;i++)hudStars.Add(StageNode(stageBar,"Star"+i,new Vector2(-307+i*34,0),new Vector2(29,29)).gameObject.AddComponent<StageRatingStar>());
@@ -179,6 +182,10 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         }
         void RetryStage()
         {
+            if(stagePhase==StagePhase.Won && StageMissions.IsUser && StageMissions.Current<StageMissions.Count){
+                StageMissions.Enter(StageMissions.Current+1);
+                return;
+            }
             if(stagePhase==StagePhase.Won || stagePhase==StagePhase.Failed)AimStage();
             else if(stagePhase==StagePhase.Exhausted)OnStageAction();
         }
@@ -196,7 +203,8 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 resultArtwork.sprite=StagePresentationArt.Get(won?StagePresentationArt.Piece.Success:StagePresentationArt.Piece.Failure);
                 resultDetail.text=won?$"스테이지 {StageMissions.Current:00} 완료":stagePhase==StagePhase.Failed?(stageShot!=null && stageShot.Scored?"득점했지만 미션 순서가 달라요":"다시 도전해 보세요"):stageMessage.text;
                 if(won)starStamp.Begin(stageAward);else starStamp.Clear();
-                resultRetryLabel.text=stagePhase==StagePhase.Exhausted?"15초 후 충전":"다시하기";
+                resultRetryLabel.text=won&&StageMissions.IsUser&&StageMissions.Current<StageMissions.Count?"다음 미션":
+                    stagePhase==StagePhase.Exhausted?"15초 후 충전":"다시하기";
                 resultRetry.interactable=stagePhase!=StagePhase.Waiting && stagePhase!=StagePhase.Error;
             }
             else starStamp.Clear();

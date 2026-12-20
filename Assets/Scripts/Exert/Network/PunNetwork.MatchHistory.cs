@@ -413,13 +413,35 @@ namespace Assets.Scripts.Exert.Network
             if (PhotonNetwork.NetworkClientState == Photon.Realtime.ClientState.Joined) PhotonNetwork.LeaveRoom();
         }
 
-        void RequestHistoryStart()
+        // A previous unentered registration can take 120s to expire. This
+        // deadline is only for matchmaking, never for a live turn or table load.
+        const float RegistrationTimeout = 155;
+        async void RequestHistoryStart()
         {
             if (!LegacyHistoryEnabled || PhotonNetwork.IsMasterClient || opponentPlayer == null ||
                 (!historyEnded && (historyStarted || historyStartRequest != null))) return;
-            historyStartRequest = Guid.NewGuid().ToString("N");
-            historyStartDeadline = Time.realtimeSinceStartup + 60;
-            view.RPC(nameof(HistoryStartRequestRPC), PhotonNetwork.MasterClient, historyStartRequest);
+            string request = historyStartRequest = Guid.NewGuid().ToString("N");
+            historyStartDeadline = Time.realtimeSinceStartup + RegistrationTimeout;
+            var room = PhotonNetwork.CurrentRoom;
+            var host = PhotonNetwork.MasterClient;
+            bool Current() => this && request == historyStartRequest && room == PhotonNetwork.CurrentRoom &&
+                PhotonNetwork.InRoom && PhotonNetwork.MasterClient == host && host != null && !host.IsInactive &&
+                PhotonNetwork.PlayerList.Length == 2 && Time.realtimeSinceStartup < historyStartDeadline;
+            try
+            {
+                // Check guest before asking the host to reserve a new match. The
+                // host checks its own slot atomically at registration as well.
+                if (!IsFriendly)
+                    await BackendMatchHistory.Instance.StartRequest<object>("/api/matches/check-availability", Current, "POST");
+                if (Current()) view.RPC(nameof(HistoryStartRequestRPC), host, request);
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception e)
+            {
+                if (!Current()) return;
+                Debug.LogWarning("[MatchStart] availability: " + e.Message);
+                FailPreparation("RegistrationFailed");
+            }
         }
 
         [PunRPC] async void HistoryStartRequestRPC(string requestId, PhotonMessageInfo info)
@@ -517,7 +539,7 @@ namespace Assets.Scripts.Exert.Network
             ConfirmedResultText = null;
             friendlyHostWinner = null;
             ResultPrizeCoin = null;
-            historyStartDeadline = Time.realtimeSinceStartup + 60;
+            historyStartDeadline = Time.realtimeSinceStartup + RegistrationTimeout;
             historyPlayer = new UserMatchHistoryData {
                 MatchId = offer.match.MatchId, SeatNo = seat, MatchBall = offer.match.MatchBall, HallIdx = offer.match.HallIdx,
                 UserId = seat == 0 ? offer.match.PlayerAUserId : offer.match.PlayerBUserId,
@@ -670,6 +692,12 @@ namespace Assets.Scripts.Exert.Network
                 else if (friendlyHostWinner != null) DisplayFriendlyResult(friendlyHostWinner);
                 return;
             }
+            // Leave durable result/surrender writes intact. Being online in
+            // another Photon room is not proof of presence in this match.
+            if (reason == "OpponentLeft" || reason == "OpponentDisconnected" || reason == "AuthorityChanged")
+                BackendMatchHistory.Instance.AwaitPeerDecision(match.MatchId);
+            else
+                BackendMatchHistory.Instance.StopHeartbeat(match.MatchId);
             try { if (historyPlayer.SeatNo == 0) BackendMatchHistory.Instance.RecordMatch(match); }
             catch (Exception e) { Debug.LogException(e); }
             try { BackendMatchHistory.Instance.RecordPlayer(historyPlayer); }
@@ -700,8 +728,6 @@ namespace Assets.Scripts.Exert.Network
                     return;
                 }
                 if (!IsFriendly && reason == "Surrender") BackendMatchHistory.Instance.QueueSurrender(historyOffer.match.MatchId);
-                else if (!IsFriendly && (reason.StartsWith("Disconnected:") || reason == "StartTimeout" || reason == "RegistrationFailed"))
-                    BackendMatchHistory.Instance.StopHeartbeat(historyOffer.match.MatchId);
                 int own = historyStarted ? PoolPlayer.mainPlayer?.DisplayedHitCount ?? 0 : 0;
                 int other = historyStarted ? PoolPlayer.otherPlayer?.DisplayedHitCount ?? 0 : 0;
                 EndLegacyHistory("Aborted", reason, "", historyPlayer.SeatNo == 0 ? own : other, historyPlayer.SeatNo == 0 ? other : own);

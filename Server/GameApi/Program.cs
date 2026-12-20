@@ -143,6 +143,13 @@ app.MapPost("/api/me/device", (ClaimsPrincipal user, DeviceReport report, Databa
     report.Record(db,UserId(user),Guid.Parse(user.FindFirstValue("session")!))).RequireAuthorization();
 app.MapPost("/api/auth/logout", async (ClaimsPrincipal user, Accounts accounts) => { await accounts.Logout(Guid.Parse(user.FindFirstValue("session")!)); return Results.NoContent(); }).RequireAuthorization();
 app.MapGet("/api/me", (ClaimsPrincipal user, GameData data) => data.Profile(UserId(user))).RequireAuthorization();
+var seriesApi = app.MapGroup("/api/user-series").RequireAuthorization();
+seriesApi.MapGet("", (ClaimsPrincipal user, Database db) => UserSeriesStore.List(db,UserId(user)));
+seriesApi.MapGet("/{id:guid}", (Guid id, ClaimsPrincipal user, Database db) => UserSeriesStore.Read(db,UserId(user),id));
+seriesApi.MapPost("", (Assets.Scripts.Prack.BackSys.GameData.MissionSeries input, ClaimsPrincipal user, Database db) =>
+    UserSeriesStore.Save(db,UserId(user),input)).RequireRateLimiting("auth");
+seriesApi.MapPost("/order", (Assets.Scripts.Prack.BackSys.GameData.SeriesOrder input, ClaimsPrincipal user, Database db) =>
+    UserSeriesStore.Sort(db,UserId(user),input));
 app.MapGet("/api/rankings", (ClaimsPrincipal user, PlayerRanking ranking, TimeProvider clock,
     string? period, string? ball, int? limit) =>
     ranking.Board(period ?? "weekly", ball ?? "all", limit ?? 100, UserId(user), clock.GetUtcNow())).RequireAuthorization();
@@ -160,6 +167,11 @@ app.MapPost("/api/me/mail/claim-all", (ClaimsPrincipal user, Mailbox mail) => ma
 app.MapPost("/api/me/mail/{id:long}/claim", (long id, ClaimsPrincipal user, Mailbox mail) => mail.Claim(UserId(user),id)).RequireAuthorization();
 app.MapGet("/api/me/history", (ClaimsPrincipal user, Matches matches) => matches.History(UserId(user))).RequireAuthorization();
 app.MapPost("/api/matches", async (ClaimsPrincipal user, MatchRegistration input, Matches matches) => new { MatchId = await matches.Register(UserId(user), input) }).RequireAuthorization();
+app.MapPost("/api/matches/check-availability", async (ClaimsPrincipal user, Matches matches) =>
+{
+    await matches.CheckAvailability(UserId(user));
+    return Results.NoContent();
+}).RequireAuthorization();
 app.MapPost("/api/matches/prepare", async (ClaimsPrincipal user, MatchRegistration input, Matches matches) => new { MatchId = await matches.Register(UserId(user), input, requireTableEntry: true) }).RequireAuthorization();
 app.MapPost("/api/matches/{id}/entered", (string id, ClaimsPrincipal user, SettlementService service) => new { Playing = service.EnterTable(id, UserId(user).ToString()) }).RequireAuthorization();
 app.MapPost("/api/matches/{id}/cancel-preparation", (string id, ClaimsPrincipal user, SettlementService service) => new { Cancelled = service.CancelPreparation(id, UserId(user).ToString()) }).RequireAuthorization();

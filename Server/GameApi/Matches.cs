@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MagicOnline.MatchSettlement;
+using Npgsql;
 using Assets.Scripts.Prack.BackSys.ChartData;
 using Assets.Scripts.Prack.BackSys.GameData;
 
@@ -9,6 +10,31 @@ public sealed record MatchRegistration(string RequestId, string OpponentUserId, 
 public sealed record MatchReady(MatchRulesContract Rules);
 public sealed class Matches(Database db, GameData data, SettlementService settlement)
 {
+    // Only examine the authenticated player's reservation. Never cancel a live
+    // match just because another room is asking to admit the same account.
+    public async Task CheckAvailability(Guid caller, string exceptId = "")
+    {
+        await using var query = db.Source.CreateCommand("""
+            SELECT m.state::text FROM match_players p JOIN matches m ON m.id=p.match_id
+            WHERE p.user_id=$1 AND p.active AND p.match_id<>$2
+            """);
+        query.Parameters.AddWithValue(caller);
+        query.Parameters.AddWithValue(exceptId);
+        if (await query.ExecuteScalarAsync() is not string json) return;
+        var previous = JsonSerializer.Deserialize<RegisteredMatch>(json, Database.Json)!;
+        var id = previous.Registration.MatchId;
+        // Same locked, idempotent settlement paths as the maintenance worker.
+        if (previous.Phase == ServerMatchPhase.Playing &&
+            settlement.EvaluateDisconnect(id, caller.ToString()) != null) return;
+        if (previous.Phase == ServerMatchPhase.Registered &&
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - previous.RegisteredAt >= 120000 &&
+            settlement.CancelPreparation(id, caller.ToString())) return;
+        throw new ApiFault(409, "PreviousMatchPending");
+    }
+
+    static bool SlotBusy(PostgresException e) =>
+        e.SqlState == PostgresErrorCodes.UniqueViolation && e.ConstraintName == "one_active_match_per_user";
+
     public async Task<string> Register(Guid caller, MatchRegistration input, bool requireTableEntry = false)
     {
         RequireProtocol(input.Rules);
@@ -42,10 +68,15 @@ public sealed class Matches(Database db, GameData data, SettlementService settle
         if (expected.MatchSeconds < 1 || expected.TargetScore < 1 || expected.Cushions < 0 || expected.Cushions > 3 ||
             (expected.Ball == 4 && expected.Cushions != 0) || (expected.Runtime == MatchRulesContract.Practice && expected.FinishMission != 0))
             throw new ApiFault(409, "UnsupportedMatchRules");
+        if (requireTableEntry) await CheckAvailability(caller, input.RequestId);
         var a = await data.Profile(caller); var b = await data.Profile(opponent);
         await new MatchEquipment(db).Freeze(input.RequestId, caller, opponent);
-        settlement.Register(new VerifiedRegistration(input.RequestId, caller.ToString(), opponent.ToString(), a.NickName, b.NickName,
-            hall.GetProperty("MatchBall").GetInt32(), input.HallId, expected.EntryCoin, (CoinPolicy)expected.CoinPolicy, hall.GetRawText(), expected, requireTableEntry));
+        try
+        {
+            settlement.Register(new VerifiedRegistration(input.RequestId, caller.ToString(), opponent.ToString(), a.NickName, b.NickName,
+                hall.GetProperty("MatchBall").GetInt32(), input.HallId, expected.EntryCoin, (CoinPolicy)expected.CoinPolicy, hall.GetRawText(), expected, requireTableEntry));
+        }
+        catch (PostgresException e) when (SlotBusy(e)) { throw new ApiFault(409, "PreviousMatchPending"); }
         return input.RequestId;
     }
     static void RequireProtocol(MatchRulesContract? rules)
@@ -56,6 +87,7 @@ public sealed class Matches(Database db, GameData data, SettlementService settle
     {
         RequireProtocol(input.Rules);
         try { return settlement.Ready(id, caller.ToString(), input.Rules); }
+        catch (PostgresException e) when (SlotBusy(e)) { throw new ApiFault(409, "PreviousMatchPending"); }
         catch (MatchRulesMismatchException) { throw new ApiFault(409, "MatchRulesMismatch"); }
     }
     public async Task<object> Status(string id, Guid caller)

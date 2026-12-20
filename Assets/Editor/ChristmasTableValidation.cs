@@ -27,6 +27,16 @@ public static class ChristmasTableValidation
     [MenuItem("Tools/Magic Online/Preview Christmas tables")]
     public static void Run()
     {
+        foreach(float extra in new[]{0f,48f,150f,210f,300f})
+        foreach(bool right in new[]{false,true})
+        {
+            var inner=ChristmasTable.ForestUV(right,false,extra);
+            var outer=ChristmasTable.ForestUV(right,true,extra);
+            if(!Mathf.Approximately(right?inner.xMax:outer.xMax,right?outer.xMin:inner.xMin)
+                || Mathf.Min(inner.xMin,outer.xMin)<(right?.5f:0)
+                || Mathf.Max(inner.xMax,outer.xMax)>(right?1:.5f))
+                throw new Exception("Forest UV gap or atlas overlap at "+extra);
+        }
         var s=new BackendChart.Season{Enabled=true,Halls=new[]{3},Snow=true,Lights=true};
         if(s.Applies(true,0)||s.Applies(false,2)||!s.Applies(false,3))throw new Exception("Invalid hall filter");
         s.Practice=s.AllHalls=true;
@@ -55,6 +65,11 @@ public static class ChristmasTableValidation
                 Canvas.ForceUpdateCanvases();
                 var layer=panel.Find(ChristmasTable.LayerName);
                 if(!layer||table.sprite!=original||layer.GetComponentsInChildren<Graphic>().Any(g=>g.raycastTarget))throw new Exception("Overlay error");
+                var cabin=layer.Find("Winter cabin").GetComponent<RawImage>();
+                var valley=layer.Find("Winter valley").GetComponent<RawImage>();
+                if(!cabin.texture || cabin.texture!=valley.texture || cabin.material.shader.name!="MagicCushion/ChristmasForest"
+                    || ShaderUtil.ShaderHasError(cabin.material.shader) || !cabin.material.shader.isSupported)
+                    throw new Exception("Forest texture or shader unavailable");
                 camera.Render(); RenderTexture.active=rt;
                 var tex=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
                 tex.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);tex.Apply();

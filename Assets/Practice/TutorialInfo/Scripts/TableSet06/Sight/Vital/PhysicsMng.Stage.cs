@@ -55,7 +55,8 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                     || mission.FirstObject==mission.SecondObject)
                     throw new InvalidDataException("Missing stage object identities");
                 byte[] source;
-                if(mission.replaySlot>0){
+                if(mission.userReplay!=null)source=mission.userReplay;
+                else if(mission.replaySlot>0){
                     if(mission.replaySlot>100)throw new InvalidDataException();
                     string path=Path.Combine(Application.persistentDataPath,"PracticeReplays","Folders",StageReplayFolderId,$"slot{mission.replaySlot:00}.bin");
                     if(File.Exists(path))source=File.ReadAllBytes(path);

@@ -31,12 +31,11 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         }
         void Display(Sprite sprite)
         {
-            if (lounge)
-            {
-                image.sprite = sprite;
-                image.enabled = sprite != null;
-            }
-            image.overrideSprite = sprite;
+            // Selectable.OnValidate clears overrideSprite in the Editor. Keep the
+            // equipped face on the Image itself, independent of button state.
+            image.sprite = sprite;
+            image.overrideSprite = null;
+            if (lounge) image.enabled = sprite != null;
         }
         public void Show(string emotion, Sprite fallback)
         {

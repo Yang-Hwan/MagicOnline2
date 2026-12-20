@@ -57,6 +57,8 @@ namespace Assets.Scripts.Exert.BackSys
         public string JournalPathForDevelopmentTest => LoadOwner() ? path : null;
 #endif
         readonly HashSet<string> active = new HashSet<string>();
+        Photon.Realtime.Room trackedRoom;
+        double peerDecisionDeadline;
         readonly HashSet<string> applied = new HashSet<string>();
         readonly Dictionary<string, string> coinCheckpoints = new Dictionary<string, string>();
         Task coinFlushTask;
@@ -117,7 +119,9 @@ namespace Assets.Scripts.Exert.BackSys
             bool Valid() => account == GameApiClient.UserId && current();
             try
             {
-                for (int attempt = 0; ; attempt++)
+                int attempt = 0;
+                double waitUntil = Time.realtimeSinceStartupAsDouble + 130;
+                while (true)
                 {
                     if (!Valid()) throw new OperationCanceledException();
                     try
@@ -126,6 +130,13 @@ namespace Assets.Scripts.Exert.BackSys
                         if (!Valid()) throw new OperationCanceledException();
                         return response;
                     }
+                    catch (GameApiException e) when (e.Status == 409 && e.Message == "PreviousMatchPending" &&
+                        Valid() && Time.realtimeSinceStartupAsDouble < waitUntil)
+                    {
+                        if (operation == startOperation)
+                            StartRetryNotice = "이전 경기 결과를 확인하고 있습니다.";
+                        await Task.Delay(2000);
+                    }
                     catch (GameApiException e) when (attempt < 3 && Valid() && e.Message!="Maintenance" &&
                         (e.Status <= 0 || e.Status == 408 || e.Status == 429 || e.Status >= 500 && e.Status < 600))
                     {
@@ -133,6 +144,7 @@ namespace Assets.Scripts.Exert.BackSys
                             StartRetryNotice = $"서버에 다시 연결하고 있습니다 ({attempt + 1}/3)";
                         Debug.LogWarning($"[MatchStart] {method} {route} status={e.Status} retry={attempt + 1}");
                         await Task.Delay(500 << attempt);
+                        attempt++;
                     }
                 }
             }
@@ -175,6 +187,9 @@ namespace Assets.Scripts.Exert.BackSys
         public async Task CancelPreparationAsync(string id)
         {
             try { await GameApiClient.Request<object>("/api/matches/" + id + "/cancel-preparation", "POST", timeoutSeconds: 5); }
+            // The other player can leave while availability is still pending,
+            // before the server has created a reservation for this ID.
+            catch (GameApiException e) when (e.Status == 404) { }
             catch (Exception e) { Debug.LogWarning($"[MatchStart] cancellation pending {id}: {e.Message}"); }
         }
         public async Task RegisterAsync(MatchHistoryData match)
@@ -209,7 +224,22 @@ namespace Assets.Scripts.Exert.BackSys
             throw new InvalidOperationException("서버의 경기 시작 승인이 지연되었습니다.");
         }
         public async Task<State> GetState(string id) => await GameApiClient.Request<State>("/api/matches/" + id);
-        public void Track(string id) { LoadOwner(); active.Add(id); LastMatchId = id; LastStatus = "경기 진행 중"; }
+        public void Track(string id)
+        {
+            if (!LoadOwner()) return;
+            active.Clear();
+            active.Add(id);
+            trackedRoom = Photon.Pun.PhotonNetwork.CurrentRoom;
+            peerDecisionDeadline = 0;
+            LastMatchId = id; LastStatus = "경기 진행 중";
+        }
+        public void AwaitPeerDecision(string id)
+        {
+            // A player still at the table must be distinguishable from a double
+            // disconnect until the 15+30s server grace expires. Never follow them
+            // into the lobby or a different room.
+            if (active.Contains(id)) peerDecisionDeadline = Time.realtimeSinceStartupAsDouble + 55;
+        }
         public void StopHeartbeat(string id) { active.Remove(id); }
         public void QueueSurrender(string id)
         {
@@ -263,7 +293,10 @@ namespace Assets.Scripts.Exert.BackSys
                 foreach(var id in new List<string>(active))
                 {
                     // A locally disconnected Photon participant must not keep itself alive via HTTP.
-                    if (!Photon.Pun.PhotonNetwork.IsConnectedAndReady) { active.Remove(id); continue; }
+                    if (!Photon.Pun.PhotonNetwork.IsConnectedAndReady || !Photon.Pun.PhotonNetwork.InRoom ||
+                        trackedRoom == null || trackedRoom != Photon.Pun.PhotonNetwork.CurrentRoom ||
+                        (peerDecisionDeadline > 0 && Time.realtimeSinceStartupAsDouble >= peerDecisionDeadline))
+                    { active.Remove(id); continue; }
                     try
                     {
                         await GameApiClient.Request<object>("/api/matches/"+id+"/heartbeat", "POST");
