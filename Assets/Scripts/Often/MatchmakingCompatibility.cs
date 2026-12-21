@@ -9,7 +9,9 @@ namespace Assets.Scripts.Often
         // Isolate upgraded clients from older clients that join rooms by name only.
         public static readonly string Protocol = "pavilion-practice-physics-6-rules2-timeout4-charttarget1-contacts1-startorder2-cushionfx1-scorefx1-coins1-finishfoul1-equipment1-intro1-motion1" +
             Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital.FollowThroughProfile.ProtocolSuffix;
-        public static string GameVersion(string appVersion) => appVersion + "." + Protocol;
+        // The first Play build renames the existing APK version without changing the wire protocol.
+        public static string GameVersion(string appVersion) =>
+            (appVersion == "0.1.0" ? "0.1.01.20.02" : appVersion) + "." + Protocol;
 
         public static int SelectStartingSeat(bool rematch, int previousLoserSeat, int randomSeat)
         {
