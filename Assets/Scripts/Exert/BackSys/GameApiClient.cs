@@ -247,7 +247,7 @@ namespace Assets.Scripts.Exert.BackSys
             return true;
         }
 
-        public static void Clear() { generation++; tokens = null; LoginId = ""; IsGuest = remember = false; Assets.Scripts.Exert.Network.MatchEquipmentRuntime.ClearLocal(); }
+        public static void Clear() { generation++; tokens = null; LoginId = ""; IsGuest = remember = false; BackendChart.ClearArenaAccess(); Assets.Scripts.Exert.Network.MatchEquipmentRuntime.ClearLocal(); }
         public static async Task LeaveAccount(bool switching)
         {
             if (IsGuest && (!HasGuest || LoginVault.Read("guest-owner")!=UserId))

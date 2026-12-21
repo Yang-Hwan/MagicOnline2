@@ -120,7 +120,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             BackendChart.skillMatchData.ForEach(r =>
             {
                 bool isUse = false;
-                if (r.PrizeCoin <= NetworkManager.user_coin && NetworkManager.user_coin <= r.MaxCoin)
+                if (BackendChart.CanEnterArena(r, NetworkManager.user_coin))
                 {
                     isUse = true;
                 }

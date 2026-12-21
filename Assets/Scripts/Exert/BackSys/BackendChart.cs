@@ -20,7 +20,12 @@ namespace Assets.Scripts.Exert.BackSys
                 AllHalls || (Halls != null && Array.IndexOf(Halls, hall) >= 0));
         }
         public static Season Christmas { get; private set; }
-        [Serializable] sealed class Protocol { public int Version; public Season Christmas; }
+        [Serializable] sealed class Protocol { public int Version; public Season Christmas; public bool BypassArenaMaxCoin; }
+        static string arenaExemptUser;
+        public static bool BypassArenaMaxCoin => !string.IsNullOrEmpty(arenaExemptUser) && arenaExemptUser == GameApiClient.UserId;
+        internal static void ClearArenaAccess() => arenaExemptUser = null;
+        public static bool CanEnterArena(SkillMatchData hall, long balance) =>
+            hall != null && hall.AllowsBalance(balance, BypassArenaMaxCoin);
         static async Task<List<T>> Load<T>(string name, Action<string> progress)
         {
             var json = await GameApiClient.GetLoginData<string>("/api/charts/" + name, progress);
@@ -28,6 +33,7 @@ namespace Assets.Scripts.Exert.BackSys
         }
         public static async Task LoadAllAsync(Action<string> progress = null)
         {
+            var account = GameApiClient.UserId;
             Protocol protocol;
             try { protocol = await GameApiClient.GetLoginData<Protocol>("/api/match-protocol", progress); }
             catch (GameApiException e) when (e.Status == 404) { throw new GameApiException(409, "MatchProtocolMismatch"); }
@@ -38,6 +44,8 @@ namespace Assets.Scripts.Exert.BackSys
             halls.Sort((a, b) => a.HallIdx.CompareTo(b.HallIdx));
             var attendance = await Load<AttendanceData>("Attendance", progress);
             await Assets.Scripts.Exert.Network.MatchEquipmentRuntime.RefreshLocalAsync(progress);
+            if (account != GameApiClient.UserId) throw new InvalidOperationException("AccountChanged");
+            arenaExemptUser = protocol.BypassArenaMaxCoin ? account : null;
             Christmas = protocol.Christmas;
             commonCodeData = codes; skillMatchData = halls; attendanceData = attendance;
         }

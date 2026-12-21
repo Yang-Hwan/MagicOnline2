@@ -22,6 +22,10 @@ namespace Assets.Scripts.Prack.BackSys.ChartData
         public int MatchCushion;         // 대전쿠션
         public int FinishMission;         // 마무리미션
 
+        // Keep MaxCoin unchanged for the shared room key and settlement rules.
+        public bool AllowsBalance(long balance, bool bypassMaxCoin) =>
+            balance >= PrizeCoin && (bypassMaxCoin || balance <= MaxCoin);
+
         public override string ToString()
         {
             string result = string.Empty;

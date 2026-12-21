@@ -222,14 +222,14 @@ namespace Assets.Scripts.Sight.Surface.Consist
 
         void Single() => BuildPracticeMenu();
 
-        public static bool CanEnter(SkillMatchData hall, long balance) => hall != null && balance >= hall.PrizeCoin && balance <= hall.MaxCoin;
+        public static bool CanEnter(SkillMatchData hall, long balance) => BackendChart.CanEnterArena(hall, balance);
 
         void Multiplayer() => BuildArenaCarousel();
 
         void EnterArena(SkillMatchData hall)
         {
             if (!CanEnter(hall, BackendGame.Instance.UserMainData.Coin))
-            { Dialog("입장 조건", $"보유 코인이 {hall.PrizeCoin:N0} ~ {hall.MaxCoin:N0} 코인인 경우 입장할 수 있습니다."); return; }
+            { Dialog("입장 조건", BackendChart.BypassArenaMaxCoin ? $"입장하려면 {hall.PrizeCoin:N0} 코인 이상이 필요합니다." : $"보유 코인이 {hall.PrizeCoin:N0} ~ {hall.MaxCoin:N0} 코인인 경우 입장할 수 있습니다."); return; }
             if (CurrentPage != 2 || !isActiveAndEnabled || !legacyRooms || !NetworkManager.LobbyReady ||
                 IsEnteringFriendly || IsGuildWarSearching || LeavingAccount) return;
             // Keep the original matchmaking, waiting room, cancellation and match transition.

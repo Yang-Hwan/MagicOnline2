@@ -21,10 +21,16 @@ public sealed record ChristmasSettings(int Revision, bool Enabled, DateOnly Star
             reader.GetBoolean(6),reader.GetBoolean(7),reader.GetFieldValue<int[]>(8));
     }
 
-    public static async Task<object> Protocol(Database db)
+    public static async Task<object> Protocol(Database db, ClaimsPrincipal user)
     {
         var s = await Load(db);
+        await using var access = db.Source.CreateCommand("""
+            SELECT game_admin OR store_reviewer FROM users
+            WHERE id=$1 AND NOT disabled AND deleted_at IS NULL
+            """);
+        access.Parameters.AddWithValue(Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!));
         return new {
+            BypassArenaMaxCoin = await access.ExecuteScalarAsync() is true,
             Version = Assets.Scripts.Prack.BackSys.GameData.MatchRulesContract.CurrentVersion,
             Christmas = new { Enabled = s.Active(Today), s.Lights, s.Snow, s.Practice, s.AllHalls, s.Halls }
         };

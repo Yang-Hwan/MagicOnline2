@@ -50,8 +50,13 @@ public class MemberModel(AdminReadService read, AdminMemberService members, Data
     public bool CanEdit => User.IsInRole("Owner") || User.IsInRole("Operator");
     public Guid Operation { get; set; } = Guid.NewGuid();
     public bool Reviewer { get; private set; }
+    public bool GameAdmin { get; private set; }
     public long ReviewProducts { get; private set; }
-    public async Task<IActionResult> OnPostReviewAsync(Guid id, bool? enable, bool confirm)
+    public Task<IActionResult> OnPostReviewAsync(Guid id, bool? enable, bool confirm) =>
+        ChangeAccess(id, enable, confirm, review: true);
+    public Task<IActionResult> OnPostGameAdminAsync(Guid id, bool? enable, bool confirm) =>
+        ChangeAccess(id, enable, confirm, review: false);
+    async Task<IActionResult> ChangeAccess(Guid id, bool? enable, bool confirm, bool review)
     {
         if (!User.IsInRole("Owner")) return Forbid(AdminSecurity.Scheme);
         if (!confirm || enable == null || !ModelState.IsValid) return BadRequest();
@@ -59,26 +64,34 @@ public class MemberModel(AdminReadService read, AdminMemberService members, Data
         await using var tx = await c.BeginTransactionAsync();
         await using (var gate = Database.Command(c,"SELECT user_id FROM wallets WHERE user_id=$1 FOR UPDATE",id))
             if (await gate.ExecuteScalarAsync() == null) return NotFound();
-        await using var update = Database.Command(c,"""
+        await using var update = Database.Command(c,review ? """
             UPDATE users SET store_reviewer=$2 WHERE id=$1 AND deleted_at IS NULL
               AND (NOT disabled OR NOT $2) AND store_reviewer<>$2
+            """ : """
+            UPDATE users SET game_admin=$2 WHERE id=$1 AND deleted_at IS NULL
+              AND (NOT disabled OR NOT $2) AND game_admin<>$2
             """,id,enable.Value);
         if (await update.ExecuteNonQueryAsync() != 1)
         {
             SuccessMessage="계정 상태가 변경되었거나 지정할 수 없는 회원입니다. 현재 상태를 확인해 주세요.";
             return RedirectToPage(new { id });
         }
-        await using var sync = Database.Command(c,"SELECT sync_review_inventory($1)",id);
-        await sync.ExecuteNonQueryAsync();
+        if (review)
+        {
+            await using var sync = Database.Command(c,"SELECT sync_review_inventory($1)",id);
+            await sync.ExecuteNonQueryAsync();
+        }
+        var label = review ? "스토어 심사용 계정" : "게임 관리자";
         var admin = Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
         await using var audit = Database.Command(c,"""
             INSERT INTO admin_audit_logs(admin_id,action,target,request_id,before_value,after_value,reason)
-            VALUES($1,'StoreReviewerChanged',$2,$3,jsonb_build_object('enabled',NOT $4::boolean),
-                   jsonb_build_object('enabled',$4::boolean),'스토어 심사용 계정 설정')
-            """,admin,id.ToString(),HttpContext.TraceIdentifier,enable.Value);
+            VALUES($1,$5,$2,$3,jsonb_build_object('enabled',NOT $4::boolean),
+                   jsonb_build_object('enabled',$4::boolean),$6)
+            """,admin,id.ToString(),HttpContext.TraceIdentifier,enable.Value,
+            review ? "StoreReviewerChanged" : "GameAdminChanged",label+" 설정");
         await audit.ExecuteNonQueryAsync();
         await tx.CommitAsync();
-        SuccessMessage=enable.Value ? "심사용 계정으로 지정했습니다." : "심사용 계정 지정을 해제했습니다.";
+        SuccessMessage=label+(enable.Value ? " 지정을 완료했습니다." : " 지정을 해제했습니다.")+" 다음 로그인부터 반영됩니다.";
         return RedirectToPage(new { id });
     }
 
@@ -123,13 +136,14 @@ public class MemberModel(AdminReadService read, AdminMemberService members, Data
         if (Tab=="profile")
         {
             await using var q=db.Source.CreateCommand("""
-                SELECT store_reviewer,(SELECT count(*) FROM shop_user_inventory WHERE user_id=$1 AND review_only)
+                SELECT store_reviewer,(SELECT count(*) FROM shop_user_inventory WHERE user_id=$1 AND review_only),game_admin
                 FROM users WHERE id=$1
                 """);
             q.Parameters.AddWithValue(id);
             await using var r=await q.ExecuteReaderAsync();
             if (!await r.ReadAsync()) return NotFound();
             Reviewer=r.GetBoolean(0);
+            GameAdmin=r.GetBoolean(2);
             ReviewProducts=r.GetInt64(1);
         }
         EditNickname=OriginalNickname=Data.Profile.Rows[0][2];
