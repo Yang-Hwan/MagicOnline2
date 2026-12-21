@@ -1,0 +1,28 @@
+@page "/admin/support/privacy"
+@model MagicOnline.GameApi.Pages.Admin.PrivacyQueueModel
+@{ ViewData["Title"]="개인정보 요청"; }
+<a href="/admin/support">고객 지원</a>
+<h1>회원탈퇴 · 개인정보 요청</h1>
+<p>접수 후 30일이 지나면 미처리 건도 자동 파기됩니다. 오래된 요청부터 회신하세요.</p>
+<p>닉네임과 회신 주소만으로 계정을 삭제하지 마세요. 앱 내 문의 또는 연동 계정 등으로 본인 확인 후 별도로 처리하세요.
+회원 비활성화만으로는 개인정보 파기가 완료되지 않습니다. 요청을 닫으면 접수 정보만 즉시 삭제됩니다.</p>
+@if (Model.Rows.Count == 0) { <p>이 페이지에 접수 내역이 없습니다.</p> }
+@foreach (var item in Model.Rows.Take(30))
+{
+    <section class="card">
+        <h2>@item.Kind · @(item.Working ? "확인 중" : "신규")</h2>
+        <p>@item.Created.ToString("yyyy-MM-dd HH:mm") KST · @item.Id</p>
+        <p>닉네임 @item.Nickname · @item.Method · 회신 @item.Email</p>
+        <form method="post" asp-route-offset="@Model.Offset">
+            <input type="hidden" name="id" value="@item.Id">
+            @if (item.Working) {
+                <label><input type="checkbox" required name="confirmed" value="true">처리 결과 회신 또는 종결 사유 확인</label>
+                <button name="actionName" value="close">접수 정보 파기</button>
+            } else {
+                <button name="actionName" value="start">확인 시작</button>
+            }
+        </form>
+    </section>
+}
+@if (Model.Offset > 0) { <a href="?offset=@(Model.Offset-30)">이전</a> }
+@if (Model.Rows.Count > 30) { <a href="?offset=@(Model.Offset+30)">다음</a> }

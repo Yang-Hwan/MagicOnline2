@@ -28,6 +28,7 @@ builder.Services.AddSingleton<IPushGateway,FirebaseGateway>();
 builder.Services.AddSingleton<PushDelivery>();
 builder.Services.AddHostedService<PushWorker>();
 builder.Services.AddSingleton<SupportTickets>();
+builder.Services.AddHostedService<MagicOnline.GameApi.Pages.PrivacyExpiry>();
 builder.Services.AddSingleton<Friends>();
 builder.Services.AddSingleton<Guilds>();
 builder.Services.AddSingleton<GuildLeague>();
@@ -54,6 +55,11 @@ builder.Services.AddAuthorization();
 AdminSecurity.Add(builder);
 builder.Services.AddRateLimiter(o => {
     o.RejectionStatusCode = 429;
+    o.AddPolicy("privacy", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Request.Method + ":" + context.Connection.RemoteIpAddress,
+        _ => new FixedWindowRateLimiterOptions {
+            PermitLimit = HttpMethods.IsPost(context.Request.Method) ? 8 : 60,
+            Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     o.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     o.AddPolicy("admin-login", context => RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown",

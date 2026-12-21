@@ -1,0 +1,16 @@
+@{
+    Context.Response.Headers["Content-Security-Policy"]="default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+    Context.Response.Headers["Referrer-Policy"]="no-referrer";
+}
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>@ViewData["Title"] · 매직쿠션 - 3쿠션 당구</title>
+<link rel="stylesheet" href="~/privacy.css" asp-append-version="true">
+</head><body>
+<header><strong><i></i>매직쿠션 <small>3쿠션 당구</small></strong>
+<nav><a href="/privacy">개인정보처리방침</a><a href="/delete-account">회원탈퇴 요청</a></nav></header>
+<main><h1>@ViewData["Title"]</h1>@RenderBody()</main>
+<footer>StarLoft · 매직쿠션 개인정보 담당자<br>
+<a href="mailto:oyh52@@nate.com">oyh52@@nate.com</a> · 웹 접수가 어려울 때 이메일로 요청하실 수 있습니다.</footer>
+</body></html>

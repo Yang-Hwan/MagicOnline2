@@ -1,0 +1,43 @@
+@page "/delete-account"
+@model MagicOnline.GameApi.Pages.DeleteAccountModel
+@{
+    Layout="_PrivacyLayout";
+    ViewData["Title"]="회원탈퇴 및 데이터 삭제 요청";
+}
+@if(Model.Accepted){
+    <section><h2>요청을 접수했습니다</h2>
+    <p>접수번호 <strong>@Model.RequestId</strong></p>
+    <p>접수번호를 보관해 주세요. 담당자가 회신 이메일로 본인 확인 절차를 안내합니다. 아직 계정 정보는 변경되지 않았습니다.</p></section>
+    return;
+}
+<p>매직쿠션 - 3쿠션 당구를 다시 설치하거나 로그인하지 않고도 요청할 수 있습니다.</p>
+<section>
+<h2>삭제 전 확인해 주세요</h2>
+<ol><li>아래 양식을 보내고 접수번호를 보관하세요.</li>
+<li>담당자가 이메일로 연락해 계정 소유 여부를 확인합니다. 게스트이거나 기기를 잃어버린 경우에도 문의할 수 있습니다. 확인이 어려우면 처리가 제한될 수 있습니다.</li>
+<li>본인 확인 후 계정 및 연동 정보, 접속 기록, 재화·장비·진도, 공개 미션 등 계정 데이터를 삭제하거나 개인을 식별할 수 없게 처리하고 결과를 알려드립니다.</li></ol>
+<p>탈퇴를 완료하면 복구할 수 없습니다. Google·네이버 계정 자체는 유지됩니다. 법령상 보존해야 하는 정보는 해당 기간만 별도 보관합니다. <a href="/privacy#retention">보관 기간 확인</a></p>
+</section>
+<form method="post">
+<h2>요청서 작성</h2>
+@if(Model.Error != null){<p role="alert">@Model.Error</p>}
+<input type="hidden" asp-for="RequestId">
+<label asp-for="Kind">요청 종류</label>
+<select asp-for="Kind" required>
+@foreach(var k in DeleteAccountModel.Kinds){<option value="@k">@k</option>}
+</select>
+<label asp-for="Nickname">게임 닉네임</label>
+<input asp-for="Nickname" required maxlength="48" placeholder="기억나지 않으면 ‘모름’ 입력">
+<label asp-for="Method">로그인 방식</label>
+<select asp-for="Method" required><option value="">선택해 주세요</option>
+@foreach(var m in DeleteAccountModel.Methods){<option value="@m">@m</option>}
+</select>
+<label asp-for="Email">회신받을 이메일</label>
+<input asp-for="Email" type="email" autocomplete="email" required maxlength="254" placeholder="name@example.com">
+<p>비밀번호·인증번호·신분증을 보내지 마세요. 제출만으로 계정이 삭제되지는 않습니다.</p>
+<p>본인 확인과 답변을 위해 요청 종류, 닉네임, 로그인 방식, 이메일, 접수번호와 일시를 미국의 Railway 서버에서 처리합니다. 종결 시 즉시 삭제하며 미종결 건도 접수 30일 후 매시간 정리합니다. 동의를 거부할 수 있으며 이 경우 웹 접수가 제한됩니다.</p>
+<label class="agree"><input asp-for="Consent" required><span>위 개인정보 수집·이용에 동의합니다. (필수)</span></label>
+<a href="/privacy#overseas">국외 처리 및 권리 안내</a>
+<button type="submit">요청 접수하기</button>
+</form>
+<p>게임에서도 설정 → 고객센터 → 계정·로그인에서 탈퇴를 요청할 수 있습니다.</p>

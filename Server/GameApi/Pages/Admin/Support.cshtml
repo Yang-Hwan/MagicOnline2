@@ -3,6 +3,7 @@
 @using MagicOnline.GameApi
 @{ViewData["Title"]="고객 지원";}
 <div class="breadcrumb">운영 콘솔 / <a href="/admin/support">고객 지원</a></div>
+@if(User.IsInRole("Owner")){<p><a href="/admin/support/privacy">회원탈퇴 · 개인정보 요청 관리</a></p>}
 @if(Model.Saved!=null){<p class="notice">@Model.Saved</p>}
 @if(Model.Current is {} current){
 <div class="page-head"><h1>#@current.Id · @current.Subject</h1><span class="badge">@SupportTickets.Status(current.State)</span></div>
