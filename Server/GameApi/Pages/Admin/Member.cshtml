@@ -11,6 +11,18 @@
     <partial name="_MemberAccess" model="Model" />
 }
 @if(Model.Tab=="profile") {
+<section class="panel">
+    <h2>스토어 심사용 계정 <span class="badge">@(Model.Reviewer ? "지정됨" : "일반 회원")</span></h2>
+    <p>지정 중에는 S등급 기간제 큐대를 결제나 만료 없이 이용합니다. 새 S등급 큐대도 자동 지급됩니다.</p>
+    @if(Model.Reviewer){<p>심사 전용 지급 @Model.ReviewCues 종 · 해제하면 전용 큐대와 해당 성장 기록이 삭제됩니다. 기존 보유 큐대는 유지됩니다.</p>}
+    @if(User.IsInRole("Owner")){
+        <form method="post" asp-page-handler="Review" asp-route-id="@Model.Id">
+            <input type="hidden" name="enable" value="@(Model.Reviewer ? "false" : "true")">
+            <label><input type="checkbox" name="confirm" value="true" required> 대상 회원과 변경 내용을 확인했습니다.</label>
+            <button class="primary" type="submit">@(Model.Reviewer ? "심사용 지정 해제" : "심사용 계정 지정")</button>
+        </form>
+    }
+</section>
 <section class="panel"><h2>회원 정보</h2><dl class="details">@for(int i=0;i<Model.Data.Profile.Columns.Length;i++){<dt>@Model.Data.Profile.Columns[i]</dt><dd>@Model.Data.Profile.Rows[0][i]</dd>}</dl></section>
 @if(User.IsInRole("Owner")){<section class="panel"><h2>회원 삭제</h2><p class="hint">실수로 생성한 회원을 목록에서 제거하고 로그인을 차단합니다. 삭제 전 대상과 사유를 확인합니다.</p><a class="button" href="/admin/members/delete?id=@Model.Id">회원 삭제 확인</a></section>}
 @if(Model.CanEdit){

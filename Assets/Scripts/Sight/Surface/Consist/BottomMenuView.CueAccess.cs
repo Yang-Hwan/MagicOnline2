@@ -25,15 +25,15 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 gem.raycastTarget=false;
             }
         }
-        void DrawCueAccessTabs()
+        void DrawCueAccessTabs(bool allOwned)
         {
             void Select(bool period){shopCuePeriod=period;shopCuePosition=0;DrawShopCards();}
             CueShopImageButton("기간",shopCards,516,245,320,48,()=>Select(true),shopCuePeriod);
             CueShopImageButton("무제한",shopCards,836,245,320,48,()=>Select(false),!shopCuePeriod);
             if(shopCuePeriod)
             {
-                Text("MembershipPrice",shopCards,"월 33,000원 · S급 10종 전체 이용",340,696,992,38,30,Color.white);
-                CueShopImageButton("S급 전체 사용",shopCards,456,744,760,65,ShowCueMembershipNotice,true);
+                Text("MembershipPrice",shopCards,allOwned ? "선수정보의 사물함에서 장착하세요" : "월 33,000원 · S급 10종 전체 이용",340,696,992,38,30,Color.white);
+                CueShopImageButton(allOwned ? "S급 전체 이용 중" : "S급 전체 사용",shopCards,456,744,760,65,ShowCueMembershipNotice,true,!allOwned);
             }
             else Text("PermanentNotice",shopCards,"한 번 구매하면 영구 보유",340,735,992,50,30,Color.white);
         }

@@ -157,8 +157,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
 
         void DrawCueShopCarousel(ShopProductData[] items)
         {
-            DrawCueAccessTabs();
             items = items.Where(c => CueShopPresentation.IsPeriod(c) == shopCuePeriod).ToArray();
+            DrawCueAccessTabs(items.Length > 0 && items.All(c => c.Owned));
             const float cardWidth = 490, stride = 510, viewportWidth = 1576;
             var viewport = Node("ShopCueViewport", shopCards, 48, 302, viewportWidth, 365);
             var surface = viewport.gameObject.AddComponent<Image>();
@@ -312,14 +312,14 @@ namespace Assets.Scripts.Sight.Surface.Consist
             CueChrome("ShopPurchaseOutline",panel,935,440,465,315,CueLockerGraphic.Finish.Outline);
             bool period=CueShopPresentation.IsPeriod(p);
             Text("PurchaseExplanation",panel,period?"S급 전체를 함께 이용할 수 있어요":"한 번 구매하면 영구 보유",960,465,415,47,25,CueIvory,autoSize:true);
-            if(period)Text("MembershipPrice",panel,"월 33,000원",965,545,405,68,39,CueIvory);
+            if(period)Text("MembershipPrice",panel,p.Owned ? "이용 중" : "월 33,000원",965,545,405,68,39,CueIvory);
             else if(p.PriceGem>0){
                 Art("DetailPriceGem",panel,Resources.Load<Texture2D>("Gameplay/level-up-Jem"),1010,545,70,63).raycastTarget=false;
                 Text("DetailPrice",panel,$"{p.PriceGem:N0}",1090,540,265,75,46,CueIvory);
             }else Text("DetailPrice",panel,"무료",965,545,405,68,42,CueIvory);
-            string label=period?"S급 전체 사용":p.Owned?"보유 중":!p.Purchasable?"판매 중지":p.PriceGem==0?"무료 획득":"보석으로 구매";
+            string label=p.Owned?"보유 중":period?"S급 전체 사용":!p.Purchasable?"판매 중지":p.PriceGem==0?"무료 획득":"보석으로 구매";
             CueButton("BuyCueDetail",panel,label,963,663,408,70,()=>{if(period)ShowCueMembershipNotice();else ConfirmShopPurchase(p);},true,
-                period?!shopBuying:!p.Owned&&p.Purchasable&&!shopBuying);
+                !p.Owned && (period || p.Purchasable) && !shopBuying);
         }
 
         void ConfirmShopPurchase(ShopProductData p)
