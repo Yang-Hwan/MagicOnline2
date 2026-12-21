@@ -25,7 +25,7 @@
 </section>
 <section class="panel">
     <h2>스토어 심사용 계정 <span class="badge">@(Model.Reviewer ? "지정됨" : "일반 회원")</span></h2>
-    <p>지정 중에는 모든 등급의 큐대, 캐릭터, 메시지 묶음을 결제나 만료 없이 이용합니다. 신규 상품도 자동 지급되며 코인과 보석은 변경되지 않습니다.</p>
+    <p>심사용 계정은 상점에 진열된 큐대(S급 포함), 캐릭터, 메시지 묶음을 결제 없이 이용합니다. 심사 전용 지급에는 별도 사용 기한이 없습니다. 진열이 끝나면 심사 전용 상품이 숨겨지고 다시 진열하면 기존 성장 기록과 함께 표시됩니다. 코인과 보석은 변경되지 않습니다.</p>
     @if(Model.Reviewer){<p>심사 전용 지급 @Model.ReviewProducts 종 · 해제하면 심사 전용 상품과 해당 큐대의 성장 기록이 삭제됩니다. 기존 보유 상품은 유지됩니다.</p>}
     @if(User.IsInRole("Owner")){
         <form method="post" asp-page-handler="Review" asp-route-id="@Model.Id">

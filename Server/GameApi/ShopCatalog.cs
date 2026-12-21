@@ -11,7 +11,7 @@ public static class ShopCatalog
                         'Id',p.id,'Kind',p.kind,'Name',p.name,'Description',p.description,
                         'Thumbnail',COALESCE(p.thumbnail,''),'PriceGem',COALESCE(p.price_gem,0),
                         'Purchasable',p.purchasable,'Revision',p.revision,
-                        'Owned',EXISTS(SELECT FROM shop_user_inventory WHERE user_id=$1 AND product_id=p.id),
+                        'Owned',i.product_id IS NOT NULL,
                         'Equipped',EXISTS(SELECT FROM shop_user_equipment WHERE user_id=$1 AND product_id=p.id AND slot=p.kind)
                             OR EXISTS(SELECT FROM shop_user_selected_message_packs WHERE user_id=$1 AND product_id=p.id),
                         'GemAmount',COALESCE(g.amount,0),'GemBonus',COALESCE(g.bonus,0),
@@ -21,7 +21,7 @@ public static class ShopCatalog
                          'CueSteps',COALESCE((SELECT steps FROM shop_cue_progress WHERE user_id=$1 AND product_id=p.id),0),
                         'CueBowls',COALESCE((SELECT bowls FROM shop_cue_progress WHERE user_id=$1 AND product_id=p.id),jsonb_build_object('Maximum',COALESCE(c.ability->'BowlMaximum','[20,10,30,20,40]'::jsonb),'Filled','[0,0,0,0,0]'::jsonb,'Drunk','[false,false,false,false,false]'::jsonb,'Auto',COALESCE((c.ability->>'BowlAuto')::boolean,false),'Cycle',0)),
                         'CuePending',COALESCE((SELECT progress FROM shop_cue_progress WHERE user_id=$1 AND product_id=p.id),0),
-                        'CueAbility',CASE WHEN $2 THEN COALESCE((SELECT cue_ability FROM shop_user_inventory WHERE user_id=$1 AND product_id=p.id),c.ability) ELSE c.ability END,'CueProgress' ,COALESCE((SELECT shots FROM shop_cue_progress WHERE user_id=$1 AND product_id=p.id),0),
+                        'CueAbility',CASE WHEN $2 THEN COALESCE(i.cue_ability,c.ability) ELSE c.ability END,'CueProgress' ,COALESCE((SELECT shots FROM shop_cue_progress WHERE user_id=$1 AND product_id=p.id),0),
                         'Visual',COALESCE(c.visual,''),'Power' ,COALESCE(c.power_pct,0),
                         'FollowThrough',COALESCE(c.follow_pct,0),'Tip',COALESCE(c.tip_pct,0),
                         'ShotSeconds',COALESCE(c.shot_seconds,0),'Personality',COALESCE(m.personality,''),
@@ -31,9 +31,9 @@ public static class ShopCatalog
                             FROM shop_messages WHERE product_id=p.id),'[]'::jsonb)) AS item
                     FROM shop_products p LEFT JOIN shop_coin_packs cp ON cp.product_id=p.id LEFT JOIN shop_gem_packs g ON g.product_id=p.id
                     LEFT JOIN shop_cues c ON c.product_id=p.id LEFT JOIN shop_message_packs m ON m.product_id=p.id
-                    WHERE ($2 AND EXISTS(SELECT FROM shop_user_inventory WHERE user_id=$1 AND product_id=p.id))
-                       OR (NOT $2 AND p.visible AND (p.sale_starts_at IS NULL OR p.sale_starts_at<=now())
-                        AND (p.sale_ends_at IS NULL OR p.sale_ends_at>now()))
+                    LEFT JOIN shop_available_inventory i ON i.user_id=$1 AND i.product_id=p.id
+                    WHERE ($2 AND i.product_id IS NOT NULL)
+                       OR (NOT $2 AND p.id IN (SELECT id FROM shop_displayed_products))
                 ) catalog
                 """;
 

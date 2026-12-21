@@ -16,7 +16,7 @@ public class MemberModel(AdminReadService read, AdminMemberService members, Data
         await using var cmd=db.Source.CreateCommand("""
             SELECT p.id,p.name,EXISTS(SELECT FROM shop_user_equipment e WHERE e.user_id=i.user_id AND e.product_id=p.id AND e.slot='Cue'),
                    COALESCE(i.cue_ability,c.ability)::text,COALESCE(g.shots,0),COALESCE(g.steps,0),COALESCE(g.progress,0),g.bowls::text,c.ability::text
-            FROM shop_user_inventory i JOIN shop_products p ON p.id=i.product_id
+            FROM shop_available_inventory i JOIN shop_products p ON p.id=i.product_id
             JOIN shop_cues c ON c.product_id=p.id
             LEFT JOIN shop_cue_progress g ON g.user_id=i.user_id AND g.product_id=i.product_id
             WHERE i.user_id=$1 ORDER BY 3 DESC,p.sort_order,p.id
@@ -136,7 +136,7 @@ public class MemberModel(AdminReadService read, AdminMemberService members, Data
         if (Tab=="profile")
         {
             await using var q=db.Source.CreateCommand("""
-                SELECT store_reviewer,(SELECT count(*) FROM shop_user_inventory WHERE user_id=$1 AND review_only),game_admin
+                SELECT store_reviewer,(SELECT count(*) FROM shop_available_inventory WHERE user_id=$1 AND review_only),game_admin
                 FROM users WHERE id=$1
                 """);
             q.Parameters.AddWithValue(id);

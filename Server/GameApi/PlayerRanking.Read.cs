@@ -52,7 +52,7 @@ public sealed partial class PlayerRanking
                 round(100.0*r.wins/(r.wins+r.draws+r.losses),1),r.rp,r.streak,r.best_streak,
                 coalesce(nullif(em.asset_key,''),p.thumbnail,'')
             FROM ranked r JOIN users u ON u.id=r.user_id
-            LEFT JOIN shop_user_equipment e ON e.user_id=u.id AND e.slot='Character'
+            LEFT JOIN shop_available_equipment e ON e.user_id=u.id AND e.slot='Character'
             LEFT JOIN shop_products p ON p.id=e.product_id
             LEFT JOIN shop_character_emotions em ON em.product_id=e.product_id AND em.emotion='기본'
             WHERE r.place<=$4 OR r.user_id=$5 ORDER BY r.place

@@ -22,7 +22,7 @@ public sealed partial class AdminMemberService
         string before,latest;
         await using(var query=Database.Command(c,"""
             SELECT jsonb_build_object('CueId',i.product_id,'Ability',COALESCE(i.cue_ability,c.ability),'Shots',COALESCE(g.shots,0),'Steps',COALESCE(g.steps,0),'Progress',COALESCE(g.progress,0),'Bowls',g.bowls)::text,c.ability::text
-            FROM shop_user_inventory i JOIN shop_products p ON p.id=i.product_id JOIN shop_cues c ON c.product_id=p.id
+            FROM shop_available_inventory i JOIN shop_products p ON p.id=i.product_id JOIN shop_cues c ON c.product_id=p.id
             LEFT JOIN shop_cue_progress g ON g.user_id=i.user_id AND g.product_id=i.product_id
             WHERE i.user_id=$1 AND i.product_id=$2 FOR SHARE OF p,c FOR UPDATE OF i
             """,member,cue))

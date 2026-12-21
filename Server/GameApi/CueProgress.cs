@@ -28,13 +28,18 @@ public static class CueProgress
             await using(var tx=await c.BeginTransactionAsync())
             {
                 await using(var gate=Database.Command(c,"SELECT user_id FROM wallets WHERE user_id=$1 FOR UPDATE",user))await gate.ExecuteScalarAsync();
-                await using(var check=Database.Command(c,"SELECT EXISTS(SELECT FROM shop_user_inventory WHERE user_id=$1 AND product_id=$2)",user,input.CueId))
-                    if(await check.ExecuteScalarAsync() is not true)throw new ApiFault(403,"EquipmentNotOwned");
+                await RequireAvailable(c,user,input.CueId);
                 Award(c,user,input.CueId,"Practice:"+input.RunId.ToString("N")+":"+input.Shot,input.Points);
                 await tx.CommitAsync();
             }
             return await equipment.CurrentProfile(user);
         }).RequireAuthorization();
+    }
+    // Live actions use the current listing. Settlement still honors the cue frozen at match start.
+    static async Task RequireAvailable(NpgsqlConnection c,Guid user,long cue)
+    {
+        await using var check=Database.Command(c,"SELECT EXISTS(SELECT FROM shop_available_inventory WHERE user_id=$1 AND product_id=$2)",user,cue);
+        if(await check.ExecuteScalarAsync() is not true)throw new ApiFault(403,"EquipmentNotOwned");
     }
     sealed record Growth(CueBowlState Bowls,int[] NextMaximum,int Reach,long Steps,long Progress,long Shots,CueAbilitySettings Ability,bool NeedsSync);
     static Growth Load(NpgsqlConnection c,Guid user,long cue)
@@ -83,7 +88,7 @@ public static class CueProgress
         using(var gate=Database.Command(c,"SELECT user_id FROM wallets WHERE user_id=$1 FOR UPDATE",user))gate.ExecuteScalar();
         var ids=new List<long>();
         using(var query=Database.Command(c,"""
-            SELECT i.product_id FROM shop_user_inventory i JOIN shop_cues c ON c.product_id=i.product_id WHERE i.user_id=$1
+            SELECT i.product_id FROM shop_available_inventory i JOIN shop_cues c ON c.product_id=i.product_id WHERE i.user_id=$1
             """,user))using(var r=query.ExecuteReader())while(r.Read())ids.Add(r.GetInt64(0));
         foreach(long cue in ids){var growth=Load(c,user,cue);long rounds=ApproveAutomatic(growth);if(growth.NeedsSync||rounds>0)Save(c,user,cue,growth,0,rounds);}
         await tx.CommitAsync();
@@ -94,6 +99,7 @@ public static class CueProgress
         var user=Guid.Parse(caller.FindFirstValue(ClaimTypes.NameIdentifier)!);
         await using var c=await db.Source.OpenConnectionAsync();await using var tx=await c.BeginTransactionAsync();
         using(var gate=Database.Command(c,"SELECT user_id FROM wallets WHERE user_id=$1 FOR UPDATE",user))gate.ExecuteScalar();
+        await RequireAvailable(c,user,input.CueId);
         var growth=Load(c,user,input.CueId);var state=growth.Bowls;
         using(var operation=Database.Command(c,"INSERT INTO shop_cue_bowl_operations(user_id,operation,product_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING 1",user,input.Operation,input.CueId))
         {

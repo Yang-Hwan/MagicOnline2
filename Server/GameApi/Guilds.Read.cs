@@ -56,7 +56,7 @@ public sealed partial class Guilds
                 COALESCE(NULLIF((SELECT asset_key FROM shop_character_emotions WHERE product_id=e.product_id AND emotion='기본'),''),cp.thumbnail,'')
             FROM guild_members m JOIN users u ON u.id=m.user_id
             LEFT JOIN friend_presence p ON p.user_id=u.id
-            LEFT JOIN shop_user_equipment e ON e.user_id=u.id AND e.slot='Character' LEFT JOIN shop_products cp ON cp.id=e.product_id
+            LEFT JOIN shop_available_equipment e ON e.user_id=u.id AND e.slot='Character' LEFT JOIN shop_products cp ON cp.id=e.product_id
             WHERE m.guild_id=$1 AND u.deleted_at IS NULL
             ORDER BY CASE m.role WHEN 'Leader' THEN 0 WHEN 'Officer' THEN 1 ELSE 2 END,u.nickname,u.id
             """,guild);

@@ -17,15 +17,12 @@ try
     async Task<long> Scalar(string sql) { await using var cmd = source.CreateCommand(sql); return Convert.ToInt64(await cmd.ExecuteScalarAsync()); }
     int checks = 0;
     void Check(bool ok, string label) { if (!ok) throw new Exception(label); checks++; Console.WriteLine("PASS " + label); }
-    await Sql("""
-        CREATE TABLE users(id uuid PRIMARY KEY);
-        CREATE TABLE wallets(user_id uuid PRIMARY KEY REFERENCES users,jem integer NOT NULL CHECK(jem>=0));
-        CREATE TABLE wallet_ledger(user_id uuid REFERENCES users,request_key text,coin_delta bigint,jem_delta integer,UNIQUE(user_id,request_key));
-        """);
-    await Sql(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Migrations", "010_shop.sql")));
-    await Sql(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Migrations", "011_match_equipment.sql")));
+    // Use the current grant triggers, wallet columns and inventory views in this test schema.
+    await new Database(source).Migrate();
+    await Sql($"TRUNCATE {schema}.shop_products CASCADE");
     var a = Guid.NewGuid(); var b = Guid.NewGuid(); var c = Guid.NewGuid(); var poor = Guid.NewGuid(); var failure = Guid.NewGuid();
-    await Sql($"INSERT INTO users VALUES('{a}'),('{b}'),('{c}'),('{poor}'),('{failure}'); INSERT INTO wallets VALUES('{a}',1000),('{b}',200),('{c}',600),('{poor}',0),('{failure}',500)");
+    foreach (var (user, gems) in new[] { (a,1000),(b,200),(c,600),(poor,0),(failure,500) })
+        await Sql($"INSERT INTO users(id,login_id,normalized_login,password_hash,nickname) VALUES('{user}','{user}','{user}','test','test'); INSERT INTO wallets(user_id,jem) VALUES('{user}',{gems}); INSERT INTO user_stats(user_id) VALUES('{user}')");
     await Sql("""
         INSERT INTO shop_content_assets VALUES('test',NULL,NULL,NULL,NULL);
         INSERT INTO shop_products(id,kind,name,price_gem,visible,purchasable) OVERRIDING SYSTEM VALUE VALUES
@@ -35,7 +32,9 @@ try
         (10,'Cue','costly A',400,true,true),(11,'Cue','costly B',400,true,true);
         UPDATE shop_products SET sale_starts_at=now()+interval '1 day' WHERE id=7;
         UPDATE shop_products SET sale_ends_at=now()-interval '1 day' WHERE id=8;
-        INSERT INTO shop_cues SELECT id,'test',0,0,0,0 FROM shop_products WHERE kind='Cue';
+        INSERT INTO shop_cues(product_id,visual,power_pct,follow_pct,tip_pct,shot_seconds)
+            SELECT id,'test',0,0,0,0 FROM shop_products WHERE kind='Cue';
+        UPDATE shop_cues SET ability=jsonb_set(ability,'{Initial}','[90,80,70,60,85]') WHERE product_id=1;
         INSERT INTO shop_gem_packs VALUES(4,100,0);
         INSERT INTO shop_character_emotions SELECT 2,unnest(ARRAY['기본','감사','미안','미소','환희','짜증','우울','좌절','분노']),'test';
         INSERT INTO shop_message_packs VALUES(3,'기본'); INSERT INTO shop_messages VALUES(3,1,'안녕하세요.');
@@ -147,7 +146,7 @@ try
     var snapshots = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => frozen.Freeze(match, a, b)));
     Check(snapshots.All(s => s.MatchId == match && s.Players.Length == 2 && s.Players[0].UserId == a.ToString() && s.Players[1].UserId == b.ToString()), "concurrent match freeze retains participant order");
     var snapshot = await frozen.Read(match, b);
-    Check(snapshot.Players[0].CueId == 1 && snapshot.Players[0].Power == 20 && snapshot.Players[1].Power == 20, "both players share frozen server cue stats including hidden owned items");
+    Check(snapshot.Players[0].CueId == 1 && snapshot.Players[0].Power == 90 && snapshot.Players[1].Power == 90, "both players share frozen server cue stats including hidden owned items");
     Check(snapshot.Players[0].CharacterId == 2 && snapshot.Players[0].Emotions.Length == 9, "selected character includes nine frozen images");
     Check(snapshot.Players[0].Messages.SequenceEqual(new[] { "안녕하세요.", "감사합니다." }) && snapshot.Players[1].Messages.Length == 0, "only owned messages included in stable order");
     Check(snapshot.Players[0].MessagePacks.Select(p => p.Name).SequenceEqual(new[] { "messages", "second messages" }) &&
@@ -156,9 +155,9 @@ try
     await equipment.Set(a, new("MessagePack", 3, false));
     await Sql("UPDATE shop_cues SET power_pct=-40 WHERE product_id=1; UPDATE shop_messages SET message='changed' WHERE product_id=3");
     var unchanged = await frozen.Freeze(match, a, b);
-    Check(unchanged.Players[0].CueId == 1 && unchanged.Players[0].Power == 20 && unchanged.Players[0].Messages[0] == "안녕하세요.", "equipment and admin changes never mutate active match snapshot");
+    Check(unchanged.Players[0].CueId == 1 && unchanged.Players[0].Power == 90 && unchanged.Players[0].Messages[0] == "안녕하세요.", "equipment and admin changes never mutate active match snapshot");
     var nextMatch = await frozen.Freeze(Guid.NewGuid().ToString("N"), a, b);
-    Check(nextMatch.Players[0].CueId == 9 && nextMatch.Players[1].Power == -40 && nextMatch.Players[0].Messages.SequenceEqual(new[] { "감사합니다." }), "next match excludes unequipped message packs and uses current catalog");
+    Check(nextMatch.Players[0].CueId == 9 && nextMatch.Players[1].Power == 90 && nextMatch.Players[0].Messages.SequenceEqual(new[] { "감사합니다." }), "next match excludes unequipped message packs and preserves acquired cue abilities");
     try { await frozen.Read(match, poor); throw new Exception("Expected nonparticipant denial"); }
     catch (ApiFault error) { Check(error.Status == 404, "only match participants read equipment snapshot"); }
     try { await frozen.Freeze(match, b, a); throw new Exception("Expected participant conflict"); }
@@ -170,9 +169,10 @@ try
     var basicProfile = new MatchEquipmentProfile();
     Check(basicProfile.PowerScale == 1 && basicProfile.TipScale == 1 && Math.Abs(basicProfile.EffectiveFollow(.2f) - .2f) < .00001f && basicProfile.TurnSeconds(30) == 30, "default profile preserves existing physics and clock");
     var enhanced = snapshot.Players[0];
-    Check(Math.Abs(enhanced.PowerScale - 1.2f) < .00001f && Math.Abs(enhanced.TipScale - 1.1f) < .00001f && Math.Abs(enhanced.EffectiveFollow(.5f) - .3f) < .00001f && enhanced.TurnSeconds(30) == 35, "equipment math applies power, tip, follow and turn seconds");
+    Check(Math.Abs(enhanced.PowerScale - .9f) < .00001f && Math.Abs(enhanced.TipScale - .7f) < .00001f && Math.Abs(enhanced.EffectiveFollow(.5f) - .45f) < .00001f && enhanced.TurnSeconds(30) == 32, "equipment math applies power, tip, follow and turn seconds");
     var bounded = new MatchEquipmentProfile { Power = -999, Tip = 999, FollowThrough = 999, ShotSeconds = -999 };
-    Check(Math.Abs(bounded.PowerScale - .6f) < .00001f && Math.Abs(bounded.TipScale - 1.1f) < .00001f && bounded.EffectiveFollow(1) == 1 && bounded.TurnSeconds(30) == 25, "equipment math enforces configured bounds");
+    Check(Math.Abs(bounded.PowerScale - .6f) < .00001f && Math.Abs(bounded.TipScale - 1.1f) < .00001f && Math.Abs(bounded.EffectiveFollow(1) - .6f) < .00001f && bounded.TurnSeconds(30) == 25, "equipment math enforces configured bounds");
+    await ReviewInventoryChecks.Run(source,failure,a,Check);
     Console.WriteLine($"Passed {checks} checks; live wallets and products unchanged.");
 }
 finally

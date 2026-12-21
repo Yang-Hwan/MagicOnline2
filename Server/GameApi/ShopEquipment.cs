@@ -23,7 +23,7 @@ public sealed class ShopEquipment(Database db)
         await using (var gate = Database.Command(c, "SELECT user_id FROM wallets WHERE user_id=$1 FOR UPDATE", user))
             if (await gate.ExecuteScalarAsync() == null) throw new ApiFault(404, "UserNotFound");
         await using (var owned = Database.Command(c, """
-            SELECT p.kind FROM shop_user_inventory i JOIN shop_products p ON p.id=i.product_id
+            SELECT p.kind FROM shop_available_inventory i JOIN shop_products p ON p.id=i.product_id
             WHERE i.user_id=$1 AND i.product_id=$2 FOR SHARE OF i,p
             """, user, input.ProductId))
         {
@@ -33,6 +33,13 @@ public sealed class ShopEquipment(Database db)
         }
         if(input.Slot=="MessagePack"&&input.Equipped)
         {
+            // A retired review pack must not consume a slot, or come back as a sixth selection.
+            await using var prune=Database.Command(c,"""
+                DELETE FROM shop_user_selected_message_packs m WHERE m.user_id=$1
+                  AND NOT EXISTS (SELECT FROM shop_available_inventory i
+                                  WHERE i.user_id=m.user_id AND i.product_id=m.product_id)
+                """,user);
+            await prune.ExecuteNonQueryAsync();
             await using var limit=Database.Command(c,"""
                 SELECT count(*)>=5 AND NOT EXISTS(
                     SELECT FROM shop_user_selected_message_packs WHERE user_id=$1 AND product_id=$2)
