@@ -50,7 +50,7 @@ public class MemberModel(AdminReadService read, AdminMemberService members, Data
     public bool CanEdit => User.IsInRole("Owner") || User.IsInRole("Operator");
     public Guid Operation { get; set; } = Guid.NewGuid();
     public bool Reviewer { get; private set; }
-    public long ReviewCues { get; private set; }
+    public long ReviewProducts { get; private set; }
     public async Task<IActionResult> OnPostReviewAsync(Guid id, bool? enable, bool confirm)
     {
         if (!User.IsInRole("Owner")) return Forbid(AdminSecurity.Scheme);
@@ -68,7 +68,7 @@ public class MemberModel(AdminReadService read, AdminMemberService members, Data
             SuccessMessage="계정 상태가 변경되었거나 지정할 수 없는 회원입니다. 현재 상태를 확인해 주세요.";
             return RedirectToPage(new { id });
         }
-        await using var sync = Database.Command(c,"SELECT sync_review_cues($1)",id);
+        await using var sync = Database.Command(c,"SELECT sync_review_inventory($1)",id);
         await sync.ExecuteNonQueryAsync();
         var admin = Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
         await using var audit = Database.Command(c,"""
@@ -130,7 +130,7 @@ public class MemberModel(AdminReadService read, AdminMemberService members, Data
             await using var r=await q.ExecuteReaderAsync();
             if (!await r.ReadAsync()) return NotFound();
             Reviewer=r.GetBoolean(0);
-            ReviewCues=r.GetInt64(1);
+            ReviewProducts=r.GetInt64(1);
         }
         EditNickname=OriginalNickname=Data.Profile.Rows[0][2];
         ViewData["Title"]="회원 상세"; return Page();
