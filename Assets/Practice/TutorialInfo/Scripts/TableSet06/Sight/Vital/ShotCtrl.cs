@@ -96,9 +96,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
 
 
 
-        private Vector3 boardTurnStartPos;
-        private float boardTurnBasAng, boardTurnPreAng;
-        private bool isBoardTurnBallFind;
+        private Assets.Scripts.Often.CueAimDrag boardDrag;
         public Transform TurnHandle;
         private bool isIn = true;
 
@@ -233,13 +231,8 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 }
                 else if (InputOutput.targetEquip == TargetEquip.TableBoard)
                 {
-                    boardTurnStartPos = InputOutput.mouseWorldPosition;
-                    float startAngle = CalculateAngle2(cuePivot.position, boardTurnStartPos);
-                    boardTurnBasAng = startAngle - cuePivot.localRotation.eulerAngles.y;
-                    if (Mathf.Abs(boardTurnBasAng) > 180)
-                        boardTurnBasAng += boardTurnBasAng > 0 ? -360 : 360;
-                    isBoardTurnBallFind = ChkBallPos(boardTurnStartPos);
-                    boardTurnPreAng = boardTurnBasAng;
+                    Vector3 pointer = InputOutput.mouseWorldPosition;
+                    boardDrag.Begin(pointer - cuePivot.position, cueBallRadius, ChkBallPos(pointer));
                     _targetEquip = TargetEquip.TableBoard;
                 }
                 else if (InputOutput.targetEquip == TargetEquip.DetailTurn)
@@ -694,72 +687,31 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         {
             origin.y = .5f;
             return Physics.SphereCast(origin, cueBallRadius * 2f, Vector3.down,
-                out var hit, 1f, ballLayer) && hit.collider.GetComponent<BallC>() != null;
+                out var hit, 1f, ballLayer) && hit.collider.GetComponent<BallC>() is BallC target && target != cueBall;
         }
 
-        public float CalculateAngle2(Vector3 from, Vector3 to)
-        {
-            to.y = 0;
-            from.y = 0;
-
-            float ang = Mathf.Atan2(to.z - from.z, to.x - from.x) * Mathf.Rad2Deg;
-            ang = ang - 90;
-            if (0 < ang && ang <= 90)
-            {
-                ang = ang - 360;
-            }
-            return Mathf.Abs(ang);
-        }
 
         void OnTableBoard(MouseState mouseState)
         {
-
-            if (mouseState == MouseState.PressAndStay)
-            {
-                if (isBoardTurnBallFind)
-                {
-                    Vector3 mouseWorldDirectionCuePivot = Vector3.ProjectOnPlane(InputOutput.mouseWorldPosition - cuePivot.position, Vector3.up).normalized;
-                    Quaternion cuePivotRotation = Quaternion.identity;
-                    cuePivotRotation.SetLookRotation(mouseWorldDirectionCuePivot);
-                    cuePivot.rotation = cuePivotRotation;
-                    OnCueRotateState?.Invoke(cuePivotRotation);
-                    physicsManager.ringCue.transform.rotation = cuePivotRotation;
-                    isBoardTurnBallFind = false;
-                }
-            }
-
+            Vector3 offset = InputOutput.mouseWorldPosition - cuePivot.position;
+            offset.y = 0f;
+            Quaternion rotation;
             if (mouseState == MouseState.PressAndMove)
             {
-                isBoardTurnBallFind = false;
-                boardTurnStartPos = InputOutput.mouseWorldPosition;
-                float boardTurnStartAng = CalculateAngle2(cuePivot.position, boardTurnStartPos);
-                boardTurnBasAng = boardTurnStartAng - cuePivot.localRotation.eulerAngles.y;
-                if (Mathf.Abs(boardTurnBasAng) > 180) if (boardTurnBasAng > 0) boardTurnBasAng = boardTurnBasAng - 360; else boardTurnBasAng = 360 + boardTurnBasAng;
-
-
-                float boardTurnBasAng_a = boardTurnBasAng;
-                if (Mathf.Abs(boardTurnBasAng) > 100 && Mathf.Abs(boardTurnPreAng) > 100)
-                {
-                    if (boardTurnBasAng > 0 && boardTurnPreAng < 0)
-                    {
-                        boardTurnBasAng_a = boardTurnBasAng - 360;
-                    }
-                    else if (boardTurnBasAng < 0 && boardTurnPreAng > 0)
-                    {
-                        boardTurnBasAng_a = boardTurnBasAng + 360;
-                    }
-                }
-
-                float ang_gap = boardTurnBasAng_a - boardTurnPreAng;
-                Quaternion cuePivotRotation = Quaternion.Euler(0, ang_gap * 0.2f, 0) * cuePivot.rotation;
-
-                cuePivot.rotation = cuePivotRotation;
-                OnCueRotateState?.Invoke(cuePivotRotation);
-                physicsManager.ringCue.transform.rotation = cuePivotRotation;
-
-                boardTurnPreAng = boardTurnBasAng;
+                float yaw = boardDrag.Move(offset);
+                if (yaw == 0f) return;
+                rotation = Quaternion.AngleAxis(yaw, Vector3.up) * cuePivot.rotation;
             }
+            else if (mouseState == MouseState.Up && boardDrag.TapToAim && offset.sqrMagnitude > 0f)
+            {
+                // Wait for release so starting a drag on a ball does not snap the cue.
+                rotation = Quaternion.LookRotation(offset);
+            }
+            else return;
 
+            cuePivot.rotation = rotation;
+            OnCueRotateState?.Invoke(rotation);
+            physicsManager.ringCue.transform.rotation = rotation;
         }
 
         void TryCalculateShot(bool forceCalculate)
