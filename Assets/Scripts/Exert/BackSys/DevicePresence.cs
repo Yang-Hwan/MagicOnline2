@@ -39,6 +39,17 @@ namespace Assets.Scripts.Exert.BackSys
             return text.Length<=180 ? text : text.Substring(0,180);
         }
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+        internal static int AndroidVersionCode()
+        {
+            using var unity=new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            using var activity=unity.GetStatic<AndroidJavaObject>("currentActivity");
+            using var manager=activity.Call<AndroidJavaObject>("getPackageManager");
+            using var info=manager.Call<AndroidJavaObject>("getPackageInfo",Application.identifier,0);
+            return info.Get<int>("versionCode");
+        }
+#endif
+
         static Report Capture()
         {
             const string key="MagicCushion.Installation.v1";
@@ -59,11 +70,7 @@ namespace Assets.Scripts.Exert.BackSys
                 using var hardware=new AndroidJavaClass("android.os.Build");
                 data.Manufacturer=Clean(hardware.GetStatic<string>("MANUFACTURER"));
                 data.Model=Clean(hardware.GetStatic<string>("MODEL"));
-                using var unity=new AndroidJavaClass("com.unity3d.player.UnityPlayer");
-                using var activity=unity.GetStatic<AndroidJavaObject>("currentActivity");
-                using var manager=activity.Call<AndroidJavaObject>("getPackageManager");
-                using var info=manager.Call<AndroidJavaObject>("getPackageInfo",Application.identifier,0);
-                data.Build=info.Get<int>("versionCode").ToString();
+                data.Build=AndroidVersionCode().ToString();
             }
             catch (Exception) { /* Keep Unity's device information when native fields are unavailable. */ }
 #elif UNITY_IOS && !UNITY_EDITOR

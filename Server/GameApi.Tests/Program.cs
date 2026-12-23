@@ -26,6 +26,7 @@ async Task<(HttpStatusCode Status, JsonElement Body)> Call(string path, object? 
 }
 var suffix = Guid.NewGuid().ToString("N")[..12]; string password = "Test-" + Guid.NewGuid().ToString("N");
 var health = await Call("/health", method: "GET"); Check(health.Status == HttpStatusCode.OK, "DB-backed health");
+PlayUpdateChecks.Run((await Call("/api/operations/status",method:"GET")).Body, Check);
 Check((await Call("/api/me", method: "GET")).Status == HttpStatusCode.Unauthorized, "anonymous private profile denied");
 var a = await Call("/api/auth/register", new { LoginId = "verify_a_" + suffix, Password = password });
 var b = await Call("/api/auth/register", new { LoginId = "verify_b_" + suffix, Password = password });
@@ -75,6 +76,10 @@ if(args.Contains("--operations"))
     var cs=new NpgsqlConnectionStringBuilder(opsConfig);
     if(cs.Host is not ("localhost" or "127.0.0.1") || cs.SearchPath!="mc_ops_verify_1217")
         throw new Exception("Use only the local mc_ops_verify_1217 schema.");
+    // Both existing players are in a live match. A busy caller gets PreviousMatchPending
+    // before the maintenance check, so use an idle caller for the new-match test.
+    var idle = await Call("/api/auth/register", new { LoginId = "verify_idle_" + suffix, Password = password });
+    var idleToken = idle.Body.GetProperty("AccessToken").GetString()!;
     await using var c=new NpgsqlConnection(opsConfig);await c.OpenAsync();
     await using var create=Database.Command(c,"""
         INSERT INTO maintenance_windows(scope,emergency,message,reason,notify_at,stop_matches_at,starts_at,ends_at)
@@ -93,7 +98,7 @@ if(args.Contains("--operations"))
     Check(status.Status==HttpStatusCode.OK && status.Body.GetProperty("State").GetString()=="Maintenance","public status before login");
     Check((await Call("/api/auth/login",new { LoginId="test",Password="invalid" })).Status==HttpStatusCode.ServiceUnavailable,"login held");
     Check((await Call("/api/matches",registration,at)).Status==HttpStatusCode.OK,"registered retry during outage");
-    var fresh=await Call("/api/matches/prepare",new { RequestId=Guid.NewGuid().ToString("N"),OpponentUserId=bu,HallId=2,Rules=rules },at);
+    var fresh=await Call("/api/matches/prepare",new { RequestId=Guid.NewGuid().ToString("N"),OpponentUserId=bu,HallId=2,Rules=rules },idleToken);
     Check(fresh.Status==HttpStatusCode.ServiceUnavailable && fresh.Body.GetProperty("Code").GetString()=="Maintenance","new match denied");
     Check(fresh.Body.GetProperty("RetryAfterSeconds").GetInt32()==30,"maintenance retry interval");
     Check((await Call($"/api/matches/{Guid.NewGuid():N}/equipment",new { OpponentUserId=bu },at)).Status==HttpStatusCode.ServiceUnavailable,"friendly match denied");

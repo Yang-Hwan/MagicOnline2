@@ -10,8 +10,9 @@ public sealed class ServiceOperations(Database db)
         DateTimeOffset EndsAt,DateTimeOffset StopMatchesAt,int Revision,bool Active);
     public sealed record Notice(long Id,string Title,string Body,int Priority,bool Pinned,bool LoginPopup,
         DateTimeOffset StartsAt,DateTimeOffset EndsAt,DateTimeOffset UpdatedAt,int Version,bool Read);
+    public sealed record PlayUpdate(int LatestCode,int MinimumCode,string Message);
     public sealed record Status(DateTimeOffset ServerTime,string State,string[] BlockedFeatures,
-        Window[] Windows,int RetryAfterSeconds);
+        Window[] Windows,int RetryAfterSeconds,PlayUpdate? AndroidPlayUpdate);
 
     public static void Map(WebApplication app)
     {
@@ -59,8 +60,10 @@ public sealed class ServiceOperations(Database db)
                 w.id,w.scope,w.emergency,w.message,w.starts_at,w.ends_at,w.stop_matches_at,w.revision,
                 (SELECT min(edge) FROM maintenance_windows m,
                     LATERAL unnest(ARRAY[m.notify_at,m.starts_at-interval '10 minutes',m.stop_matches_at,m.starts_at,m.ends_at]) edge
-                    WHERE m.stopped_at IS NULL AND edge>ts)
+                    WHERE m.stopped_at IS NULL AND edge>ts),
+                u.latest_code,u.minimum_code,u.message
             FROM t LEFT JOIN maintenance_windows w ON w.stopped_at IS NULL AND w.notify_at<=ts AND w.ends_at>ts
+            LEFT JOIN android_play_update u ON u.singleton
             ORDER BY (w.scope='All' AND w.starts_at<=ts) DESC,w.emergency DESC,
                 (w.starts_at<=ts) DESC,w.starts_at,w.id
             """);
@@ -72,13 +75,14 @@ public sealed class ServiceOperations(Database db)
         if(r.GetBoolean(2))flags.Add("NewMatch");
         if(r.GetBoolean(3))flags.Add("Shop");
         int retry=r.IsDBNull(12)?30:Math.Clamp((int)Math.Ceiling((r.GetDateTime(12)-now.UtcDateTime).TotalSeconds),1,30);
+        var update=r.IsDBNull(13)?null:new PlayUpdate(r.GetInt32(13),r.GetInt32(14),r.GetString(15));
         var windows=new List<Window>();
         do {
             if(!r.IsDBNull(4)) windows.Add(new(r.GetInt64(4),r.GetString(5),r.GetBoolean(6),r.GetString(7),
                 r.GetDateTime(8),r.GetDateTime(9),r.GetDateTime(10),r.GetInt32(11),r.GetDateTime(8)<=now.UtcDateTime));
         } while(await r.ReadAsync());
         return new(now,flags.Contains("All")?"Maintenance":windows.Any(w=>w.Active)?"Partial":
-            windows.Count>0?"Scheduled":"Normal",flags.ToArray(),windows.ToArray(),retry);
+            windows.Count>0?"Scheduled":"Normal",flags.ToArray(),windows.ToArray(),retry,update);
     }
 
     public async Task<List<Notice>> List(Guid? user,long? id=null)

@@ -1,0 +1,36 @@
+@page "/admin/operations/play-update"
+@model MagicOnline.GameApi.Pages.Admin.PlayUpdateModel
+@{
+    ViewData["Title"] = "Android 업데이트";
+    var current = Model.Current;
+}
+<div class="breadcrumb"><a href="/admin/operations">운영 관리</a> / Android 업데이트</div>
+<div class="page-head"><h1>Android 업데이트</h1><a class="button" href="/admin/operations">운영 관리</a></div>
+@if(Model.Notice!=null){<p class="notice">@Model.Notice</p>}
+<section class="panel">
+    <h2>현재 적용 범위</h2>
+    <p>Google Play용 매직쿠션 · com.starloft.magiccushion</p>
+    <p><b>필수 업데이트</b> · @(current.MinimumCode == 1 ? "없음" : $"코드 {current.MinimumCode} 미만")</p>
+    <p><b>일반 업데이트</b> · @(current.MinimumCode == current.LatestCode ? "없음" : $"코드 {current.MinimumCode} 이상 {current.LatestCode} 미만")</p>
+    <p><b>그대로 이용</b> · 코드 @current.LatestCode 이상</p>
+    <p class="muted">업데이트 안내 기능이 포함된 앱에만 적용됩니다. 진행 중인 경기는 중단되지 않습니다.</p>
+</section>
+@if(Model.CanEdit){
+<form method="post" class="panel">
+    <h2>버전 코드 설정</h2>
+    <div asp-validation-summary="All" class="error" role="alert"></div>
+    <input asp-for="Revision" type="hidden" />
+    <p>Play Console에서 게시를 확인한 후 숫자 버전 코드를 입력하세요. 검토 중이거나 일부 사용자에게만 제공되는 버전으로 접속을 제한하면 다른 사용자가 게임에 들어오지 못합니다.</p>
+    <div class="filters">
+        <label>최신 코드 <input asp-for="LatestCode" type="number" min="1" max="2100000000" required /></label>
+        <label>최소 지원 코드 <input asp-for="MinimumCode" type="number" min="1" max="2100000000" required /></label>
+    </div>
+    <p class="muted">일반 업데이트는 ‘나중에’를 선택할 수 있습니다. 필수 업데이트를 해제하려면 최소 지원 코드를 1로 낮추세요.</p>
+    <p><label><input asp-for="ConfirmRequired" /> 최소 지원 코드를 올릴 경우, 모든 대상 계정에서 해당 코드 이상의 버전을 설치할 수 있음을 확인했습니다.</label></p>
+    <p><label>추가 안내 문구 (선택, 최대 160자)<br /><textarea asp-for="Message" maxlength="160" rows="3" placeholder="이번 버전에서 달라진 점을 안내하세요."></textarea></label></p>
+    <p><label>변경 사유 (관리 기록용)<br /><input asp-for="Reason" maxlength="200" required /></label></p>
+    <button class="button primary" type="submit">업데이트 설정 저장</button>
+</form>
+} else {
+    <p class="muted">소유자만 업데이트 설정을 변경할 수 있습니다.</p>
+}

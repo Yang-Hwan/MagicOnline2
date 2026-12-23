@@ -48,18 +48,20 @@ namespace Assets.Scripts.Sight.Surface.Come
                 ()=>!busy,()=>Authenticate(false,restore:!resumeSession,resume:resumeSession));
             ShowSocialButtons();
             var notice=GameApiClient.TakeLoginNotice();
-            if (!string.IsNullOrEmpty(notice)) { SetMessage(notice); return; }
+            if (!string.IsNullOrEmpty(notice)) { SetMessage(notice); operations.Force(); return; }
             Authenticate(false, restore:true);
         }
+
+        bool CanLogin() => !busy && !operations.Showing;
 
         async void ShowSocialButtons()
         {
             var view=GetComponent<StarryLoginView>();
             if (!view) return;
             Assets.Scripts.Often.SocialPanel.BindLogin(view.NaverButton,(RectTransform)transform,inpId.fontAsset,
-                "naver","네이버",()=>!busy,()=>SocialLogin("naver"));
+                "naver","네이버",CanLogin,()=>SocialLogin("naver"));
             Assets.Scripts.Often.SocialPanel.BindLogin(view.GoogleButton,(RectTransform)transform,inpId.fontAsset,
-                "google","구글",()=>!busy,()=>SocialLogin("google"));
+                "google","구글",CanLogin,()=>SocialLogin("google"));
             try
             {
                 var options=await GameApiClient.SocialProviders();
@@ -95,7 +97,7 @@ namespace Assets.Scripts.Sight.Surface.Come
         public void BtnGuest_Click() => Authenticate(false, guest:true);
         async void Authenticate(bool register, bool guest=false, bool restore=false,bool social=false,bool resume=false)
         {
-            if (busy || register) return;
+            if (register || !CanLogin()) return;
             ResetUI(imgId,imgPw);
             if (!resume && !social && !guest && !restore && (IsFieldDataEmpty(imgId,inpId.text,"아이디") || IsFieldDataEmpty(imgPw,inpPw.text,"비밀번호"))) return;
             string step = restore ? "자동 로그인" : guest ? "게스트 로그인" : "로그인";

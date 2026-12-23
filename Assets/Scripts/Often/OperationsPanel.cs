@@ -43,6 +43,7 @@ namespace Assets.Scripts.Often
         }
         void OnEnable(){if(host)Force();}
         void OnApplicationFocus(bool focused){if(focused && host){Force();MobilePush.Focus();}}
+        void OnApplicationPause(bool paused){if(!paused && login && cover)Force();}
         void OnDisable(){revision++;refreshing=false;readerBack=null;Remove(ref reader);Remove(ref cover);stamp=null;waiting=false;}
         public void Force(){nextNews=0;Invalidate();stamp=null;}
         void Update()
@@ -76,6 +77,9 @@ namespace Assets.Scripts.Often
             if(state==null || Blocks("All")){
                 waiting=true;offline=state==null;DrawCover();return false;
             }
+            if(ShowPlayUpdate(state.AndroidPlayUpdate)){
+                waiting=true;return false;
+            }
             return true;
         }
         public void HoldLogin()
@@ -99,6 +103,7 @@ namespace Assets.Scripts.Often
                     }
                     return;
                 }
+                if(login && ShowPlayUpdate(state.AndroidPlayUpdate))return;
                 if(waiting&&login){
                     if(reader)return;
                     Remove(ref cover);waiting=false;retry?.Invoke();return;

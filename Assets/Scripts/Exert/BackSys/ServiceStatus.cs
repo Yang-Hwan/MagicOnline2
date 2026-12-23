@@ -22,6 +22,7 @@ namespace Assets.Scripts.Exert.BackSys
             public string[] BlockedFeatures;
             public Window[] Windows;
             public int RetryAfterSeconds;
+            public PlayUpdatePolicy AndroidPlayUpdate;
         }
         [Serializable] public sealed class Notice
         {
