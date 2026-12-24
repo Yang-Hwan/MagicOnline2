@@ -40,6 +40,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
         }
         void OpenStages()
         {
+            if(StageMissions.IsUser){ShowSeriesStages();return;}
             CloseModal();
             modal=Node("StageList",design,0,0,Width,Height);
             Box("Background",modal,0,0,Width,Height,Color.black).raycastTarget=true;
@@ -49,11 +50,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             var title=Text("Course title",modal,StageMissions.CourseName+" 스테이지",195,25,820,95,66,Color.white);
             title.alignment=TMPro.TextAlignmentOptions.MidlineLeft;title.fontStyle|=TMPro.FontStyles.Italic;
             Text("Count",modal,$"완료 {done} / {StageMissions.Count}",1260,49,347,71,42,Color.white);
-            if(StageMissions.IsUser){title.text=StageMissions.CourseName;title.richText=false;title.enableAutoSizing=true;title.fontSizeMax=62;title.fontSizeMin=21;}
-            Hit("Back",modal,38,25,140,110,()=>{
-                if(StageMissions.IsUser){StageMissions.Select(StageMissions.Course.Normal);SeriesHub(false);}
-                else OpenStageSelection();
-            });
+            Hit("Back",modal,38,25,140,110,OpenStageSelection);
             var viewport=Node("Viewport",modal,0,170,Width,650);
             viewport.gameObject.AddComponent<RectMask2D>();
             viewport.gameObject.AddComponent<Image>().color=Color.clear;
@@ -109,19 +106,9 @@ namespace Assets.Scripts.Sight.Surface.Consist
             Rect Local(Rect r)=>new Rect((r.x-source.x)*sx,r.y-source.y,r.width*sx,r.height);
             var label=Text("Stage label",card,"STAGE",45,26,150,29,25,Color.white);
             label.alignment=TMPro.TextAlignmentOptions.MidlineLeft;label.fontStyle|=TMPro.FontStyles.Italic;
-            if(StageMissions.IsUser) {
-                label.text="MISSION";
-                var name=Text("Mission title",card,StageMissions.Get(id).reference,43,109,264,32,24,Color.white,TMPro.TextAlignmentOptions.Center,true);
-                name.richText=false;
-            }
             var number=Text("Number",card,id.ToString("00"),53,46,240,100,66,Color.white);
             var digits=Resources.Load<TMPro.TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
             if(digits){number.font=digits;number.fontSharedMaterial=digits.material;number.fontSize=82;}
-            if(StageMissions.IsUser){
-                Place(number.rectTransform,53,34,240,88);
-                number.fontSize=60;
-                number.overflowMode=TMPro.TextOverflowModes.Overflow;
-            }
             number.fontStyle|=TMPro.FontStyles.Italic;
             if(challenge)Text("Available",card,"도전 가능",199*sx,16,129*sx,35,24,Color.black);
             Rect felt=Local(!open?new Rect(1176,369,206,259):challenge?new Rect(817,369,211,259):new Rect(124,369,205,259));

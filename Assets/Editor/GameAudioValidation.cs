@@ -23,7 +23,12 @@ public static class GameAudioValidation
         if (EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlaying) return;
         if (pending != null)
         {
-            if (EditorApplication.timeSinceStartup < deadline && Array.Exists(pending, clip => clip && clip.loadState == AudioDataLoadState.Loading)) return;
+            if (EditorApplication.timeSinceStartup < deadline && Array.Exists(pending, clip => clip && clip.loadState == AudioDataLoadState.Loading))
+            {
+                // Keep asynchronous audio imports advancing even when the editor is idle.
+                EditorApplication.QueuePlayerLoopUpdate();
+                return;
+            }
             pending = null;
             Validate();
             return;
@@ -95,7 +100,7 @@ public static class GameAudioValidation
         }
     }
 
-    static void Check(string name, ref int checkedClips, string folder = "Audio/")
+    internal static void Check(string name, ref int checkedClips, string folder = "Audio/")
     {
         var clip = Resources.Load<AudioClip>(folder + name);
         if (!clip || clip.length <= .02f) throw new Exception("Missing or empty sound " + name);
@@ -107,7 +112,7 @@ public static class GameAudioValidation
         }
         clip.LoadAudioData();
         var samples = new float[clip.samples * clip.channels];
-        if (!clip.GetData(samples, 0)) throw new Exception("Unreadable sound " + name);
+        if (!clip.GetData(samples, 0)) throw new Exception($"Unreadable sound {name} ({clip.loadState})");
         float peak = 0;
         foreach (float sample in samples)
         {

@@ -3,7 +3,10 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
+using Assets.Scripts.Often;
 using Assets.Scripts.Sight.Surface.Pavilion;
+using Assets.Scripts.Sight.Vital.Pavilion;
+using PoolPlayer=Assets.Scripts.Exert.Match.PoolPlayer;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -131,9 +134,17 @@ public static class MatchHudValidation
             typeof(PnlMatch).GetField("hitCntSelf",flags).SetValue(panel,0);
             typeof(PnlMatch).GetField("hitCntOther",flags).SetValue(panel,0);
             hud.ResetScores(15);
-            typeof(PnlMatch).GetMethod("HitSelf",flags).Invoke(panel,new object[]{15});
-            typeof(PnlMatch).GetMethod("HitOther",flags).Invoke(panel,new object[]{15});
-            Check(hud.Counters.All(n=>n.Desired==15),"real PnlMatch scoring handlers drive target 15");
+            // The handlers read each player's confirmed total, not just the event delta.
+            var previousPlayers=PoolPlayer.players;
+            try
+            {
+                PoolPlayer.players=new[]{new PoolPlayer(0,"A",0,"fixture-0",null,""),new PoolPlayer(1,"B",0,"fixture-1",null,"")};
+                foreach(var player in PoolPlayer.players)typeof(PoolPlayer).GetField("scoredHitCount",flags).SetValue(player,15);
+                typeof(PnlMatch).GetMethod("HitSelf",flags).Invoke(panel,new object[]{15});
+                typeof(PnlMatch).GetMethod("HitOther",flags).Invoke(panel,new object[]{15});
+                Check(hud.Counters.All(n=>n.Desired==15),"real PnlMatch scoring handlers drive target 15");
+            }
+            finally{PoolPlayer.players=previousPlayers;}
             hud.SetScore(0,2,false);hud.SetScore(0,5);hud.SetScore(0,3);
             for(int i=0;i<5;i++)hud.AdvanceVisual(60+i*1.3f,1.3f);
             Check(hud.Counters[0].Displayed==3,"score correction while moving settles without duplicate rings");
@@ -145,6 +156,39 @@ public static class MatchHudValidation
                 Check(vertices.currentVertCount<24000&&vertices.currentVertCount>1000,"bounded mobile UI vertex budget");
                 Check(beforeGeometry.Equals(UnityEngine.Random.state),"cosmetic animation leaves deterministic physics random state unchanged");
             }
+            // Simulate a closed result card receiving its parent's next enable in edit mode.
+            var finish=panel.transform.Find("Pops/MatchFinish").GetComponent<PopMatchFinish>();
+            finish.MatchResultClose();
+            var openResult=typeof(PopMatchFinish).GetMethod("OpenResultBackdrop",flags);
+            openResult.Invoke(finish,null);
+            var owner=finish.GetComponent<ModalBackdropOwner>();
+            Check(owner.Backdrop.activeSelf,"result opens the shade");
+            finish.MatchResultClose();
+            typeof(ModalBackdropOwner).GetMethod("OnDisable",flags).Invoke(owner,null);
+            typeof(ModalBackdropOwner).GetMethod("OnEnable",flags).Invoke(owner,null);
+            Check(!owner.Backdrop.activeSelf,"rematch does not restore the closed result shade");
+            openResult.Invoke(finish,null);
+            Check(owner.Backdrop.activeSelf,"next result can still open the shade");
+            finish.MatchResultClose();
+
+            hud.SetTurn(0);hud.SetTime(.92f,30);hud.StopTimer();
+            hud.PrepareOpeningTurn(1,35);
+            Check(hud.ActiveSide==1&&hud.TurnBlend==0&&hud.RemainingRatio==1&&hud.RemainingSeconds==35&&!hud.TimerRunning,
+                "rematch immediately shows the new starter's full paused clock");
+            hud.SetTurn(1,35);hud.SetTime(.2f,35);
+            Check(hud.TimerRunning&&Mathf.Approximately(hud.RemainingSeconds,28),"new turn advances the clock");
+
+            var table=scene.GetRootGameObjects().First(r=>r.name=="Table").transform;
+            var shot=scene.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<ShotCtrl>(true)).First();
+            shot.forceHandle=table.Find("PowerPullSlide/PowerBtn");
+            shot.pullBarHandle=table.Find("PowerPullSlide/PullBar");
+            shot.cueSlider=table.Find("CuePivot/CueVertical/CueDisplacement/CueSlider");
+            shot.forceHandle.localPosition=shot.cueSlider.localPosition=Vector3.down*.5f;
+            shot.SetFollowThrough(.9f);
+            typeof(ShotCtrl).GetMethod("ResetOpeningControls",flags).Invoke(shot,null);
+            Check(shot.forceHandle.localPosition==Vector3.zero&&shot.cueSlider.localPosition==Vector3.zero&&
+                Mathf.Approximately(shot.pullBarHandle.localPosition.y,.31f*ShotCtrl.DefaultFollowThrough),
+                "opening shot controls clear power and restore default follow-through");
             if(File.Exists("Logs/MatchHud/error.txt"))File.Delete("Logs/MatchHud/error.txt");
             File.WriteAllText("Logs/MatchHud/validation.json","{\"Ok\":true,\"Checks\":"+checks+",\"Renders\":"+renders+"}");Debug.Log("[MatchHudValidation] PASS "+checks+" checks, "+renders+" renders");
             void Check(bool condition,string message){if(!condition)throw new Exception(message);checks++;}

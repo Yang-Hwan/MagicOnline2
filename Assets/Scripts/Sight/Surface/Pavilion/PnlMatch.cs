@@ -226,10 +226,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             InningScoreView.Install(transform,()=>PoolCoach.Instance.InningScores,
                 seat=>PoolPlayer.players!=null && seat<PoolPlayer.players.Length?PoolPlayer.players[seat].name:"선수",
                 ()=>PoolPlayer.mainPlayer?.playerId??0);
-            matchHud.ResetScores(PoolCoach.Instance.targetHit);
-            matchHud.SetScore(0, PoolPlayer.mainPlayer?.DisplayedHitCount ?? 0, false);
-            matchHud.SetScore(1, PoolPlayer.otherPlayer?.DisplayedHitCount ?? 0, false);
-            matchHud.SetTurn(PoolPlayer.turnId == (PoolPlayer.mainPlayer?.playerId ?? 0) ? 0 : 1);
+            PrepareOpeningView();
             if (NetworkManager.TryGetExistingNetwork(out var equipmentNet) && equipmentNet is PunNetwork equipmentPun)
                 gameObject.AddComponent<MatchEquipmentChat>().Initialize(equipmentPun);
             var table = GameObject.Find("Table");
@@ -368,6 +365,8 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             matchReplaySaved = false;
             PoolCoach.Instance.Initialize(physicsManager, shotController);
             PoolCoach.Instance.MatchReset();            // 시합정보 리셋
+            // Start installs the HUD once. A rematch reuses it before the first frame.
+            if (matchHud) PrepareOpeningView();
             int openingSeconds = PoolCoach.Instance.timeMatchSec;
             txtTime.text = $" {openingSeconds / 60:D2}:{openingSeconds % 60:D2}";
             if(PoolCoach.Instance.playType==PlayType.Online){
@@ -387,64 +386,29 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             if (NetworkManager.TryGetExistingNetwork(out var tableNetwork) && tableNetwork is PunNetwork tableMatch)
                 ArenaTableSkins.Apply(tableBackground, NetworkManager.hallIdx, tableMatch.BallSkinMatchId);
 
-
-
-
             if (await UniTask.Delay(100, cancellationToken: token).SuppressCancellationThrow()) return;
             MatchInit();
         }
 
-        void MatchInit()
+        void PrepareOpeningView()
         {
-            Assets.Scripts.Sight.Surface.Pavilion.MatchResultPresentation.Reset();
-            //Debug.Log($"PnlMatch.MatchInit ******** ... OnMatchComplite : {PoolLogic.gameState.gameIsComplete}  ");
-
-
-            ///
-            //string str = "11.PnlMatch.MatchInit ";
-            //if (rectInningBarSelf == null)
-            //{
-            //    str += "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
-            //}
-            //else
-            //{
-            //    str += "oooooooooooooooooooooooooo";
-            //}
-            //Debug.Log(str);
-
-
-
-            //str = "22.PnlMatch.MatchInit ";
-            //if (rectInningBarSelf == null)
-            //{
-            //    str += "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
-            //}
-            //else
-            //{
-            //    str += "oooooooooooooooooooooooooo";
-            //}
-            //Debug.Log(str);
-
-
-            txtFinishSelf.color = new Color(0.26f, 0.8f, 0.93f);
-            txtFinishOther.color = new Color(0.26f, 0.8f, 0.93f);
-
+            popMatchFinish.MatchResultClose();
+            MatchResultPresentation.Reset();
+            txtFinishSelf.color = txtFinishOther.color = new Color(0.26f, 0.8f, 0.93f);
             gamFinishSelf.anchoredPosition = new Vector2(20f, 800f);
             gamFinishOther.anchoredPosition = new Vector2(-20f, 800f);
 
-            //Debug.Log($"PnlMatch.MatchInit gamFinishSelf : {(gamFinishSelf == null ? "xxx" : gamFinishSelf.name)} =============================== ");
-            //Debug.Log($"PoolCoach_OnNoticeHitBall gamFinishOther : {(gamFinishOther == null ? "xxx" : gamFinishOther.name)}");
-
-            //gamFinishSelf.SetActive(false);
-            //gamFinishOther.SetActive(false);
-
             EggBoxReset();
+            int side = PoolPlayer.turnId == (PoolPlayer.mainPlayer?.playerId ?? 0) ? 0 : 1;
+            matchHud.PrepareOpeningTurn(side, MatchEquipmentRuntime.Shooter.TurnSeconds(PoolCoach.Instance.timeInningSec));
+            shotController.ResetOpeningControls();
+            shotController.CuePutAside();
+        }
 
+        void MatchInit()
+        {
             chkMyTurn.SetCh(PoolPlayer.mainPlayer.myTurn);
             chkWait.SetCh();
-
-            
-            shotController.CuePutAside(); // 
 
             // 볼 뿌리기 
             if (NetworkManager.TryGetExistingNetwork(out var network) && network is PunNetwork pun && pun.HasLegacyMatch)
@@ -797,7 +761,7 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
 
         void PoolCoach_OnSetActivePlayer(int playerId)
         {
-            if (matchHud) matchHud.SetTurn(playerId == PoolPlayer.mainPlayer.playerId ? 0 : 1);
+            if (matchHud) matchHud.SetTurn(playerId == PoolPlayer.mainPlayer.playerId ? 0 : 1, PoolCoach.Instance.maxPlayTime);
             //Debug.Log($"PoolCoach_OnSetActivePlayer playerId : {playerId}, myTurn : {PoolPlayer.mainPlayer.myTurn}");
             //PoolCoach_OnSetGameInfo($"PoolCoach_OnSetActivePlayer playerId : {playerId}, myTurn : {PoolPlayer.mainPlayer.myTurn}");
 

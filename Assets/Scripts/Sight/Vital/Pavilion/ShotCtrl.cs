@@ -1107,6 +1107,14 @@ namespace Assets.Scripts.Sight.Vital.Pavilion
 
         }
 
+        internal void ResetOpeningControls()
+        {
+            fineDial?.CancelPress();
+            ResetTurnControls();
+            lastSentPower = lastSentFollowPosition = -1f;
+            HideGaugeValueLabels();
+        }
+
         void ResetTurnControls()
         {
             force = 0f;

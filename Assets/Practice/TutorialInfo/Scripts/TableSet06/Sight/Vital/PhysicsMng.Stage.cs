@@ -1,4 +1,6 @@
 using System.IO;
+using Assets.Scripts.Exert.BackSys;
+using SeriesAction=Assets.Scripts.Prack.BackSys.GameData.SeriesAction;
 using Assets.Scripts.Often;
 using Assets.TutorialInfo.Scripts.TableSet06.Excert.Match;
 using Cysharp.Threading.Tasks;
@@ -174,6 +176,25 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             }
             AimStage();
         }
+        // Start once for a real shot. Dropping a pending ticket never grants progress.
+        System.Threading.Tasks.Task<SeriesAction> seriesTicket;
+        static async System.Threading.Tasks.Task<SeriesAction> SendAttempt(string path,SeriesAction action)
+        {
+            try{return await GameApiClient.Request<SeriesAction>(path,"POST",action);}
+            catch(System.Exception e){Debug.LogWarning("Series activity: "+e.GetType().Name);return null;}
+        }
+        async void FinishSeriesAttempt(bool passed)
+        {
+            var request=seriesTicket;
+            seriesTicket=null;
+            var series=StageMissions.CurrentSeries;
+            if(request==null||series==null)return;
+            string player=GameApiClient.UserId;
+            var ticket=await request;
+            if(ticket==null||string.IsNullOrEmpty(ticket.Ticket)||player!=GameApiClient.UserId)return;
+            await SendAttempt("/api/user-series/"+series.Id+"/finish",
+                new SeriesAction{Revision=series.Revision,Ticket=ticket.Ticket,Value=passed});
+        }
         bool BeginStageShot()
         {
             if(stagePhase!=StagePhase.Aim) return false;
@@ -181,6 +202,10 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             if(stageAward<=0) { ExhaustStage(); return false; }
             ResetStageShotState();
             stageShot=new StageMissions.Shot(mission);
+            var series=StageMissions.CurrentSeries;
+            if(StageMissions.IsUser&&series!=null&&series.Public&&series.Owner!=GameApiClient.UserId)
+                seriesTicket=SendAttempt("/api/user-series/"+series.Id+"/begin",
+                    new SeriesAction{Revision=series.Revision,Entry=series.Missions[StageMissions.Current-1].Id});
             SetStagePhase(StagePhase.Shooting,"");
             return true;
         }
@@ -191,6 +216,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             PoolLogic.Instance.RessetTurnState();
             Assets.Scripts.Sight.Surface.Pavilion.CushionCountMotion.Hide();
             stageShot=null;
+            seriesTicket=null;
         }
         internal void RecordStageRail(int ballId,string rail)
         {
@@ -210,19 +236,34 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             if(stagePhase!=StagePhase.Shooting || cueId!=replayCueId || stageShot.Decided) return;
             stageShot.Ball(targetId);
             RefreshStageRoute();
-            if(stageShot.Decided) Assets.Scripts.Sight.Surface.Pavilion.CushionCountMotion.Hide();
-            if(stageShot.Passed)
+            if(stageShot.Decided || stageShot.Scored) Assets.Scripts.Sight.Surface.Pavilion.CushionCountMotion.Hide();
+            if(stageShot.Fouled)
+            {
+                stageMessage.text="파울 · 상대 수구에 맞았습니다";
+                stageMessage.gameObject.SetActive(true);
+            }
+            else if(stageShot.Passed)
             {
                 StageMissions.Win(stageAward);
                 stageMessage.text="미션 성공 · 공이 멈추면 결과를 표시합니다";
+            }
+            else if(stageShot.RouteMatched)
+            {
+                stageMessage.text="경로 일치 · 공이 멈추면 판정합니다";
+                stageMessage.gameObject.SetActive(true);
             }
         }
         void FinishStageShot()
         {
             if(stagePhase!=StagePhase.Shooting) return;
             Assets.Scripts.Sight.Surface.Pavilion.CushionCountMotion.Hide();
+            stageShot.Finish();
+            FinishSeriesAttempt(stageShot.Passed);
+            if(StageResultAudio.ForShot(stageShot,stageAward) is SoundCue resultCue)
+                GameAudio.Play(resultCue,.85f);
             if(stageShot.Passed)
             {
+                if(mission.balls==4) StageMissions.Win(stageAward);
                 SetStagePhase(StagePhase.Won,"성공!   ★ "+StageMissions.Stars(stageAward),
                     "다시하기");
             }
@@ -239,9 +280,10 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             stageMessage.text=message;
             stageAction.gameObject.SetActive(action!=null);
             stageActionLabel.text=action;
-            RefreshStageComicUI();
+            RefreshStageComicUI(onStarLanding: phase==StagePhase.Won?PlayStageStar:null);
             UpdateStageQuickRetry();
         }
+        static void PlayStageStar()=>GameAudio.Play(SoundCue.StageStar,.55f);
         void OnStageAction()
         {
             if(stageModalDismissed){RefreshStageComicUI();return;}

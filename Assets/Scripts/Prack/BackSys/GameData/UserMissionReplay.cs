@@ -11,15 +11,49 @@ namespace Assets.Scripts.Prack.BackSys.GameData
         [NonSerialized] public UserMissionReplay Analysis;
 #endif
     }
+    // Normalized x/y pairs, with the origin at the top left of the playing surface.
+    [Serializable] public class SeriesCover
+    {
+        public float[] Layout=Array.Empty<float>(), Route=Array.Empty<float>();
+    }
     [Serializable] public class MissionSeries
     {
         public string Id="", Title="", Author="", Owner="";
-        public bool Public;
-        public int Count, Revision;
+        public bool Public, PublishedBefore, Hidden, Recommended, ConfirmReset;
+        public int Count, Revision, ConfirmFee, Players, Completes, Votes, Played, Weekly, Rank, CreatorRank;
+        public long PublishedAt;
+        public SeriesCover Cover=new SeriesCover();
         public string[] OrderIds=Array.Empty<string>();
         public List<SeriesEntry> Missions=new List<SeriesEntry>();
     }
-    [Serializable] public class SeriesPage { public MissionSeries[] Items=Array.Empty<MissionSeries>(); }
+    [Serializable] public class SeriesPage
+    {
+        public MissionSeries[] Items=Array.Empty<MissionSeries>();
+        public SeriesBlock[] Blocked=Array.Empty<SeriesBlock>();
+        public int Games, CreatorRank, Slots;
+        public bool Linked, Restricted, PublishedToday;
+        public long Coins;
+    }
+    [Serializable] public class SeriesBlock { public string Id="", Author=""; }
+    [Serializable] public class SeriesAction
+    {
+        public string Entry="", Ticket="", Reason="";
+        public int Revision;
+        public bool Value;
+    }
+    public static class SeriesRules
+    {
+        public const int Fee=10000, MinGames=20, MinMissions=5, VoteAfter=3;
+        public static readonly string[] Grades={"일반","브론즈","실버","골드","다이아","명예의 전당"};
+        public static readonly string[] Creators={"일반 제작자","우수 제작자","인기 제작자","마스터 제작자","전설의 제작자"};
+        public static readonly int[] Slots={3,5,10,20,30};
+        public static readonly int[] Players={0,10,30,100,300,1000}, Votes={0,3,10,30,100,300};
+        public static int Grade(int players,int votes){
+            for(int i=Grades.Length-1;i>0;i--)if(players>=Players[i]&&votes>=Votes[i])return i;
+            return 0;
+        }
+        public static readonly string[] Reasons={"부적절한 제목","반복 등록·도배","미션 오류","광고·홍보"};
+    }
     [Serializable] public class SeriesOrder { public string[] Ids=Array.Empty<string>(); }
 
     // Same contact rules as Tools/export_stage_modes.py. Keep only individual shot motion;
@@ -43,7 +77,22 @@ namespace Assets.Scripts.Prack.BackSys.GameData
             for(int i=0;i<4;i++){float v=Number(r);n+=v*v;}
             Check(n>=.9f && n<=1.1f);
         }
-        public static UserMissionReplay Analyze(byte[] data,bool local=false)
+        public SeriesCover Cover()
+        {
+            var cover=new SeriesCover{Layout=new float[2*Balls],Route=new float[2*(Frames.Count+1)]};
+            void Point(float[] pairs,int i,Ball b){
+                pairs[i*2]=(b.x+1.304f)/2.606f;
+                pairs[i*2+1]=(.473f-b.z)/1.265f;
+            }
+            for(int i=0;i<Balls;i++)Point(cover.Layout,i,Motion[0,i]);
+            Point(cover.Route,0,Motion[0,Cue]);
+            for(int i=0;i<Frames.Count;i++)Point(cover.Route,i+1,Motion[Frames[i],Cue]);
+            return cover;
+        }
+        // A missed shot is still a selectable replay. This preview never authorizes registration.
+        public static SeriesCover Preview(byte[] data)=>Read(data,true,true).Cover();
+        public static UserMissionReplay Analyze(byte[] data,bool local=false)=>Read(data,local,false);
+        static UserMissionReplay Read(byte[] data,bool local,bool preview)
         {
             Check(data.Length<=4000000 && data.Length>=24);
             using(var r=new BinaryReader(new MemoryStream(data,false))) {
@@ -68,9 +117,11 @@ namespace Assets.Scripts.Prack.BackSys.GameData
                         r.BaseStream.Position+=levels*8;
                     }
                     int end=(int)r.BaseStream.Position;Check(end<data.Length);
-                    a.Bytes=new byte[pos+data.Length-end];
-                    Array.Copy(data,a.Bytes,pos);a.Bytes[4]=3;
-                    Array.Copy(data,end,a.Bytes,pos,data.Length-end);
+                    if(!preview){
+                        a.Bytes=new byte[pos+data.Length-end];
+                        Array.Copy(data,a.Bytes,pos);a.Bytes[4]=3;
+                        Array.Copy(data,end,a.Bytes,pos,data.Length-end);
+                    }
                 }
                 Check(data.Length-r.BaseStream.Position==count*(4+a.Balls*52+(version>=3?54:0)));
                 a.Motion=new Ball[count,a.Balls];
@@ -85,9 +136,13 @@ namespace Assets.Scripts.Prack.BackSys.GameData
                         for(int k=0;k<3;k++)Number(r);
                     }
                     if(version>=3){r.ReadBoolean();r.ReadBoolean();for(int k=0;k<13;k++)Number(r);}
-                    if(i>0&&a.Score==0)a.Contact(i);
+                    if(i>0&&(a.Score==0||a.Balls==4)){
+                        try{a.Contact(i);}
+                        catch(InvalidDataException) when(preview){return a;}
+                        if(preview&&a.Score>0)return a;
+                    }
                 }
-                if(a.Score==0)throw new InvalidDataException("두 적구 득점 미확인");
+                if(!preview&&a.Score==0)throw new InvalidDataException("두 적구 득점 미확인");
                 return a;
             }
         }
@@ -118,10 +173,14 @@ namespace Assets.Scripts.Prack.BackSys.GameData
         }
         void Contact(int f){
             Ball a=Motion[f-1,Cue],b=Motion[f,Cue];
-            Rail(f,a.x,b.x,a.v,b.v,-1.304f,1.302f,'L','R');
-            Rail(f,a.z,b.z,a.w,b.w,-.792f,.473f,'B','T');
-            for(int j=0;j<Balls&&Score==0;j++){
+            // Keep the scoring route fixed, but a later contact with the other cue still fouls.
+            if(Score==0){
+                Rail(f,a.x,b.x,a.v,b.v,-1.304f,1.302f,'L','R');
+                Rail(f,a.z,b.z,a.w,b.w,-.792f,.473f,'B','T');
+            }
+            for(int j=0;j<Balls;j++){
                 if(j==Cue)continue;
+                if(Score!=0&&(Balls!=4||j>=2))continue;
                 Ball c=Motion[f-1,j],d=Motion[f,j];
                 double dv=Length(d.v-c.v,d.w-c.w),cv=Length(b.v-a.v,b.w-a.w);
                 if(!(Length(c.v,c.w)<.00001&&dv>.00001&&cv>.001)&&(dv<.012||cv<.012))continue;

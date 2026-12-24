@@ -16,7 +16,8 @@ namespace Assets.Scripts.Often
         MatchReady, MatchGo, MatchFinish, TurnLocal, TurnOther, BallStrew,
         ResultVictoryMusic, ResultDefeatMusic, ResultDrawMusic,
         ResultWinNormal, ResultWinClose, ResultWinWide, ResultWinReversal,
-        ResultLossNormal, ResultLossClose, ResultLossWide, ResultLossReversal, ResultDrawLine
+        ResultLossNormal, ResultLossClose, ResultLossWide, ResultLossReversal, ResultDrawLine,
+        StageStar, StageFailure, StageFoul, StageExhausted
     }
 
     // All sounds are local presentation. Never consume Unity's gameplay random state.

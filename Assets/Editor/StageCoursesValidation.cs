@@ -60,6 +60,8 @@ public static class StageCoursesValidation
                             exact.Ball(ball);reversed.Ball(ball==m.FirstObject?m.SecondObject:m.FirstObject);
                         } else {exact.Rail(c);reversed.Rail(c);}
                     }
+                    Check(exact.RouteMatched && exact.Passed==(m.balls==3),"Only three-ball wins at the scoring contact");
+                    exact.Finish();reversed.Finish();
                     Check(exact.Passed,"Demonstration ball identities pass");
                     Check(reversed.Scored&&reversed.Passed==m.AllowsObjectSwap,"Reversed objects allowed only for three opening banks");
                     Resources.UnloadAsset(asset);
@@ -67,11 +69,12 @@ public static class StageCoursesValidation
             }
             var cue=StageMissions.CreateCue();Check(cue.CueId==0&&cue.CueVisual==""&&cue.PowerScale==1&&cue.FollowScale==1&&cue.TipScale==1&&Mathf.Abs(cue.GuideScale-.2f)<.0001f&&cue.Ability.Percent(cue.ShotSeconds)==100,"Fixed basic cue stats in both courses");
             context="First three cushion scoring";
-            StageMissions.Shot Shoot(int balls,string expected,string actual) {
-                var shot=new StageMissions.Shot(new StageMissions.Mission{balls=balls,cue=0,order=expected,objectBalls=balls==3?new[]{1,2}:new[]{2,3}});
+            StageMissions.Shot Shoot(int balls,string expected,string actual,bool finish=true,int cueId=0) {
+                var shot=new StageMissions.Shot(new StageMissions.Mission{balls=balls,cue=cueId,order=expected,objectBalls=balls==3?new[]{1,2}:new[]{2,3}});
                 foreach(char contact in actual) {
                     if(char.IsDigit(contact))shot.Ball(contact-'0');else shot.Rail(contact);
                 }
+                if(finish)shot.Finish();
                 return shot;
             }
             Check(StageMissions.RequiredOrder("OLTRBLO")=="OLTRO","Five rails reduce to three without removing object contacts");
@@ -84,6 +87,18 @@ public static class StageCoursesValidation
             Check(!Shoot(4,"OLTRBLO","2LT3").Passed,"Four-ball still needs all required rails");
             Check(!Shoot(3,"OLTRBLO","1LTR").Passed,"Matching rails alone is not success");
             Check(!Shoot(4,"OLTRBLO","2LTR13").Passed,"Four-ball opponent cue still fouls");
+            var pending=Shoot(4,"OLTRO","2LTR3",finish:false);
+            Check(pending.RouteMatched&&!pending.Passed&&!pending.Decided,"Do not award stars while four balls are moving");
+            pending.Rail('B');pending.Ball(2);
+            Check(pending.RouteMatched&&pending.Cushions==3,"Later rails and red contacts do not change the route");
+            pending.Ball(1);pending.Finish();
+            Check(pending.Fouled&&!pending.Scored&&!pending.Passed,"Late opponent cue contact invalidates an otherwise correct shot");
+            var stopped=Shoot(4,"OLTRO","2LTR3B2");
+            stopped.Ball(1);
+            Check(stopped.Passed&&!stopped.Fouled,"No new contacts count after all balls stop");
+            Check(Shoot(4,"OLTRO","2LTR30",cueId:1).Fouled,"Yellow cue fouls on late contact with white");
+            Check(Shoot(4,"TRBOO","TRB321").Fouled,"Swapping reds after three banks still checks late fouls");
+            Check(Shoot(3,"OLTRO","1LTR2",finish:false).Passed,"Three-ball still wins immediately");
             Check(Shoot(3,"LTBROO","LTB1RR2").Passed,"Four-bank demonstration accepts first three banks and two objects");
             Check(!Shoot(3,"OLTRO","L1TR2").Passed,"Object versus bank contact order preserved");
             Check(Shoot(3,"OLLTBO","1LLT2").Passed,"Repeated same side counts as separate rail contacts");
@@ -93,6 +108,35 @@ public static class StageCoursesValidation
             Check(Shoot(4,"TRBOO","TRB32").Passed,"Four-ball three-bank permits reversed reds");
             var twoBank=Shoot(3,"TROBO","TR2B1");
             Check(twoBank.Scored&&!twoBank.Passed,"Two-bank example scores but fails with reversed objects");
+            foreach(var stageSound in new[]{SoundCue.StageStar,SoundCue.StageFailure,SoundCue.StageFoul,SoundCue.StageExhausted})
+                GameAudioValidation.Check(stageSound.ToString(),ref checks,"Audio/Results/");
+            Check(StageResultAudio.ForShot(Shoot(3,"OLTRO","1LTR2"),6)==null,"Winning shot stays silent until stars land");
+            Check(StageResultAudio.ForShot(stopped,1)==null,"Last-attempt win also waits for its half star");
+            Check(StageResultAudio.ForShot(twoBank,2)==SoundCue.StageFailure,"Wrong route plays retry cue");
+            Check(StageResultAudio.ForShot(pending,2)==SoundCue.StageFoul,"Late opponent cue plays foul cue");
+            Check(StageResultAudio.ForShot(twoBank,1)==SoundCue.StageExhausted &&
+                  StageResultAudio.ForShot(pending,1)==SoundCue.StageExhausted,"Final failure plays only exhaustion cue");
+
+            var stamp=root.AddComponent<StageStarStamp>();
+            var stars=new Image[3];
+            for(int i=0;i<stars.Length;i++){
+                var star=new GameObject("Test star",typeof(RectTransform),typeof(Image));
+                star.transform.SetParent(root.transform,false);stars[i]=star.GetComponent<Image>();
+            }
+            stamp.Initialize(stars);
+            int hits=0;
+            stamp.Begin(5,()=>hits++);
+            stamp.Advance(.29f);Check(hits==0,"No sound before landing");
+            stamp.Advance(.02f);stamp.Advance(.78f);Check(hits==1,"First landing sounds once");
+            stamp.Advance(.02f);Check(hits==2,"Second star lands at 1.1s");
+            stamp.Advance(.8f);stamp.Advance(1);
+            Check(hits==3 && stars[2].fillAmount==.5f,"Half star also sounds once");
+            stamp.Begin(1,()=>hits++);stamp.Advance(.31f);stamp.Advance(.8f);
+            Check(hits==4,"Only earned stars sound on a new win");
+            stamp.Begin(6,()=>hits++);stamp.Advance(.1f);stamp.Begin(6);stamp.Advance(.31f);
+            Check(hits==4,"Reopening a result before first landing silences pending stars");
+            stamp.Begin(6,()=>hits++);stamp.Advance(1.91f);stamp.Clear();stamp.Advance(1);
+            Check(hits==5,"Skip stale impacts after a long frame");
             Check(Shoot(3,"TROBO","TR1B2").Passed,"Two-bank original order passes");
             Check(!Shoot(3,"TRBOO","TBR21").Passed,"Three-bank still requires correct cushion order");
             Check(!Shoot(3,"TRBOO","TRB221").Passed,"Extra object contacts still fail");

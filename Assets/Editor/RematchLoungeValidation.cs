@@ -6,6 +6,8 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using Assets.Scripts.Often;
+using Assets.Scripts.Prack.BackSys.GameData;
 using Assets.Scripts.Sight.Surface.Pavilion;
 using Assets.Scripts.Sight.Surface.Consist;
 
@@ -33,18 +35,30 @@ public static class RematchLoungeValidation
             var canvas = canvasObject.GetComponent<Canvas>(); canvas.renderMode = RenderMode.WorldSpace;
             camera.orthographic = true; camera.transform.position = new Vector3(0,0,-10);
             var state = new RematchLoungeView.State { Arena="캐롬카페", PrizeCoin=1710, Result="승리했습니다", Score="3 : 2", SelfName="타이거우즈20", OtherName="상대 플레이어", SelfInfo="3연타", OtherInfo="04:32", SelfVote="선택 대기", OtherVote="재대결 요청!", Status="같은 상대와 한 판 더 도전하시겠어요?", Settlement="경기 결과 정산이 완료되었습니다.", CanRematch=true, CanSave=true };
+            // Unconfigured players share the anonymous portrait. Use equipped characters to test seat swaps.
+            MatchEquipmentProfile Character(string asset)=>new MatchEquipmentProfile {
+                Emotions=new[]{new MatchEquipmentEmotion{Code="기본",Asset=asset}}
+            };
+            var equipment=new MatchEquipmentSnapshot{Players=new[]{
+                Character("Gameplay/BandanaAvatar/Neutral"),Character("Gameplay/SilverAvatar/Neutral")
+            }};
+            state.Equipment=equipment;
             int again=0,save=0,leave=0;
             var view=RematchLoungeView.Install(canvas.transform,()=>state,()=>again++,()=>save++,()=>leave++);
             Render(1672,941,"result");
+            Render(2340,1080,"result-phone");
+            Render(2304,1440,"result-tablet");
             var portraits=view.GetComponentsInChildren<Image>().Where(i=>i.name=="NeutralAvatar").ToArray();
-            if(portraits.Length!=2 || !portraits[0].sprite || !portraits[1].sprite || portraits[0].sprite==portraits[1].sprite)
-                throw new Exception("Missing neutral result portraits");
+            if(portraits.Length!=2 || !portraits[0].sprite || !portraits[1].sprite || portraits[0].sprite.texture==portraits[1].sprite.texture)
+                throw new Exception("Missing equipped result portraits");
+            var self=portraits[0].sprite.texture;var opponent=portraits[1].sprite.texture;
             state.LocalAvatarSeat=1;view.Refresh();
-            if(portraits[0].sprite!=MatchAvatarReactions.ResultForSeat(1,true,false) ||
-               portraits[1].sprite!=MatchAvatarReactions.ResultForSeat(0,false,true))throw new Exception("Guest seat mapping failed");
+            if(portraits[0].sprite.texture!=opponent || portraits[1].sprite.texture!=self)throw new Exception("Guest seat mapping failed");
+            state.Equipment=null;view.Refresh();
+            if(portraits.Any(p=>p.sprite!=MatchAvatarReactions.Anonymous))throw new Exception("Missing anonymous portrait");
             state.AwaitEquipment=true;view.Refresh();
             if(portraits.Any(p=>p.enabled || p.sprite))throw new Exception("Pending equipment displayed a placeholder portrait");
-            state.AwaitEquipment=false;
+            state.AwaitEquipment=false;state.Equipment=equipment;
             state.LocalAvatarSeat=0;view.Refresh();
             Button Find(string name)=>view.GetComponentsInChildren<Button>().Single(b=>b.name==name);
             Find("Rematch").onClick.Invoke();Find("SaveReplay").onClick.Invoke();Find("Leave").onClick.Invoke();
@@ -60,12 +74,20 @@ public static class RematchLoungeValidation
             state.PrizeCoin=null; state.Result="경기 결과 확인 필요"; Render(1672,941,"unconfirmed");
             state.OtherVote="재대결 요청";state.Status="3초 후 재대결을 시작합니다.";
             Render(1024,768,"countdown-4x3");Render(2560,1080,"countdown-ultrawide");
-            File.WriteAllText("Logs/RematchLounge/result.json","{\"passed\":true,\"renders\":9,\"actionDelegation\":true,\"requestGuard\":true,\"resultVariants\":true,\"winnerBadges\":true}");
+            File.Delete("Logs/RematchLounge/error.txt");
+            File.WriteAllText("Logs/RematchLounge/result.json","{\"passed\":true,\"renders\":11,\"actionDelegation\":true,\"requestGuard\":true,\"resultVariants\":true,\"winnerBadges\":true}");
             void Render(int width,int height,string name) {
                 var rt=new RenderTexture(width,height,24);camera.targetTexture=rt;
                 camera.orthographicSize=height/2f;camera.aspect=(float)width/height;
-                ((RectTransform)canvas.transform).sizeDelta=new Vector2(width,height);
+                var fit=GameplayViewport.Fit(width,height);
+                var frame=(RectTransform)canvas.transform;
+                frame.sizeDelta=new Vector2(width*fit.width,height*fit.height);
                 Canvas.ForceUpdateCanvases();view.Refresh();
+                foreach(var button in view.GetComponentsInChildren<Button>()){
+                    var bounds=RectTransformUtility.CalculateRelativeRectTransformBounds(frame,button.transform);
+                    if(!frame.rect.Contains(bounds.min)||!frame.rect.Contains(bounds.max))
+                        throw new Exception("Button outside 16:9 frame: "+button.name+" in "+name);
+                }
                 var images=view.GetComponentsInChildren<RawImage>(true);
                 var amount=view.GetComponentsInChildren<TMP_Text>().Single(t=>t.name=="PrizeAmount");
                 string expected=state.PrizeCoin.HasValue?state.PrizeCoin.Value.ToString("N0",System.Globalization.CultureInfo.InvariantCulture):"—";

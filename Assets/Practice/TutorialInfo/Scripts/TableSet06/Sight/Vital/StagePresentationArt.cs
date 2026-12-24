@@ -1,3 +1,4 @@
+using Assets.Scripts.Often;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -68,6 +69,17 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         }
     }
 
+    public static class StageResultAudio
+    {
+        public static SoundCue? ForShot(StageMissions.Shot shot,int award)
+        {
+            // A win only sounds when each earned star lands.
+            if(shot.Passed)return null;
+            if(award==1)return SoundCue.StageExhausted;
+            return shot.Fouled?SoundCue.StageFoul:SoundCue.StageFailure;
+        }
+    }
+
     public sealed class StageStarStamp : MonoBehaviour
     {
         public const float LandingSeconds=.3f, PauseSeconds=.5f;
@@ -75,6 +87,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
         Image[] stars;
         StageStarImpact[] impacts;
         int award;
+        System.Action onLanding;
         float elapsed;
         bool playing;
         public float Elapsed=>elapsed;
@@ -108,25 +121,35 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             offsetY=42*(1-ease);
             return true;
         }
-        public void Begin(int halfStars)
+        public void Begin(int halfStars,System.Action onLanding=null)
         {
-            award=Mathf.Clamp(halfStars,0,6);elapsed=0;playing=true;Apply();
+            award=Mathf.Clamp(halfStars,0,6);
+            this.onLanding=onLanding;
+            elapsed=0;playing=true;Advance(0);
         }
         public void Clear()
         {
-            playing=false;award=0;elapsed=0;
+            playing=false;award=0;elapsed=0;onLanding=null;
             if(stars!=null)foreach(var star in stars)star.gameObject.SetActive(false);
             if(impacts!=null)foreach(var impact in impacts)impact.SetAge(-1);
         }
-        void Apply()
+        void Update()=>Advance(Time.unscaledDeltaTime);
+        public void Advance(float seconds)
         {
+            if(!playing)return;
+            float previous=elapsed;
+            elapsed+=seconds;
             int count=(award+1)/2;
             for(int i=0;i<stars.Length;i++)
             {
                 bool visible=Sample(i,award,elapsed,out float alpha,out float scale,out float y);
                 var star=stars[i];star.gameObject.SetActive(visible);
-                impacts[i].SetAge(visible?elapsed-i*(LandingSeconds+PauseSeconds)-LandingSeconds:-1);
+                float landing=i*(LandingSeconds+PauseSeconds)+LandingSeconds;
+                float impactAge=visible?elapsed-landing:-1;
+                impacts[i].SetAge(impactAge);
                 if(!visible)continue;
+                // Ignore impacts already over after a long frame or resume.
+                if(previous<landing && impactAge>=0 && impactAge<StageStarImpact.Duration)onLanding?.Invoke();
                 star.fillAmount=Mathf.Clamp01((award-i*2)*.5f);
                 star.color=new Color(1,1,1,alpha);
                 star.rectTransform.anchoredPosition=new Vector2((i-(count-1)*.5f)*88,-35+y);
@@ -134,12 +157,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 // A half-star's visible centre is left of its original full sprite centre.
                 impacts[i].rectTransform.anchoredPosition=new Vector2(star.fillAmount<1?-star.rectTransform.rect.width*.25f:0,0);
             }
-        }
-        void Update()
-        {
-            if(!playing)return;
-            elapsed+=Time.unscaledDeltaTime;Apply();
-            if(elapsed>=((award+1)/2-1)*(LandingSeconds+PauseSeconds)+LandingSeconds+StageStarImpact.Duration)playing=false;
+            if(elapsed>=(count-1)*(LandingSeconds+PauseSeconds)+LandingSeconds+StageStarImpact.Duration)playing=false;
         }
     }
 

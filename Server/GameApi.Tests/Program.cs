@@ -33,7 +33,8 @@ var b = await Call("/api/auth/register", new { LoginId = "verify_b_" + suffix, P
 Check(a.Status == HttpStatusCode.OK && b.Status == HttpStatusCode.OK, "two new accounts created");
 string at = a.Body.GetProperty("AccessToken").GetString()!, bt = b.Body.GetProperty("AccessToken").GetString()!;
 string au = a.Body.GetProperty("UserId").GetString()!, bu = b.Body.GetProperty("UserId").GetString()!;
-await UserSeriesChecks.Run(at,bt,Call,Check);
+await UserSeriesChecks.Run(at,bt,Call,Check,args.Contains("--series-only")?Guid.Parse(au):null);
+if(args.Contains("--series-only"))return;
 Check(au != bu, "server-generated distinct IDs");
 Check((await Call("/api/auth/register", new { LoginId = "VERIFY_A_" + suffix, Password = password })).Status == HttpStatusCode.Conflict, "case-insensitive login uniqueness");
 Check((await Call("/api/auth/login", new { LoginId = "verify_a_" + suffix, Password = "incorrect-password" })).Status == HttpStatusCode.Unauthorized, "wrong password rejected");

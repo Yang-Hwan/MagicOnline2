@@ -390,7 +390,8 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
 
         void OpenResultBackdrop()
         {
-            if(!resultBackdrop)resultBackdrop=ModalBackdrop.Create(rectTransform,MatchResultClose);
+            // The closed card stays active offscreen when the match panel is reused.
+            if(!resultBackdrop)resultBackdrop=ModalBackdrop.Create(rectTransform,MatchResultClose,showWithCard:false);
             resultBackdrop.GetComponent<Image>().color = new Color(0, 0, 0, showingLoading ? .18f : .68f);
             resultBackdrop.gameObject.SetActive(true);
             ModalBackdrop.AttachSurface(rectTransform);

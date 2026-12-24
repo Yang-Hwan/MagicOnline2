@@ -42,12 +42,15 @@ namespace Assets.Scripts.Often
             int cursor, cushions, objectCursor, firstObject = -1;
             bool followsDemo = true;
             public bool Decided { get; private set; }
+            public bool Fouled { get; private set; }
             public bool Scored { get; private set; }
             public int Cushions => cushions;
-            public bool Passed => Scored && followsDemo && cursor == requiredOrder.Length
+            public bool RouteMatched => Scored && followsDemo && cursor == requiredOrder.Length
                 && mission.objectBalls != null && objectCursor == mission.objectBalls.Length;
+            public bool Passed => Decided && RouteMatched;
 
             public Shot(Mission mission) { this.mission = mission; requiredOrder=RequiredOrder(mission.order); }
+            public void Finish() => Decided = true;
             void MatchContact(char contact)
             {
                 followsDemo &= cursor < requiredOrder.Length && requiredOrder[cursor] == contact;
@@ -55,14 +58,23 @@ namespace Assets.Scripts.Often
             }
             public void Rail(char side)
             {
-                if (Decided) return;
+                if (Decided || Scored) return;
                 cushions++;
                 if(cushions<=OrderedCushionLimit)MatchContact(side);
             }
             public void Ball(int id)
             {
                 if (Decided || id == mission.cue || id < 0 || id >= mission.balls) return;
-                if (mission.balls == 4 && id < 2) { Decided = true; return; }
+                // After the second red the route is fixed, but a cue-to-cue foul
+                // can still invalidate the shot until all balls stop.
+                if (mission.balls == 4 && id < 2)
+                {
+                    Fouled = true;
+                    Scored = false;
+                    Decided = true;
+                    return;
+                }
+                if (Scored) return;
                 MatchContact('O');
                 int expectedId = -1;
                 if(mission.objectBalls != null && objectCursor < mission.objectBalls.Length) {
@@ -76,7 +88,7 @@ namespace Assets.Scripts.Often
                 objectCursor++;
                 if (firstObject == -1) { firstObject = id; return; }
                 if (id == firstObject) return;
-                Decided = true;
+                Decided = mission.balls != 4;
                 Scored = mission.balls == 4 || cushions >= 3;
             }
         }
@@ -125,6 +137,7 @@ namespace Assets.Scripts.Often
         static readonly Catalog[] catalogs=new Catalog[3];
         public static bool IsUser => SelectedCourse==Course.User;
         static string seriesTitle;
+        public static Assets.Scripts.Prack.BackSys.GameData.MissionSeries CurrentSeries { get; private set; }
         public static void UseSeries(Assets.Scripts.Prack.BackSys.GameData.MissionSeries series)
         {
             var items=series.Missions.ConvertAll(entry=>{
@@ -142,6 +155,11 @@ namespace Assets.Scripts.Often
                     contactFrames=a.Frames.ToArray(),layout=layout,route=route.ToArray()};
             });
             catalogs[(int)Course.User]=new Catalog{missions=items.ToArray()};
+            // Keep only the fields used for attempts, not the base64 copies and decoded frame arrays.
+            CurrentSeries=new Assets.Scripts.Prack.BackSys.GameData.MissionSeries{
+                Id=series.Id,Owner=series.Owner,Revision=series.Revision,Public=series.Public,
+                Missions=series.Missions.ConvertAll(m=>new Assets.Scripts.Prack.BackSys.GameData.SeriesEntry{Id=m.Id})
+            };
             seriesTitle=series.Title;
             Select(Course.User);
         }
@@ -163,7 +181,7 @@ namespace Assets.Scripts.Often
         public const int Chances = 6;
         public static int Current { get; private set; } = 1;
         public static void Select(Course course) {
-            if(course!=Course.User)catalogs[(int)Course.User]=null;
+            if(course!=Course.User){catalogs[(int)Course.User]=null;CurrentSeries=null;}
             SelectedCourse=course;Current=1;
         }
         public static Mission Get(int stage) => ActiveCatalog.missions[stage-1];

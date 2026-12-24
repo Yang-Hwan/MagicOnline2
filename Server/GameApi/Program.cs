@@ -156,6 +156,10 @@ seriesApi.MapPost("", (Assets.Scripts.Prack.BackSys.GameData.MissionSeries input
     UserSeriesStore.Save(db,UserId(user),input)).RequireRateLimiting("auth");
 seriesApi.MapPost("/order", (Assets.Scripts.Prack.BackSys.GameData.SeriesOrder input, ClaimsPrincipal user, Database db) =>
     UserSeriesStore.Sort(db,UserId(user),input));
+seriesApi.MapPost("/{id:guid}/{action}",(Guid id,string action,Assets.Scripts.Prack.BackSys.GameData.SeriesAction input,
+    ClaimsPrincipal user,Database db)=>UserSeriesStore.Act(db,UserId(user),id,action,input));
+seriesApi.MapPost("/blocks/{author:guid}",(Guid author,Assets.Scripts.Prack.BackSys.GameData.SeriesAction input,
+    ClaimsPrincipal user,Database db)=>UserSeriesStore.Block(db,UserId(user),author,input.Value));
 app.MapGet("/api/rankings", (ClaimsPrincipal user, PlayerRanking ranking, TimeProvider clock,
     string? period, string? ball, int? limit) =>
     ranking.Board(period ?? "weekly", ball ?? "all", limit ?? 100, UserId(user), clock.GetUtcNow())).RequireAuthorization();

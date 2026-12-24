@@ -88,7 +88,18 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
         }
         void Draw(MatchPlayerInfo info,int seat)
         {
-            var faceFrame=Node("AvatarFrame",card,36,108,232,210); Fill(faceFrame,Gold,false);
+            int creator=Mathf.Clamp(info.CreatorRank,0,SeriesRules.Creators.Length-1);
+            Color frame=creator switch {
+                1=>new Color32(208,233,255,255), 2=>new Color32(255,206,51,255),
+                3=>new Color32(79,251,250,255), 4=>new Color32(251,172,255,255), _=>Gold
+            };
+            var faceFrame=Node("AvatarFrame",card,36,108,232,210); Fill(faceFrame,frame,false);
+            if(creator>0){
+                var rim=faceFrame.gameObject.AddComponent<Outline>();
+                rim.effectColor=frame;rim.effectDistance=new Vector2(4,4);
+                var badge=Node("CreatorBadge",card,544,178,316,49);Fill(badge,frame,false);
+                Text("Creator",badge,SeriesRules.Creators[creator],6,0,304,49,27,Ink).fontStyle=FontStyles.Bold;
+            }
             var faceBacking=Node("AvatarBacking",faceFrame,3,3,226,204); Fill(faceBacking,Ink,false);
             var face=Fill(Node("Avatar",faceBacking,0,0,226,204),Color.white,false);
             face.preserveAspect=true;

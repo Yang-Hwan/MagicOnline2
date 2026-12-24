@@ -350,25 +350,27 @@ public static class BottomMenuRuntimeValidation
             var shot=new StageMissions.Shot(m);
             foreach(char c in contacts)
                 if(char.IsDigit(c)) shot.Ball(c-'0'); else shot.Rail(c);
+            shot.Finish();
             if(shot.Scored!=scored || shot.Passed!=passed)throw new Exception("Stage score mismatch: "+contacts);
         }
-        var first=StageMissions.Get(1);
+        var first=new StageMissions.Mission{balls=4,cue=0,order="ORTRO",objectBalls=new[]{2,3}};
         Check(first,"2RTR3BL",true,true);
-        Check(first,"3RTR2",true,true);
+        Check(first,"2RTR3BL1",false,false);
+        Check(first,"3RTR2",true,false);
         Check(first,"2TRR3",true,false);
         Check(first,"2RTR2",false,false);
         Check(first,"2R1TR3",false,false);
-        var three=new StageMissions.Mission{balls=3,cue=0,order="ORLTO"};
+        var three=new StageMissions.Mission{balls=3,cue=0,order="ORLTO",objectBalls=new[]{1,2}};
         Check(three,"1RLT2B",true,true);
         Check(three,"1RL2T",false,false);
         for(int i=1;i<=StageMissions.Count;i++)
         {
             var m=StageMissions.Get(i);
-            string contacts=m.order;
-            int a=m.balls==4?2:1-m.cue, b=m.balls==4?3:2;
-            int at=contacts.IndexOf('O');
-            contacts=contacts.Substring(0,at)+a+contacts.Substring(at+1).Replace('O',(char)('0'+b));
-            Check(m,contacts+"BL",true,true);
+            var contacts=m.order.ToCharArray();
+            int nextObject=0;
+            for(int j=0;j<contacts.Length;j++)
+                if(contacts[j]=='O')contacts[j]=(char)('0'+m.objectBalls[nextObject++]);
+            Check(m,new string(contacts)+"BL",true,true);
         }
     }
     static void RestoreStageProgress()

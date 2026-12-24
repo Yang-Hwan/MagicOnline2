@@ -41,13 +41,14 @@ namespace Assets.Scripts.Often
             graphic.raycastTarget=true;
             if(!card.GetComponent<ModalSurface>())card.gameObject.AddComponent<ModalSurface>();
         }
-        public static ModalBackdrop Create(RectTransform card,Action close)
+        public static ModalBackdrop Create(RectTransform card,Action close,bool showWithCard=true)
         {
             var rect=new GameObject("Modal Backdrop",typeof(RectTransform),typeof(Image)).GetComponent<RectTransform>();
             rect.SetParent(card.parent,false);rect.SetSiblingIndex(card.GetSiblingIndex());
             var modal=Attach(rect.GetComponent<Image>(),card,close);
             var life=card.GetComponent<ModalBackdropOwner>()??card.gameObject.AddComponent<ModalBackdropOwner>();
             life.Backdrop=rect.gameObject;
+            life.ShowWithCard=showWithCard;
             return modal;
         }
         void LateUpdate(){Fit();}
@@ -114,7 +115,8 @@ namespace Assets.Scripts.Often
     public sealed class ModalBackdropOwner : MonoBehaviour
     {
         public GameObject Backdrop;
-        void OnEnable(){if(Backdrop)Backdrop.SetActive(true);}
+        internal bool ShowWithCard=true;
+        void OnEnable(){if(Backdrop && ShowWithCard)Backdrop.SetActive(true);}
         void OnDisable(){if(Backdrop)Backdrop.SetActive(false);}
         void OnDestroy(){if(Backdrop){if(Application.isPlaying)Destroy(Backdrop);else DestroyImmediate(Backdrop);}}
     }

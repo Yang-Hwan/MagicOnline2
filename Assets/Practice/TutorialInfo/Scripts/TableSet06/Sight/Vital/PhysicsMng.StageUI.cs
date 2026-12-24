@@ -189,7 +189,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             if(stagePhase==StagePhase.Won || stagePhase==StagePhase.Failed)AimStage();
             else if(stagePhase==StagePhase.Exhausted)OnStageAction();
         }
-        void RefreshStageComicUI()
+        void RefreshStageComicUI(System.Action onStarLanding=null)
         {
             stageModalDismissed=false;
             bool intro=stagePhase==StagePhase.Intro;
@@ -201,8 +201,13 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             {
                 bool won=stagePhase==StagePhase.Won;
                 resultArtwork.sprite=StagePresentationArt.Get(won?StagePresentationArt.Piece.Success:StagePresentationArt.Piece.Failure);
-                resultDetail.text=won?$"스테이지 {StageMissions.Current:00} 완료":stagePhase==StagePhase.Failed?(stageShot!=null && stageShot.Scored?"득점했지만 미션 순서가 달라요":"다시 도전해 보세요"):stageMessage.text;
-                if(won)starStamp.Begin(stageAward);else starStamp.Clear();
+                if(won) resultDetail.text=$"스테이지 {StageMissions.Current:00} 완료";
+                else if(stageShot?.Fouled==true && (stagePhase==StagePhase.Failed || stagePhase==StagePhase.Exhausted))
+                    resultDetail.text=stagePhase==StagePhase.Exhausted?"상대 수구 접촉 파울 · 기회 소진":"파울 · 상대 수구에 맞았습니다";
+                else if(stagePhase==StagePhase.Failed)
+                    resultDetail.text=stageShot?.Scored==true?"득점했지만 미션 순서가 달라요":"다시 도전해 보세요";
+                else resultDetail.text=stageMessage.text;
+                if(won)starStamp.Begin(stageAward,onStarLanding);else starStamp.Clear();
                 resultRetryLabel.text=won&&StageMissions.IsUser&&StageMissions.Current<StageMissions.Count?"다음 미션":
                     stagePhase==StagePhase.Exhausted?"15초 후 충전":"다시하기";
                 resultRetry.interactable=stagePhase!=StagePhase.Waiting && stagePhase!=StagePhase.Error;

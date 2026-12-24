@@ -229,7 +229,22 @@ namespace Assets.Scripts.Sight.Surface.Pavilion
             ActiveSide=-1;TurnBlend=0;RemainingRatio=0;StopTimer();
             UpdatePortraitTurn();graphic.SetVerticesDirty();
         }
-        public void SetTurn(int side){if(shotClockAlarm)shotClockAlarm.ResetTurn();ActiveSide=Mathf.Clamp(side,0,1);UpdatePortraitTurn();RemainingRatio=1;RemainingSeconds=30;TimerRunning=true;graphic.SetVerticesDirty();}
+        public void PrepareOpeningTurn(int side,float duration)
+        {
+            SetTurn(side,duration);
+            TurnBlend=ActiveSide==0?1f:0f;
+            StopTimer();
+        }
+        public void SetTurn(int side,float duration=30)
+        {
+            if(shotClockAlarm)shotClockAlarm.ResetTurn();
+            ActiveSide=Mathf.Clamp(side,0,1);
+            UpdatePortraitTurn();
+            RemainingRatio=1;
+            RemainingSeconds=Mathf.Max(1f,duration);
+            TimerRunning=true;
+            graphic.SetVerticesDirty();
+        }
         public void SetTime(float progress,float duration,bool running=true)
         {
             float previousSeconds = RemainingSeconds;

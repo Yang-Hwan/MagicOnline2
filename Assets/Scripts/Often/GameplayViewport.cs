@@ -23,7 +23,6 @@ namespace Assets.Scripts.Often
             return new Rect((1-w)*.5f+recordedRect.x*w,(1-h)*.5f+recordedRect.y*h,recordedRect.width*w,recordedRect.height*h);
         }
         Canvas bars;readonly Image[] margins=new Image[4];
-        public Transform SideMargin(int side) => margins[side].transform;
         readonly Dictionary<Canvas,CanvasState> canvases=new Dictionary<Canvas,CanvasState>();
         sealed class CanvasState {public RenderMode mode;public Camera camera;public float distance,scale;public CanvasScaler scaler;public bool scalerEnabled;}
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]

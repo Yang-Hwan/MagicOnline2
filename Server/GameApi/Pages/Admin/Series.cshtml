@@ -1,0 +1,48 @@
+@page "/admin/operations/series"
+@model MagicOnline.GameApi.Pages.Admin.SeriesModel
+@{ ViewData["Title"]="유저 미션 관리"; }
+<div class="breadcrumb"><a href="/admin/operations">운영 관리</a> / 유저 미션</div>
+<div class="page-head"><h1>유저 미션 관리</h1><a class="button" href="/admin/operations/series">전체 목록</a></div>
+@if(Model.Notice!=null){<p class="notice">@Model.Notice</p>}
+<section class="panel">
+    <h2>계정별 관리</h2>
+    <form method="get"><label>회원 ID <input name="Member" value="@Model.Member" required size="40" /></label> <button class="button">조회</button></form>
+    @if(Model.Account is {} account){
+        <p><b>@account.Name</b> · @(account.Restricted?"공개 제한 중":"공개 가능") · @(account.Excluded?"참여 집계 제외":"참여 집계 포함")</p>
+        <p class="muted">공개 제한은 새 공개와 공개 편집, 제작자 보상을 중지합니다. 게시된 시리즈는 아래에서 개별로 숨길 수 있습니다. 참여 집계 제외는 이 회원의 도전·추천·완주 기록을 제외합니다. 이미 지급한 보상은 유지됩니다.</p>
+        @if(Model.CanEdit){
+            <form method="post">
+                <input type="hidden" name="Member" value="@account.Id" /><input type="hidden" name="id" value="@account.Id" />
+                <input name="reason" required maxlength="200" placeholder="계정 조치 사유" />
+                <button class="button" name="operation" value="@(account.Restricted?"allow":"restrict")">@(account.Restricted?"공개 제한 해제":"공개 제한")</button>
+                <button class="button" name="operation" value="@(account.Excluded?"include":"exclude")">@(account.Excluded?"집계 복원":"참여 집계 제외")</button>
+            </form>
+        }
+    }else if(Model.Member.HasValue||!ModelState.IsValid){<p>회원 ID를 확인하세요.</p>}
+</section>
+<h2>신고 대기 및 공개 시리즈</h2>
+<p>미처리 신고부터 표시합니다. 신고 당시 제목과 버전을 확인하세요. 숨김을 해제한 시리즈는 제작자가 다시 공개할 때까지 비공개로 유지됩니다.</p>
+@foreach(var item in Model.Items.Take(30)){
+    <section class="panel">
+        <h3>@item.Title · v@(item.Revision) · @(item.Hidden?"강제 숨김":item.Published?"공개":"비공개")</h3>
+        <a asp-page="./Series" asp-route-member="@item.Owner">@item.Author · @item.Owner</a>
+        @if(item.Missions.Length>0){
+            <details><summary>미션 @item.Missions.Length 개</summary><ol>@foreach(var title in item.Missions){<li>@title</li>}</ol></details>
+        }
+        @if(item.Reports.Length>0){
+            <strong>신고 @item.Reports.Length 건</strong><ul>@foreach(var report in item.Reports){<li>@report</li>}</ul>
+        }
+        @if(Model.CanEdit){
+            <form method="post">
+                <input type="hidden" name="Member" value="@Model.Member" /><input type="hidden" name="Offset" value="@Model.Offset" />
+                <input type="hidden" name="id" value="@item.Id" /><input type="hidden" name="revision" value="@item.Revision" />
+                <input name="reason" required maxlength="200" placeholder="처리 사유" />
+                @if(item.Reports.Length>0){<button class="button" name="operation" value="review">신고 검토 완료</button>}
+                @if(item.Published){<button class="button" name="operation" value="hide">강제 숨김</button>}
+                @if(item.Hidden){<button class="button" name="operation" value="release">숨김 해제</button>}
+            </form>
+        }
+    </section>
+}
+@if(Model.Offset>0){<a class="button" asp-page="./Series" asp-route-member="@Model.Member" asp-route-offset="@(Model.Offset-30)">이전</a>}
+@if(Model.Items.Count>30){<a class="button" asp-page="./Series" asp-route-member="@Model.Member" asp-route-offset="@(Model.Offset+30)">다음</a>}
