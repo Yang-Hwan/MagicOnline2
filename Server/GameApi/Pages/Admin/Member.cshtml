@@ -14,7 +14,7 @@
 <section class="panel">
     <h2>게임 관리자 <span class="badge">@(Model.GameAdmin ? "직접 지정" : Model.Reviewer ? "심사용 권한 적용" : "일반 회원")</span></h2>
     <p>게임 관리자와 심사용 계정은 경기장의 최대 보유 코인 제한이 면제됩니다. 입장료와 경기 정산은 동일하며 관리자사이트 권한은 부여되지 않습니다.</p>
-    <p>직접 지정한 게임 관리자는 유저 미션 시리즈의 일일 신규 공개 횟수 제한도 면제됩니다. 공개 슬롯과 등록 비용은 그대로 적용됩니다.</p>
+    <p>직접 지정한 게임 관리자는 유저 미션 시리즈의 일일 신규 공개 횟수와 동시 공개 개수에 제한이 없습니다. 등록 비용은 그대로 적용됩니다.</p>
     @if(Model.Reviewer){<p>심사용 지정 중에는 직접 지정 여부와 관계없이 상한 면제가 유지됩니다.</p>}
     @if(User.IsInRole("Owner")){
         <form method="post" asp-page-handler="GameAdmin" asp-route-id="@Model.Id">

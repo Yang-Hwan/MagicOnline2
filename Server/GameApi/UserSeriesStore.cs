@@ -48,7 +48,7 @@ public static partial class UserSeriesStore
         if(!await r.ReadAsync())throw new ApiFault(404,"AccountNotFound");
         return new SeriesPage{Linked=r.GetBoolean(0),Games=r.GetInt32(1),Restricted=r.GetBoolean(2),
             CreatorRank=r.GetInt32(3),Slots=SeriesRules.Slots[r.GetInt32(3)],Coins=r.GetInt64(4),
-            PublishedToday=r.GetBoolean(5),DailyLimitExempt=r.GetBoolean(6)};
+            PublishedToday=r.GetBoolean(5),DailyLimitExempt=r.GetBoolean(6),SlotLimitExempt=r.GetBoolean(6)};
     }
 
     public static async Task<SeriesPage> List(Database db,Guid user)
@@ -145,8 +145,11 @@ public static partial class UserSeriesStore
         {
             if(!policy.Linked)throw new ApiFault(403,"SeriesLink");
             if(policy.Games<SeriesRules.MinGames)throw new ApiFault(403,"SeriesGames");
-            await using var slots=Database.Command(c,"SELECT count(*) FROM user_series WHERE owner_id=$1 AND published",user);
-            if((long)(await slots.ExecuteScalarAsync())!>=policy.Slots)throw new ApiFault(409,"SeriesSlots");
+            if(!policy.SlotLimitExempt)
+            {
+                await using var slots=Database.Command(c,"SELECT count(*) FROM user_series WHERE owner_id=$1 AND published",user);
+                if((long)(await slots.ExecuteScalarAsync())!>=policy.Slots)throw new ApiFault(409,"SeriesSlots");
+            }
         }
         await using(var duplicate=Database.Command(c,"""
             SELECT 1 FROM user_series WHERE owner_id=$1 AND id<>$2 AND published AND

@@ -31,7 +31,7 @@ namespace Assets.Scripts.Prack.BackSys.GameData
         public MissionSeries[] Items=Array.Empty<MissionSeries>();
         public SeriesBlock[] Blocked=Array.Empty<SeriesBlock>();
         public int Games, CreatorRank, Slots;
-        public bool Linked, Restricted, PublishedToday, DailyLimitExempt;
+        public bool Linked, Restricted, PublishedToday, DailyLimitExempt, SlotLimitExempt;
         public long Coins;
     }
     [Serializable] public class SeriesBlock { public string Id="", Author=""; }

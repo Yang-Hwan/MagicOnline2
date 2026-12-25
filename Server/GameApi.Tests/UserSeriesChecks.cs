@@ -233,7 +233,20 @@ internal static class UserSeriesChecks
         check((await call(path,copy,at,"POST")).Body.GetProperty("Code").GetString()=="SeriesFee","admin still confirms fee");
         copy.ConfirmFee=SeriesRules.Fee;
         check((await call(path,copy,at,"POST")).Status==HttpStatusCode.OK,"admin second publication on same day");
+        check(adminPolicy.GetProperty("SlotLimitExempt").GetBoolean(),"admin has unlimited public slots");
+        for(int n=3;n<=6;n++){
+            copy.Id=Guid.NewGuid().ToString("N");
+            copy.Missions=shots.Skip((n-1)*5).Take(5).ToList();
+            if(n==6){
+                await Sql("UPDATE users SET game_admin=false WHERE id=$1",user);
+                check((await call(path,copy,at,"POST")).Body.GetProperty("Code").GetString()=="SeriesSlots","ordinary creator limited to five slots");
+                await Sql("UPDATE users SET game_admin=true WHERE id=$1",user);
+            }
+            check((await call(path,copy,at,"POST")).Status==HttpStatusCode.OK,"admin publication "+n);
+        }
         await Sql("UPDATE users SET game_admin=false WHERE id=$1",user);
-        check(!(await call(path,null,at,"GET")).Body.GetProperty("DailyLimitExempt").GetBoolean(),"admin exemption revoked");
+        var revoked=(await call(path,null,at,"GET")).Body;
+        check(!revoked.GetProperty("DailyLimitExempt").GetBoolean()&&!revoked.GetProperty("SlotLimitExempt").GetBoolean(),"admin exemptions revoked");
+        check((long)(await Sql("SELECT count(*) FROM user_series WHERE owner_id=$1 AND published",user))! ==6,"existing series remain public");
     }
 }

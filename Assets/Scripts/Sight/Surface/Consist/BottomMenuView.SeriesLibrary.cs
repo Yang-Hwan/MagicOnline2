@@ -90,7 +90,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
             SeriesIcon(modal,Skin.Medal,44,160,39,Color.white,seriesPolicy.CreatorRank+1);
             Caption(modal,seriesPolicy.Slots>0?SeriesRules.Creators[seriesPolicy.CreatorRank]:"내 시리즈",94,143,550,72,30,Ice,true);
             string limit=seriesPolicy.Slots>0?$" / {seriesPolicy.Slots}":"";
-            EndLabel(modal,$"공개 {items.Count(s=>s.Public)}{limit}개",1628,143,620,72,29,Sun);
+            int published=items.Count(s=>s.Public);
+            EndLabel(modal,seriesPolicy.SlotLimitExempt?$"공개 {published}개 · 한도 없음":$"공개 {published}{limit}개",1628,143,620,72,29,Sun);
             int first=PageStart(items.Count,5,minePage,p=>{minePage=p;ShowLibrary(true);});
             minePage=first/5;
             var panel=SeriesRows();

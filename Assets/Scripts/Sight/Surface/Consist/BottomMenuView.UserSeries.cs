@@ -299,7 +299,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 SeriesPair(right,p.Linked?"계정 연동 완료":"계정 연동 필요",$"멀티 {p.Games} / {SeriesRules.MinGames}경기",327,
                     p.Games>=SeriesRules.MinGames?Mint:Coral);
                 SeriesPair(right,$"미션 {SeriesRules.MinMissions}~100개",count+"개",403,count>=SeriesRules.MinMissions?Mint:Coral);
-                SeriesPair(right,"공개 한도",$"{used} / {p.Slots}개",479,already||used<p.Slots?Color.white:Coral);
+                SeriesPair(right,"공개 한도",p.SlotLimitExempt?"제한 없음":$"{used} / {p.Slots}개",479,
+                    p.SlotLimitExempt||already||used<p.Slots?Color.white:Coral);
                 string msg=p.Restricted||working.Hidden?"공개 제한 중입니다. 비공개 저장은 가능합니다.":
                     paid?"수정과 재공개는 무료입니다.":
                     p.DailyLimitExempt?"게임 관리자는 일일 공개 횟수 제한이 없습니다.":
