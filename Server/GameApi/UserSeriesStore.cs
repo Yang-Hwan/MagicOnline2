@@ -38,14 +38,17 @@ public static partial class UserSeriesStore
                 ball_3_win+ball_3_lose+ball_3_draw+ball_4_win+ball_4_lose+ball_4_draw,
                 coalesce(a.restricted,false),coalesce(cr.rank,0),w.coin,
                 EXISTS(SELECT FROM user_series WHERE owner_id=$1 AND
-                    first_public_at >= (date_trunc('day',now() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul'))
+                    first_public_at >= (date_trunc('day',now() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul')),
+                u.game_admin
             FROM user_stats st JOIN wallets w USING(user_id) LEFT JOIN series_accounts a USING(user_id)
+            JOIN users u ON u.id=st.user_id
             LEFT JOIN series_creators cr ON cr.owner_id=st.user_id WHERE st.user_id=$1
             """,user);
         await using var r=await cmd.ExecuteReaderAsync();
         if(!await r.ReadAsync())throw new ApiFault(404,"AccountNotFound");
         return new SeriesPage{Linked=r.GetBoolean(0),Games=r.GetInt32(1),Restricted=r.GetBoolean(2),
-            CreatorRank=r.GetInt32(3),Slots=SeriesRules.Slots[r.GetInt32(3)],Coins=r.GetInt64(4),PublishedToday=r.GetBoolean(5)};
+            CreatorRank=r.GetInt32(3),Slots=SeriesRules.Slots[r.GetInt32(3)],Coins=r.GetInt64(4),
+            PublishedToday=r.GetBoolean(5),DailyLimitExempt=r.GetBoolean(6)};
     }
 
     public static async Task<SeriesPage> List(Database db,Guid user)
@@ -153,7 +156,7 @@ public static partial class UserSeriesStore
             """,user,id,hashes))
             if(await duplicate.ExecuteScalarAsync()!=null)throw new ApiFault(409,"SeriesDuplicate");
         if(!first)return;
-        if(policy.PublishedToday)throw new ApiFault(409,"SeriesDaily");
+        if(policy.PublishedToday && !policy.DailyLimitExempt)throw new ApiFault(409,"SeriesDaily");
         if(input.ConfirmFee!=SeriesRules.Fee)throw new ApiFault(409,"SeriesFee");
         await using(var debit=Database.Command(c,"UPDATE wallets SET coin=coin-$2 WHERE user_id=$1 AND coin>=$2",user,SeriesRules.Fee))
             if(await debit.ExecuteNonQueryAsync()!=1)throw new ApiFault(409,"SeriesCoins");

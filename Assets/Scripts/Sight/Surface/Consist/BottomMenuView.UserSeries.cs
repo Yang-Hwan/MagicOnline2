@@ -301,7 +301,9 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 SeriesPair(right,$"미션 {SeriesRules.MinMissions}~100개",count+"개",403,count>=SeriesRules.MinMissions?Mint:Coral);
                 SeriesPair(right,"공개 한도",$"{used} / {p.Slots}개",479,already||used<p.Slots?Color.white:Coral);
                 string msg=p.Restricted||working.Hidden?"공개 제한 중입니다. 비공개 저장은 가능합니다.":
-                    paid?"수정과 재공개는 무료입니다.":p.PublishedToday?"오늘은 이미 새 시리즈를 공개했습니다.":"신규 공개는 하루에 1회 가능합니다.";
+                    paid?"수정과 재공개는 무료입니다.":
+                    p.DailyLimitExempt?"게임 관리자는 일일 공개 횟수 제한이 없습니다.":
+                    p.PublishedToday?"오늘은 이미 새 시리즈를 공개했습니다.":"신규 공개는 하루에 1회 가능합니다.";
                 Caption(right,msg,40,550,691,58,26,Ice,true);
             }else Caption(right,"나만 볼 수 있는 시리즈로 저장됩니다.\n나중에 편집 화면에서 공개할 수 있어요.",40,341,696,219,32,Ice,true);
             DraftButton();

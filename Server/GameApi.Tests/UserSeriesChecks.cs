@@ -223,5 +223,17 @@ internal static class UserSeriesChecks
         check(policy.GetProperty("CreatorRank").GetInt32()==1&&policy.GetProperty("Slots").GetInt32()==5,"creator rank and public slots");
         var info=(await call("/api/me/player-information",null,at,"GET")).Body;
         check(info.GetProperty("CreatorRank").GetInt32()==1&&info.GetProperty("CueName").GetString()=="명예의 전당 큐","player profile rank and cue");
+        // The edited first series now uses shot 5 instead of shot 4.
+        copy.Missions[0]=shots[4];
+        await Sql("UPDATE users SET game_admin=true WHERE id=$1",user);
+        var adminPolicy=(await call(path,null,at,"GET")).Body;
+        check(adminPolicy.GetProperty("PublishedToday").GetBoolean()&&adminPolicy.GetProperty("DailyLimitExempt").GetBoolean(),
+            "admin exemption preserves publication history");
+        copy.ConfirmFee=0;
+        check((await call(path,copy,at,"POST")).Body.GetProperty("Code").GetString()=="SeriesFee","admin still confirms fee");
+        copy.ConfirmFee=SeriesRules.Fee;
+        check((await call(path,copy,at,"POST")).Status==HttpStatusCode.OK,"admin second publication on same day");
+        await Sql("UPDATE users SET game_admin=false WHERE id=$1",user);
+        check(!(await call(path,null,at,"GET")).Body.GetProperty("DailyLimitExempt").GetBoolean(),"admin exemption revoked");
     }
 }
