@@ -144,7 +144,21 @@ internal static class UserSeriesChecks
         check((await call(path,copy,at,"POST")).Body.GetProperty("Code").GetString()=="SeriesDaily","one publication per day");
         var read=await Read();
         check(read.GetProperty("Missions")[0].GetProperty("Data").GetString()==shots[0].Data,"exact shot order");
-        await Action("begin",new(){Entry=shots[0].Id},HttpStatusCode.Forbidden,true);
+        async Task OwnerAttempt(int n,bool passed){
+            var ticket=(await Action("begin",new(){Entry=shots[n].Id},own:true)).GetProperty("Ticket").GetString()!;
+            await Action("finish",new(){Ticket=ticket,Value=passed},own:true);
+        }
+        await OwnerAttempt(0,false);
+        var personal=(await call(url,null,at,"GET")).Body;
+        check(personal.GetProperty("Played").GetInt32()==1,"owner missed shot counts for personal progress");
+        foreach(int n in new[]{0,1,2,3,4})await OwnerAttempt(n,true);
+        var mine=(await call(path,null,at,"GET")).Body.GetProperty("Items").EnumerateArray().Single(s=>s.GetProperty("Id").GetString()==item.Id);
+        check(mine.GetProperty("Played").GetInt32()==5,"owner progress counts distinct missions in catalog");
+        var visible=await Read();
+        check(new[]{"Played","Players","Weekly","Completes","Votes","Rank"}.All(k=>visible.GetProperty(k).GetInt32()==0),
+            "owner completion does not affect public stats or another player's progress");
+        await Action("vote",new(){Value=true},HttpStatusCode.Forbidden,true);
+        await Action("report",new(){Reason=SeriesRules.Reasons[0]},HttpStatusCode.Forbidden,true);
         await Action("vote",new(){Value=true},HttpStatusCode.Forbidden);
         foreach(int n in new[]{0,0,1,2,3,4}){
             var ticket=(await Action("begin",new(){Entry=shots[n].Id})).GetProperty("Ticket").GetString()!;
@@ -168,6 +182,8 @@ internal static class UserSeriesChecks
             .Any(r=>r.GetProperty("Id").GetString()==item.Id),"blocked cover absent from catalog");
         await Action(blocks,new());
         await Action("withdraw",new(),HttpStatusCode.OK,true);item.Revision++;
+        await OwnerAttempt(0,true);
+        await Action("begin",new(){Entry=shots[0].Id},HttpStatusCode.Conflict);
         item.Missions.Reverse();await Save();
         await CheckCover();
         check((await Read()).GetProperty("Votes").GetInt32()==1&&
@@ -186,12 +202,13 @@ internal static class UserSeriesChecks
             INSERT INTO series_activity(series_id,player,played,cleared,recommended)
             SELECT $1,c.id,$2,'{}',c.n<=300 FROM cohort c JOIN members m ON c.id=m.id
             """,id,shots.Take(3).Select(m=>m.Id).ToArray());
-        var excluded=(Guid)(await Sql("SELECT player FROM series_activity WHERE series_id=$1 AND recommended LIMIT 1",id))!;
+        // Keep all 300 votes eligible but only 999 linked non-owner players.
+        var excluded=(Guid)(await Sql("SELECT player FROM series_activity WHERE series_id=$1 AND NOT recommended AND cardinality(played)=3 LIMIT 1",id))!;
         await Sql("INSERT INTO series_accounts(user_id,excluded) VALUES($1,true)",excluded);
         await Action("vote",new(){Value=true});
         check((await Read()).GetProperty("Rank").GetInt32()==5&&
             (long)(await Sql("SELECT count(*) FROM series_awards WHERE series_id=$1",id))! ==4,
-            "guest counts for display only, excluded player does not qualify for reward");
+            "linked owner and guest cannot supply the thousandth eligible player for rewards");
         await Sql("UPDATE series_accounts SET excluded=false WHERE user_id=$1",excluded);
         await Action("vote",new(){Value=true});await Action("vote",new(){Value=true});
         check((await Read()).GetProperty("Rank").GetInt32()==5,"hall of fame");

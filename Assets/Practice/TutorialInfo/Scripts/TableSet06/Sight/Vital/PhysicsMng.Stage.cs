@@ -203,7 +203,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             ResetStageShotState();
             stageShot=new StageMissions.Shot(mission);
             var series=StageMissions.CurrentSeries;
-            if(StageMissions.IsUser&&series!=null&&series.Public&&series.Owner!=GameApiClient.UserId)
+            if(StageMissions.IsUser&&series!=null&&(series.Public||series.Owner==GameApiClient.UserId))
                 seriesTicket=SendAttempt("/api/user-series/"+series.Id+"/begin",
                     new SeriesAction{Revision=series.Revision,Entry=series.Missions[StageMissions.Current-1].Id});
             SetStagePhase(StagePhase.Shooting,"");

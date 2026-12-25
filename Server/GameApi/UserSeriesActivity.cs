@@ -35,7 +35,8 @@ public static partial class UserSeriesStore
         string title;
         await using(var read=Database.Command(c,"""
             SELECT s.owner_id,s.title FROM user_series s JOIN users u ON u.id=s.owner_id
-            WHERE s.id=$1 AND s.revision=$2 AND s.published AND NOT s.hidden AND NOT u.disabled AND u.deleted_at IS NULL
+            WHERE s.id=$1 AND s.revision=$2 AND (s.published OR s.owner_id=$3)
+            AND NOT s.hidden AND NOT u.disabled AND u.deleted_at IS NULL
             AND NOT EXISTS(SELECT FROM series_blocks WHERE user_id=$3 AND author=s.owner_id)
             FOR UPDATE OF s
             """,id,input.Revision,user))
@@ -44,7 +45,8 @@ public static partial class UserSeriesStore
             if(!await r.ReadAsync())throw new ApiFault(409,"SeriesConflict");
             owner=r.GetGuid(0); title=r.GetString(1);
         }
-        if(owner==user)throw new ApiFault(403,"SeriesSelf");
+        // Owner attempts feed personal progress only. The series_totals view excludes the owner.
+        if(owner==user && action is not ("begin" or "finish"))throw new ApiFault(403,"SeriesSelf");
         var reply=new SeriesAction();
         switch(action)
         {
@@ -79,7 +81,7 @@ public static partial class UserSeriesStore
                     RETURNING cardinality(played)
                     """,user,id,token,input.Revision,input.Value);
                 if(await cmd.ExecuteScalarAsync() is not int played)throw new ApiFault(409,"SeriesTicket");
-                if(played==1)await Award(c,id,owner,title);
+                if(user!=owner && played==1)await Award(c,id,owner,title);
                 break;
             }
             case "vote":
@@ -116,7 +118,7 @@ public static partial class UserSeriesStore
             SELECT count(*)::int,count(*) FILTER(WHERE a.recommended)::int
             FROM series_activity a JOIN users u ON a.player=u.id
             LEFT JOIN series_accounts x ON x.user_id=a.player
-            WHERE a.series_id=$1 AND NOT u.disabled AND u.deleted_at IS NULL AND NOT coalesce(x.excluded,false)
+            WHERE a.series_id=$1 AND a.player<>$2 AND NOT u.disabled AND u.deleted_at IS NULL AND NOT coalesce(x.excluded,false)
               AND NOT EXISTS(SELECT FROM series_accounts WHERE user_id=$2 AND restricted)
               AND EXISTS(SELECT FROM account_identities i WHERE i.user_id=a.player AND i.provider IN ('google','naver'))
             """,id,owner))
