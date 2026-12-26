@@ -56,14 +56,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
                 if(mission.objectBalls==null || mission.objectBalls.Length<2
                     || mission.FirstObject==mission.SecondObject)
                     throw new InvalidDataException("Missing stage object identities");
-                byte[] source;
-                if(mission.userReplay!=null)source=mission.userReplay;
-                else if(mission.replaySlot>0){
-                    if(mission.replaySlot>100)throw new InvalidDataException();
-                    string path=Path.Combine(Application.persistentDataPath,"PracticeReplays","Folders",StageReplayFolderId,$"slot{mission.replaySlot:00}.bin");
-                    if(File.Exists(path))source=File.ReadAllBytes(path);
-                    else{var shared=Resources.Load<TextAsset>($"StageReplaySeeds/slot{mission.replaySlot:00}");if(!shared)throw new FileNotFoundException();source=shared.bytes;}
-                }else{var resource=Resources.Load<TextAsset>(mission.source);if(!resource)throw new FileNotFoundException();source=resource.bytes;}
+                var source=mission.userReplay ?? throw new InvalidDataException("Missing mission replay");
                 using(var reader=new BinaryReader(new MemoryStream(source,false)))
                     ReadReplay(reader,replayFrames,out replayCueId,out replayStep,out replayStroke);
                 Assets.Scripts.Exert.Network.MatchEquipmentRuntime.SetStageCue(StageMissions.CreateCue());

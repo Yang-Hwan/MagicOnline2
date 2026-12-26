@@ -9,7 +9,6 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
     public partial class PhysicsMng
     {
         RectTransform stageShade, resultCard;
-        RectTransform stageReference;
         Button stageQuickRetry;
         RectTransform stagePointAnchor;
         readonly Vector3[] stagePointCorners=new Vector3[4];
@@ -128,22 +127,13 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             stageBar.anchorMin=stageBar.anchorMax=stageBar.pivot=new Vector2(.5f,1);
             StageGold(stageBar);
             var courseLabel=StageLabel(stageBar,"StageTitle",new Vector2(-474,0),new Vector2(136,44),
-                StageMissions.IsUser?StageMissions.CourseName:StageMissions.CourseName+" 스테이지",23);
+                StageMissions.CourseName,23);
             courseLabel.richText=false;
             courseLabel.overflowMode=TextOverflowModes.Ellipsis;
             var badge=StageNode(stageBar,"Stage Number Badge",new Vector2(-372,0),new Vector2(62,44));
             StageGold(badge,true);StageDigits(badge,"Stage Number",Vector2.zero,32,52);
             for(int i=0;i<3;i++)hudStars.Add(StageNode(stageBar,"Star"+i,new Vector2(-307+i*34,0),new Vector2(29,29)).gameObject.AddComponent<StageRatingStar>());
             stageMessage=StageLabel(stageBar,"StageStatus",new Vector2(0,-47),new Vector2(650,24),"",17);
-            if(StageMissions.IsTraining) {
-                stageMessage.rectTransform.anchoredPosition=new Vector2(-215,-47);
-                stageMessage.rectTransform.sizeDelta=new Vector2(610,26);
-                stageReference=StageNode(stageBar,"Training Source",new Vector2(310,-47),new Vector2(460,26));
-                StageLabel(stageReference,"Reference",new Vector2(-192,0),new Vector2(52,26),"참조",17);
-                StageNode(stageReference,"YouTube Icon",new Vector2(-144,0),new Vector2(30,21)).gameObject.AddComponent<StageVideoIcon>();
-                var source=StageLabel(stageReference,"Source Folder",new Vector2(35,0),new Vector2(310,26),StageMissions.Get(StageMissions.Current).reference,17);
-                source.richText=false;source.alignment=TextAlignmentOptions.MidlineLeft;
-            }
             stageMessage.color=new Color(.9f,.9f,.85f);
             stageAction=StageButton(stageBar,"StageAction",new Vector2(357,0),new Vector2(166,42),"▶ 시범보기",false,OnStageAction,out stageActionLabel,true);
             StageButton(stageBar,"StageList",new Vector2(497,0),new Vector2(100,42),"목록",false,LeaveStage,out _,true);
@@ -201,7 +191,7 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             {
                 bool won=stagePhase==StagePhase.Won;
                 resultArtwork.sprite=StagePresentationArt.Get(won?StagePresentationArt.Piece.Success:StagePresentationArt.Piece.Failure);
-                if(won) resultDetail.text=$"스테이지 {StageMissions.Current:00} 완료";
+                if(won) resultDetail.text=$"미션 {StageMissions.Current:00} 완료";
                 else if(stageShot?.Fouled==true && (stagePhase==StagePhase.Failed || stagePhase==StagePhase.Exhausted))
                     resultDetail.text=stagePhase==StagePhase.Exhausted?"상대 수구 접촉 파울 · 기회 소진":"파울 · 상대 수구에 맞았습니다";
                 else if(stagePhase==StagePhase.Failed)
@@ -218,7 +208,6 @@ namespace Assets.TutorialInfo.Scripts.TableSet06.Sight.Vital
             else if(stagePhase==StagePhase.Demo)stageMessage.text="시범 재생 중";
             else if(stagePhase==StagePhase.Guide)stageMessage.text="쿠션 순서를 확인하세요";
             stageMessage.gameObject.SetActive(stagePhase==StagePhase.Aim || stagePhase==StagePhase.Guide || stagePhase==StagePhase.Demo);
-            if(stageReference)stageReference.gameObject.SetActive(stagePhase==StagePhase.Aim);
             RefreshStageRoute();
         }
         void RefreshStageRoute()

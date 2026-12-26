@@ -111,8 +111,6 @@ namespace Assets.Scripts.Exert.BackSys
             int started = generation;
             if (!IsGuest || !HasGuest || LoginVault.Read("guest-owner") != UserId)
                 throw new GameApiException(403,"GuestLinkUnavailable");
-            await StageSync.Sync();
-            if (started != generation || !IsGuest) throw new InvalidOperationException("AccountChanged");
             var reply = await Request<Tokens>("/api/auth/guest/link","POST",
                 new LinkInput { Secret=LoginVault.Read("guest"), LoginId=login, Password=password });
             if (started != generation || reply.UserId != UserId) throw new InvalidOperationException("AccountChanged");
@@ -148,8 +146,6 @@ namespace Assets.Scripts.Exert.BackSys
         public static async Task FinishSocial(SocialStart flow,string code,string verifier,bool link)
         {
             int started=flow.Generation;
-            if (started!=generation) throw new InvalidOperationException("AccountChanged");
-            if (link) await StageSync.Sync();
             if (started!=generation) throw new InvalidOperationException("AccountChanged");
             var result=await Request<SocialReply>(link?"/api/me/social/finish-auto":"/api/social/finish-auto","POST",
                 new SocialProof { Ticket=flow.Ticket, Code=code, Verifier=verifier, GuestKey=link && IsGuest ? LoginVault.Read("guest") : "" },link);

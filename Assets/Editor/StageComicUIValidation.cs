@@ -49,9 +49,9 @@ public static class StageComicUIValidation
                 if(!File.Exists(Root+"run.request") || !EditorApplication.isPlaying)return;
                 File.Delete(Root+"run.request");
                 ValidateStarTimeline();
-                progressKey="StageMissions.v1."+GameApiClient.UserId+".1";
+                progressKey="StageMissions.v2."+GameApiClient.UserId+".User.editor-3";
                 saved=PlayerPrefs.GetInt(progressKey,-1);PlayerPrefs.SetInt(progressKey,0);
-                StageMissions.Enter(1);step=1;deadline=EditorApplication.timeSinceStartup+120;next=EditorApplication.timeSinceStartup+3;return;
+                UserSeriesValidation.LoadTestSeries();StageMissions.Enter(1);step=1;deadline=EditorApplication.timeSinceStartup+120;next=EditorApplication.timeSinceStartup+3;return;
             }
             if(EditorApplication.timeSinceStartup>deadline)throw new Exception("UI validation timeout, step "+step);
             var p=UnityEngine.Object.FindAnyObjectByType<Physics>();

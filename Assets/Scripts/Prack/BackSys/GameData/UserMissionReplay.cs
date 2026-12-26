@@ -19,7 +19,7 @@ namespace Assets.Scripts.Prack.BackSys.GameData
     [Serializable] public class MissionSeries
     {
         public string Id="", Title="", Author="", Owner="";
-        public bool Public, PublishedBefore, Hidden, Recommended, ConfirmReset;
+        public bool Official, Public, PublishedBefore, Hidden, Recommended, ConfirmReset;
         public int Count, Revision, ConfirmFee, Players, Completes, Votes, Played, Weekly, Rank, CreatorRank;
         public long PublishedAt;
         public SeriesCover Cover=new SeriesCover();

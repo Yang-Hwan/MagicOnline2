@@ -129,13 +129,7 @@ namespace Assets.Scripts.Sight.Surface.Come
                     }
                     if (!restore && !resume) StarryLoginView.Remember(social ? provider : guest ? "guest" : "password");
                     resumeSession=true;
-                    step = "스테이지 기록 복구";
                     DevicePresence.StartReporting();
-                    try { await StageSync.Sync(); }
-                    catch (GameApiException e) when (e.Status == 0 || e.Status == 404 || e.Status == 429 || e.Status >= 500)
-                    {
-                        Debug.LogWarning("스테이지 동기화 지연. 기기 기록을 유지하며 설정에서 다시 동기화할 수 있습니다.");
-                    }
                     step = "차트 불러오기";
                     LoginProgress("게임 정보를 불러오고 있습니다.");
                     await BackendChart.LoadAllAsync(message => { if (this) LoginProgress(message); });

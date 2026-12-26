@@ -13,13 +13,20 @@ using Assets.Scripts.Sight.Surface.Consist;
 [InitializeOnLoad]
 public static class UserSeriesValidation
 {
+    internal static void LoadTestSeries(){
+        var series=new MissionSeries{Title="테스트",Id="editor",Owner="fixture"};
+        foreach(int balls in new[]{3,4}){
+            var replay=UserMissionReplay.Analyze(File.ReadAllBytes($"Server/GameApi.Tests/Fixtures/shot{balls}.bytes"),true);
+            series.Missions.Add(new SeriesEntry{Id=balls.ToString(),Title="미션",Analysis=replay});
+        }
+        StageMissions.UseSeries(series);
+    }
     static UserSeriesValidation(){
         EditorApplication.update+=()=>{
             const string request="Logs/user-series.request";
             if(!File.Exists(request)||EditorApplication.isCompiling||EditorApplication.isUpdating||EditorApplication.isPlayingOrWillChangePlaymode)return;
             File.Delete(request);
             var scene=EditorSceneManager.OpenPreviewScene("Assets/Scenes/Consist.unity");
-            var old=StageMissions.SelectedCourse;
             try {
                 var roots=scene.GetRootGameObjects();
                 var view=BottomMenuView.Install(roots.SelectMany(r=>r.GetComponentsInChildren<MainSwipe>(true)).Single());
@@ -41,7 +48,7 @@ public static class UserSeriesValidation
                 const BindingFlags flags=BindingFlags.NonPublic|BindingFlags.Instance;
                 void Show(string method,params object[] args)=>typeof(BottomMenuView).GetMethod(method,flags).Invoke(view,args);
                 void Click(string name)=>view.DesignRoot.GetComponentsInChildren<Button>().First(b=>b.name==name).onClick.Invoke();
-                Show("OpenStageSelection");Capture("menu");
+                Capture("menu");
                 object Field(string name)=>typeof(BottomMenuView).GetField(name,flags).GetValue(view);
                 int Count(string prefix)=>view.DesignRoot.GetComponentsInChildren<Button>().Count(b=>b.name.StartsWith(prefix,StringComparison.Ordinal));
                 void Check(bool ok,string label){if(!ok)throw new Exception(label);}
@@ -53,23 +60,18 @@ public static class UserSeriesValidation
                 string[] titles={"긴 쿠션부터 공략","두께 조절 연습","코너로 돌아오기","짧은 각 만들기","절반 두께로 밀기","얇게 스쳐 맞히기"};
                 var covers=(System.Collections.Generic.Dictionary<string,SeriesCover>)Field("slotCovers");
                 var shots=new System.Collections.Generic.List<UserMissionReplay>();
-                var fours=new System.Collections.Generic.Queue<UserMissionReplay>();
-                var threes=new System.Collections.Generic.Queue<UserMissionReplay>();
                 var readSlot=typeof(BottomMenuView).GetMethod("ReadSlotCover",BindingFlags.NonPublic|BindingFlags.Static);
-                var sources=Directory.EnumerateFiles("Assets/Resources/StageCourses","*.bytes",SearchOption.AllDirectories)
-                    .OrderBy(f=>Path.GetFileName(f).Split('-').Last()).ThenBy(f=>f);
-                foreach(var file in sources){
-                    var bytes=File.ReadAllBytes(file);
-                    UserMissionReplay a;
-                    try{a=UserMissionReplay.Analyze(bytes,true);}
-                    catch(InvalidDataException){continue;}
+                UserMissionReplay Sample(int balls){
+                    var file=$"Server/GameApi.Tests/Fixtures/shot{balls}.bytes";
+                    var replay=UserMissionReplay.Analyze(File.ReadAllBytes(file),true);
                     var preview=(SeriesCover)readSlot.Invoke(null,new object[]{file});
-                    Check(preview.Layout.SequenceEqual(a.Cover().Layout)&&preview.Route.SequenceEqual(a.Cover().Route),"Card geometry");
-                    if(a.Balls==4)fours.Enqueue(a);else threes.Enqueue(a);
-                    if(fours.Count>=4&&threes.Count>=14)break;
+                    Check(preview.Layout.SequenceEqual(replay.Cover().Layout)&&preview.Route.SequenceEqual(replay.Cover().Route),"Card geometry");
+                    return replay;
                 }
+                var three=Sample(3);
+                var four=Sample(4);
                 for(int i=0;i<18;i++){
-                    var a=(i==3||i==5||i==9||i==15?fours:threes).Dequeue();
+                    var a=i==3||i==5||i==9||i==15?four:three;
                     var cover=a.Cover();
                     shots.Add(a);
                     covers[Path.Combine("Preview",$"slot{shots.Count:00}.bin")]=cover;
@@ -152,12 +154,12 @@ public static class UserSeriesValidation
                 Check(order[0].Id==series.Id,"Series drag");
                 Click("등록 검토");Capture("review");Click("비공개");Check(!series.Public,"Private toggle");Click("공개");
                 Click("공개 등록");Capture("fee");Click("취소");Check(series.ConfirmFee==0,"Fee cancellation");
-                series.Owner=Guid.NewGuid().ToString();series.Count=6;series.Votes=427;series.Players=1284;
+                series.Official=true;series.Owner=Guid.NewGuid().ToString();series.Count=6;series.Votes=427;series.Players=1284;
                 series.Rank=SeriesRules.Grade(series.Players,series.Votes);series.Played=3;series.Completes=462;
                 series.CreatorRank=4;series.Weekly=83;series.Cover=series.Missions[0].Analysis.Cover();
-                StageMissions.UseSeries(series);Show("OpenStages");Capture("play");
+                StageMissions.UseSeries(series);Show("ShowSeriesStages",-1);Capture("play");
                 Check(Count("Mission ")==1,"Locked mission");Click("Mission 1");Capture("challenge");Click("취소");
-                StageMissions.Select(StageMissions.Course.Normal);
+                StageMissions.ClearSeries();
                 library.Add(series);
                 string[] names={"길게 치는 뒤돌리기","초보 탈출 옆돌리기","한 끗 차이, 4구","코너를 노려라","실전 앞돌리기","무회전의 비밀","얇게 맞히는 4구","대회전 모음","장단장 연습","공개 시리즈의 아주 긴 제목을 카드에서 표시하는 방법을 확인합니다"};
                 string[] authors={"초크한스푼","쿠션장인","하이런","파란나비","차분한큐","동그니","정타왕"};
@@ -165,13 +167,18 @@ public static class UserSeriesValidation
                     int players=628-i*54,votes=231-i*29;
                     if(i>=7){players=55;votes=18;}
                     if(i==10){players=321;votes=104;}
-                    library.Add(new MissionSeries{Id=Guid.NewGuid().ToString("N"),Title=i==10?"비껴치기 모음":names[i%10],Count=5+i,Public=i<11,
+                    library.Add(new MissionSeries{Id=Guid.NewGuid().ToString("N"),Title=i==10?"비껴치기 모음":names[i%10],Count=5+i,Public=i<11,Official=i%3==0,PublishedAt=i+1,
                         Owner=i>=10?Assets.Scripts.Exert.BackSys.GameApiClient.UserId:Guid.NewGuid().ToString(),Author=authors[i%7],
                         Players=players,Votes=votes,Completes=players/(i%3+2),Rank=SeriesRules.Grade(players,votes),Cover=shots[i==10?13:i+3].Cover()});
                 }
                 Show("ShowLibrary",true);Capture("mine");Click("Options");Capture("manage");Click("Close dialog");
-                Click("공개 시리즈");Capture("library");Check(Count("Series ")==8,"8 cards");
+                Click("전체");Capture("library");Check(Count("Series ")==8,"8 cards");
                 Click("Next");Check(Count("Series ")==5,"Last page");Capture("last");Click("Previous");
+                Click("공식 미션");Capture("official");Check(Count("Series ")==5,"Official public only");
+                Check(view.DesignRoot.GetComponentsInChildren<SeriesGraphic>().Count(x=>x.name=="Official badge")==5,"Official badges");
+                Click("인기");Check(Count("Series ")==8,"Popular tab");
+                Click("최신");Check(view.DesignRoot.GetComponentsInChildren<Button>().First(x=>x.name.StartsWith("Series ")).name=="Series "+library.Single(x=>x.PublishedAt==11).Id,"Latest tab");
+                Click("전체");
                 Click("Sort");Capture("dropdown");Click("인기순");Check(Count("Series ")==8,"Popularity");Click("Sort");Click("명예의 전당");Check(Count("Series ")==1,"Hall filter");
                 Click("Series "+series.Id);Capture("detail");Click("평가 · 신고");Capture("vote");
                 Click("시리즈 신고");Click("미션 오류");Capture("report");Click("취소");Click("차단 관리");Capture("blocked");
@@ -179,7 +186,7 @@ public static class UserSeriesValidation
                 Click("제작자 등급");Capture("creator");Click("기준 보기");Capture("criteria");
                 File.WriteAllText("Logs/user-series-result.txt","PASS 8 cards, 18 replay previews, selection, analysis, drag, paging, review, stage locks, filters, community");
             } catch(Exception e){File.WriteAllText("Logs/user-series-result.txt",e.ToString());}
-            finally{StageMissions.Select(old);EditorSceneManager.ClosePreviewScene(scene);}
+            finally{StageMissions.ClearSeries();EditorSceneManager.ClosePreviewScene(scene);}
         };
     }
 }

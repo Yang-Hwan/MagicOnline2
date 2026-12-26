@@ -5,7 +5,7 @@ using Assets.Scripts.Prack.BackSys.GameData;
 
 internal static class UserSeriesChecks
 {
-    static byte[] Four(int cue,bool foul)
+    static byte[] Four(int cue,bool foul,float offset=0)
     {
         using var stream=new MemoryStream();
         using var w=new BinaryWriter(stream);
@@ -13,7 +13,7 @@ internal static class UserSeriesChecks
         for(int f=0;f<4;f++){
             w.Write(.02f*f);
             for(int j=0;j<4;j++){
-                w.Write(j==2?.055f:j==3?-.055f:0f);w.Write(0f);w.Write(j==1-cue?.055f:0f);
+                w.Write(offset+(j==2?.055f:j==3?-.055f:0f));w.Write(0f);w.Write(j==1-cue?.055f:0f);
                 w.Write(0f);w.Write(0f);w.Write(0f);w.Write(1f);
                 bool struck=j==2?f>=1:j==3?f>=2:foul&&f==3;
                 w.Write(j==cue?1f-f*.25f:struck?.1f:0f);
@@ -31,22 +31,17 @@ internal static class UserSeriesChecks
             try{UserMissionReplay.Analyze(Four(cue,true));}catch(InvalidDataException ex) when(ex.Message=="상대 수구 접촉"){caught=true;}
             check(caught,"late cue foul "+cue);
         }
-        var root=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../Assets/Resources"));
+        var root=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../Server/GameApi.Tests/Fixtures"));
         var samples=new List<SeriesEntry>();
-        foreach(string catalog in new[]{"training","normal"}){
-            using var json=JsonDocument.Parse(File.ReadAllText(Path.Combine(root,"StageCourses",catalog+".json")));
-            foreach(var mission in json.RootElement.GetProperty("missions").EnumerateArray()){
-                if(!mission.TryGetProperty("source",out var source)||!source.GetString()!.StartsWith("StageCourses/"))continue;
-                var bytes=File.ReadAllBytes(Path.Combine(root,source.GetString()!+".bytes"));
-                UserMissionReplay shot;
-                try{shot=UserMissionReplay.Analyze(bytes,true);}
-                catch(InvalidDataException e) when(BitConverter.ToInt32(bytes,8)==4&&e.Message=="상대 수구 접촉"){continue;}
-                if(shot.Order!=mission.GetProperty("order").GetString()||shot.Score!=mission.GetProperty("scoreFrame").GetInt32())
-                    throw new Exception("Mission analysis mismatch "+source);
-                samples.Add(new SeriesEntry{Title="테스트",Id=Guid.NewGuid().ToString("N"),Data=Convert.ToBase64String(shot.Bytes)});
-            }
+        void Add(UserMissionReplay shot) => samples.Add(new SeriesEntry{
+            Title="테스트",Id=Guid.NewGuid().ToString("N"),Data=Convert.ToBase64String(shot.Bytes)});
+        foreach(var (balls,expectedOrder,frame) in new[]{(3,"OTRBO",423),(4,"OO",61)}) {
+            var shot=UserMissionReplay.Analyze(File.ReadAllBytes(Path.Combine(root,$"shot{balls}.bytes")),true);
+            check(shot.Balls==balls&&shot.Order==expectedOrder&&shot.Score==frame,"recorded mission analysis "+balls);
+            Add(shot);
         }
-        check(samples.Count>=2,"analyzed recorded stage shots: "+samples.Count);
+        // Distinct layouts exercise publication limits without bundling a course catalog.
+        for(int i=0;i<32;i++) Add(UserMissionReplay.Analyze(Four(i%2,false,i*.01f)));
         const string path="/api/user-series";
         var item=new MissionSeries{Title="쓰리뱅크",Id=Guid.NewGuid().ToString("N"),Missions=samples.Take(2).ToList()};
         var url=path+"/"+item.Id;
@@ -88,7 +83,7 @@ internal static class UserSeriesChecks
             return await cmd.ExecuteScalarAsync();
         }
         const string path="/api/user-series";
-        var item=new MissionSeries{Title="밀어치기",Id=Guid.NewGuid().ToString("N"),Public=true,Missions=shots.Take(5).ToList()};
+        var item=new MissionSeries{Title="밀어치기",Official=true,Id=Guid.NewGuid().ToString("N"),Public=true,Missions=shots.Take(5).ToList()};
         Guid id=Guid.Parse(item.Id);
         string url=path+"/"+item.Id;
         async Task Save(string expected="")
@@ -242,7 +237,17 @@ internal static class UserSeriesChecks
         check(info.GetProperty("CreatorRank").GetInt32()==1&&info.GetProperty("CueName").GetString()=="명예의 전당 큐","player profile rank and cue");
         // The edited first series now uses shot 5 instead of shot 4.
         copy.Missions[0]=shots[4];
+        async Task CheckOfficial(bool expected)
+        {
+            var page=(await call(path,null,at,"GET")).Body.GetProperty("Items");
+            var card=page.EnumerateArray().Single(x=>x.GetProperty("Id").GetString()==item.Id);
+            var detail=(await call(url,null,at,"GET")).Body;
+            check(card.GetProperty("Official").GetBoolean()==expected &&
+                detail.GetProperty("Official").GetBoolean()==expected,"official status from creator role "+expected);
+        }
+        await CheckOfficial(false);
         await Sql("UPDATE users SET game_admin=true WHERE id=$1",user);
+        await CheckOfficial(true);
         var adminPolicy=(await call(path,null,at,"GET")).Body;
         check(adminPolicy.GetProperty("PublishedToday").GetBoolean()&&adminPolicy.GetProperty("DailyLimitExempt").GetBoolean(),
             "admin exemption preserves publication history");
@@ -262,6 +267,7 @@ internal static class UserSeriesChecks
             check((await call(path,copy,at,"POST")).Status==HttpStatusCode.OK,"admin publication "+n);
         }
         await Sql("UPDATE users SET game_admin=false WHERE id=$1",user);
+        await CheckOfficial(false);
         var revoked=(await call(path,null,at,"GET")).Body;
         check(!revoked.GetProperty("DailyLimitExempt").GetBoolean()&&!revoked.GetProperty("SlotLimitExempt").GetBoolean(),"admin exemptions revoked");
         check((long)(await Sql("SELECT count(*) FROM user_series WHERE owner_id=$1 AND published",user))! ==6,"existing series remain public");

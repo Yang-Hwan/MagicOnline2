@@ -11,7 +11,7 @@ public static partial class UserSeriesStore
         s.id,s.owner_id,u.nickname,s.title,s.published,s.mission_count,s.revision,
         s.first_public_at,s.hidden,coalesce(t.players,0),coalesce(t.votes,0),
         coalesce(t.completes,0),coalesce(t.weekly,0),coalesce(cardinality(a.played),0),
-        coalesce(a.recommended,false),coalesce(cr.rank,0),s.cover
+        coalesce(a.recommended,false),coalesce(cr.rank,0),s.cover,(s.published AND NOT s.hidden AND u.game_admin) AS official
         """;
     const string Visible = """
          FROM user_series s JOIN users u ON u.id=s.owner_id
@@ -28,6 +28,7 @@ public static partial class UserSeriesStore
         Hidden=r.GetBoolean(8),Players=r.GetInt32(9),Votes=r.GetInt32(10),Completes=r.GetInt32(11),
         Weekly=r.GetInt32(12),Played=r.GetInt32(13),Recommended=r.GetBoolean(14),CreatorRank=r.GetInt32(15),
         Cover=r.IsDBNull(16)?new SeriesCover():JsonSerializer.Deserialize<SeriesCover>(r.GetString(16),Database.Json)!,
+        Official=r.GetBoolean(17),
         Rank=SeriesRules.Grade(r.GetInt32(9),r.GetInt32(10))
     };
 
@@ -68,8 +69,8 @@ public static partial class UserSeriesStore
                 var item=Header(r);
                 items.Add(item);
                 // Pre-cover rows need only their first replay, never the entire series on the client.
-                if(!r.IsDBNull(17)){
-                    try{item.Cover=UserMissionReplay.Preview(Convert.FromBase64String(r.GetString(17)));}
+                if(!r.IsDBNull(18)){
+                    try{item.Cover=UserMissionReplay.Preview(Convert.FromBase64String(r.GetString(18)));}
                     catch(Exception e) when(e is InvalidDataException or EndOfStreamException or FormatException){continue;}
                     legacy.Add(item);
                 }
@@ -90,7 +91,7 @@ public static partial class UserSeriesStore
         await using var r=await cmd.ExecuteReaderAsync();
         if(!await r.ReadAsync())throw new ApiFault(404,"SeriesNotFound");
         var result=Header(r);
-        result.Missions=JsonSerializer.Deserialize<List<SeriesEntry>>(r.GetString(17),Database.Json)!;
+        result.Missions=JsonSerializer.Deserialize<List<SeriesEntry>>(r.GetString(18),Database.Json)!;
         return result;
     }
 

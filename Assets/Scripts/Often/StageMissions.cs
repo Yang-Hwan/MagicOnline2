@@ -20,16 +20,14 @@ namespace Assets.Scripts.Often
         {
             public string id, reference;
             [NonSerialized] public byte[] userReplay;
-            public int episode, originalSlot;
             public int[] contactFrames;
             public int[] objectBalls;
             public int FirstObject => objectBalls[0];
             public int SecondObject => Array.Find(objectBalls, id => id != FirstObject);
             // With three opening banks, either object may be contacted first.
             public bool AllowsObjectSwap => order != null && order.IndexOf('O') >= OrderedCushionLimit;
-            public string source, order;
+            public string order;
             public int balls, cue, first, scoreFrame;
-            public int replaySlot;
             public bool mirrorX, mirrorZ;
             public Vector2[] layout, route;
             public Assets.Scripts.Prack.BackSys.GameData.MatchEquipmentProfile cueEquipment;
@@ -92,7 +90,6 @@ namespace Assets.Scripts.Often
                 Scored = mission.balls == 4 || cushions >= 3;
             }
         }
-        [Serializable] sealed class Catalog { public Mission[] missions; }
         public struct DemoCushion
         {
             public int frame, number;
@@ -133,9 +130,8 @@ namespace Assets.Scripts.Often
             }
             return events.ToArray();
         }
-        public enum Course { Training, Normal, User }
-        static readonly Catalog[] catalogs=new Catalog[3];
-        public static bool IsUser => SelectedCourse==Course.User;
+        static Mission[] missions=Array.Empty<Mission>();
+        public static bool IsUser => CurrentSeries!=null;
         static string seriesTitle;
         public static Assets.Scripts.Prack.BackSys.GameData.MissionSeries CurrentSeries { get; private set; }
         public static void UseSeries(Assets.Scripts.Prack.BackSys.GameData.MissionSeries series)
@@ -154,40 +150,29 @@ namespace Assets.Scripts.Often
                     balls=a.Balls,cue=a.Cue,order=a.Order,scoreFrame=a.Score,objectBalls=a.Objects.ToArray(),
                     contactFrames=a.Frames.ToArray(),layout=layout,route=route.ToArray()};
             });
-            catalogs[(int)Course.User]=new Catalog{missions=items.ToArray()};
+            missions=items.ToArray();
             // Keep only the fields used for attempts, not the base64 copies and decoded frame arrays.
             CurrentSeries=new Assets.Scripts.Prack.BackSys.GameData.MissionSeries{
                 Id=series.Id,Owner=series.Owner,Revision=series.Revision,Public=series.Public,
                 Missions=series.Missions.ConvertAll(m=>new Assets.Scripts.Prack.BackSys.GameData.SeriesEntry{Id=m.Id})
             };
             seriesTitle=series.Title;
-            Select(Course.User);
+            Current=1;
         }
-        public static Course SelectedCourse { get; private set; } = Course.Normal;
-        public static bool IsTraining => SelectedCourse==Course.Training;
-        public static string CourseName => IsUser?seriesTitle:IsTraining?"훈련":"일반";
-        static Catalog ActiveCatalog => CatalogFor(SelectedCourse);
-        static Catalog CatalogFor(Course course) {
-            int index=(int)course;
-            if(catalogs[index]==null)catalogs[index]=JsonUtility.FromJson<Catalog>(Resources.Load<TextAsset>("StageCourses/"+(course==Course.Training?"training":"normal")).text);
-            return catalogs[index];
-        }
-        internal static IEnumerable<string> ProgressKeys() {
-            foreach (Course course in new[] { Course.Training, Course.Normal })
-                foreach (var mission in CatalogFor(course).missions)
-                    yield return course+"."+mission.id;
-        }
-        public static int Count => ActiveCatalog.missions.Length;
+        public static string CourseName => seriesTitle;
+        public static int Count => missions.Length;
         public const int Chances = 6;
         public static int Current { get; private set; } = 1;
-        public static void Select(Course course) {
-            if(course!=Course.User){catalogs[(int)Course.User]=null;CurrentSeries=null;}
-            SelectedCourse=course;Current=1;
+        public static void ClearSeries() {
+            missions=Array.Empty<Mission>();
+            CurrentSeries=null;
+            seriesTitle=null;
+            Current=1;
         }
-        public static Mission Get(int stage) => ActiveCatalog.missions[stage-1];
+        public static Mission Get(int stage) => missions[stage-1];
         // Stable recording identity keeps stars attached to the same shot after insertions.
         internal static string ProgressPrefix => "StageMissions.v2." + GameApiClient.UserId + ".";
-        static string Key(int stage) => ProgressPrefix + SelectedCourse + "." + Get(stage).id;
+        static string Key(int stage) => ProgressPrefix + "User." + Get(stage).id;
         public static Assets.Scripts.Prack.BackSys.GameData.MatchEquipmentProfile CreateCue() =>
             new Assets.Scripts.Prack.BackSys.GameData.MatchEquipmentProfile {
                 CueVisual="",Power=100,FollowThrough=100,Tip=100,ShotSeconds=100,Guide=20,
@@ -196,7 +181,8 @@ namespace Assets.Scripts.Often
         // One saved integer keeps best stars (half-star units) and spent attempts together.
         public static int Best(int stage) => PlayerPrefs.GetInt(Key(stage)) / 10;
         public static int Spent(int stage) => PlayerPrefs.GetInt(Key(stage)) % 10;
-        public static bool Open(int stage) => stage >= 1 && stage <= Count && (stage == 1 || Best(stage)>0 || Best(stage-1)>0);
+        public static bool Open(int stage) => stage >= 1 && stage <= Count &&
+            (stage == 1 || Best(stage)>0 || Best(stage-1)>0);
         public static void Enter(int stage)
         {
             if (!Open(stage)) return;
@@ -207,7 +193,6 @@ namespace Assets.Scripts.Often
         {
             PlayerPrefs.SetInt(Key(Current),best*10+spent);
             PlayerPrefs.Save();
-            if(!IsUser)StageSync.Changed(SelectedCourse+"."+Get(Current).id);
         }
         public static int BeginAttempt()
         {

@@ -79,11 +79,11 @@ public static class BottomMenuRuntimeValidation
                 if (stage == 3 && view.CurrentPage != (mode==4?0:1)) throw new Exception("Incorrect return page");
                 if (mode == 5)
                 {
-                    if (!view.DesignRoot.Find("StageList")) throw new Exception("Missing stage list after returning");
+                    if (!view.DesignRoot.Find("User Missions")) throw new Exception("Missing stage list after returning");
                     if (offlineRoutes)
                         File.WriteAllText("Logs/BottomMenu/offline-routes-result.txt","PASS: five tabs, nickname input, 3/4-ball practice, both replay routes and stage entry/return without Photon.");
                     else
-                        File.WriteAllText("Logs/BottomMenu/runtime-result.json", "{\"passed\":true,\"nativeNavigation\":5,\"practiceAndReplayRoutes\":4,\"stageCards\":100,\"stageDemoAndAim\":true,\"sixFailuresAndRefill\":true,\"stageUnlock\":true}");
+                        File.WriteAllText("Logs/BottomMenu/runtime-result.json", "{\"passed\":true,\"nativeNavigation\":5,\"practiceAndReplayRoutes\":4,\"stageCards\":2,\"stageDemoAndAim\":true,\"sixFailuresAndRefill\":true,\"stageUnlock\":true}");
                     File.Delete("Logs/BottomMenu/runtime-failure.txt");
                     EditorApplication.isPlaying = false; return;
                 }
@@ -113,35 +113,16 @@ public static class BottomMenuRuntimeValidation
                 }
                 else if (mode == 2) Press("Single2");
                 else if (mode == 3) Press("HomeAction2");
-                else Press("Single1");
-                if(mode==4)
+                else
                 {
-                    if (offlineRoutes)
-                    {
-                        Press("일반");
-                        var challenge=view.GetComponentsInChildren<Button>().First(b=>b.name.StartsWith("Challenge",StringComparison.Ordinal));
-                        challenge.onClick.Invoke();
-                        SessionState.SetInt(Key+"stage",2);next=EditorApplication.timeSinceStartup+3;
-                        return;
-                    }
+                    Press("Single1");
+                    if (!view.DesignRoot.Find("User Missions")) throw new Exception("Direct mission entry failed");
                     if(!string.IsNullOrEmpty(Assets.Scripts.Exert.BackSys.GameApiClient.UserId)) throw new Exception("Stage test requires the guest profile");
+                    UserSeriesValidation.LoadTestSeries();
                     SessionState.SetInt(Key+"savedGuest",PlayerPrefs.GetInt(GuestStage,-1));
                     SessionState.SetBool(Key+"restoreGuest",true);
                     PlayerPrefs.DeleteKey(GuestStage);
-                    Press("일반");
-                    var cards=view.DesignRoot.Find("StageList/Viewport/Cards");
-                    if(!cards || cards.childCount!=100)throw new Exception("Stage catalog missing");
-                    var strip=cards.parent.GetComponent<ScrollRect>();
-                    strip.horizontalNormalizedPosition=1;
-                    strip.onValueChanged.Invoke(Vector2.one);
-                    var firstNumber=cards.Find("Stage1/Number");
-                    if(!cards.Find("Stage100/Number") || (firstNumber && firstNumber.gameObject.activeInHierarchy))
-                        throw new Exception("Scrolling did not reach the final stage");
-                    strip.horizontalNormalizedPosition=0;
-                    strip.onValueChanged.Invoke(Vector2.zero);
-                    ScreenCapture.CaptureScreenshot("Logs/BottomMenu/stages.png");
-                    SessionState.SetInt(Key+"stage",4);next=EditorApplication.timeSinceStartup+.5;
-                    return;
+                    StageMissions.Enter(1);
                 }
                 SessionState.SetInt(Key + "stage", 2); next = EditorApplication.timeSinceStartup + 3;
             }
@@ -182,12 +163,6 @@ public static class BottomMenuRuntimeValidation
                 }
                 PracticeSceneFlow.ReturnToMenu(); SessionState.SetInt(Key + "mode", mode + 1);
                 SessionState.SetInt(Key + "stage", 3); next = EditorApplication.timeSinceStartup + 2;
-            }
-            else if(stage==4)
-            {
-                var view=UnityEngine.Object.FindAnyObjectByType<BottomMenuView>();
-                view.GetComponentsInChildren<Button>().Single(b=>b.name=="Challenge1").onClick.Invoke();
-                SessionState.SetInt(Key+"stage",2);next=EditorApplication.timeSinceStartup;
             }
             else if(stage==9)
             {
@@ -342,7 +317,7 @@ public static class BottomMenuRuntimeValidation
                 throw new Exception("Stage starting position mismatch");
         }
     }
-    static string GuestStage=>"StageMissions.v2..Normal."+StageMissions.Get(1).id;
+    static string GuestStage=>"StageMissions.v2..User.editor-3";
     static void CheckStageScores()
     {
         void Check(StageMissions.Mission m,string contacts,bool scored,bool passed)

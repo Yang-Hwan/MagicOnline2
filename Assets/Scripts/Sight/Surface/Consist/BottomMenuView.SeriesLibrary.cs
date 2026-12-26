@@ -13,25 +13,40 @@ namespace Assets.Scripts.Sight.Surface.Consist
     public sealed partial class BottomMenuView
     {
         void SeriesHub(bool mine,string message=null){
-            if(StageMissions.IsUser)StageMissions.Select(StageMissions.Course.Normal);
-            SeriesScreen("유저 미션",OpenStageSelection);
+            StageMissions.ClearSeries();
+            SeriesScreen("미션",CloseModal);
             SeriesRequest("시리즈를 불러오는 중",async ()=>{
                 var page=await GameApiClient.Request<SeriesPage>(SeriesApi);
                 return ()=>{seriesPolicy=page;library=page.Items.ToList();ShowLibrary(mine);if(message!=null)SeriesNotice(message);};
             });
         }
+        const int Recommended=0, Popular=1, Latest=2, Official=5;
         int seriesSort;
+        void OpenMissions(){
+            seriesSort=Recommended;
+            publicPage=minePage=0;
+            SeriesHub(false);
+        }
         static readonly string[] SortTitles={"추천순","인기순","최신순","주간 인기","명예의 전당"};
         int publicPage,minePage;
         static string FinishRate(MissionSeries s)=>s.Players==0?"-":$"{100d*s.Completes/s.Players:0.#}%";
         void ShowLibrary(bool mine){
-            SeriesScreen("유저 미션",OpenStageSelection);
-            void Tab(string label,float x,float width,bool own){
-                Caption(modal,label,x,22,width,85,38,mine==own?Sun:Ice);
-                if(mine==own)Box("Selected tab",modal,x+16,122,width-32,7,Sun);
-                Hit(label,modal,x,6,width,120,()=>ShowLibrary(own));
+            SeriesScreen("미션",CloseModal);
+            void Tab(string label,float x,float width,int sort){
+                bool selected=mine ? sort==-1 : sort==seriesSort || (sort==Recommended && seriesSort is 3 or 4);
+                Caption(modal,label,x,22,width,85,35,selected?Sun:Ice);
+                if(selected)Box("Selected tab",modal,x+14,122,width-28,7,Sun);
+                Hit(label,modal,x,6,width,120,()=>{
+                    if(sort<0)minePage=0;
+                    else{seriesSort=sort;publicPage=0;}
+                    ShowLibrary(sort<0);
+                });
             }
-            Tab("공개 시리즈",622,236,false);Tab("내 시리즈",865,210,true);
+            Tab("전체",382,136,Recommended);
+            Tab("공식 미션",518,210,Official);
+            Tab("인기",728,138,Popular);
+            Tab("최신",866,138,Latest);
+            Tab("내 시리즈",1004,210,-1);
             LibraryMenu(mine,()=>ShowLibrary(mine));
             if(mine)MySeries(library.Where(Mine).ToList());
             else PublicSeries();
@@ -47,25 +62,28 @@ namespace Assets.Scripts.Sight.Surface.Consist
             }));
         }
         void PublicSeries(){
-            Surface(modal,Skin.Blue,1302,27,241,75);
-            SeriesIcon(modal,Skin.Sort,1321,48,32,Sky);
-            Caption(modal,SortTitles[seriesSort],1357,27,136,75,30,Color.white);
-            SeriesIcon(modal,Skin.Down,1498,50,29,Ice);
-            Hit("Sort",modal,1302,17,241,95,()=>SeriesMenu(1543,113,SortTitles,i=>{
-                seriesSort=i;publicPage=0;ShowLibrary(false);
-            },seriesSort));
+            if(seriesSort!=Official){
+                Surface(modal,Skin.Blue,1302,27,241,75);
+                SeriesIcon(modal,Skin.Sort,1321,48,32,Sky);
+                Caption(modal,SortTitles[seriesSort],1357,27,136,75,30,Color.white);
+                SeriesIcon(modal,Skin.Down,1498,50,29,Ice);
+                Hit("Sort",modal,1302,17,241,95,()=>SeriesMenu(1543,113,SortTitles,i=>{
+                    seriesSort=i;publicPage=0;ShowLibrary(false);
+                },seriesSort));
+            }
             var recent=library.Where(s=>s.Public&&!s.Hidden).OrderByDescending(s=>s.PublishedAt).ThenBy(s=>s.Id);
             var items=(seriesSort switch {
-                0=>recent.OrderByDescending(s=>s.Votes),
-                1=>recent.OrderByDescending(s=>s.Players),
+                Official=>recent.Where(s=>s.Official),
+                Recommended=>recent.OrderByDescending(s=>s.Votes),
+                Popular=>recent.OrderByDescending(s=>s.Players),
                 3=>recent.OrderByDescending(s=>s.Weekly),
                 4=>recent.Where(s=>s.Rank==5).OrderByDescending(s=>s.Votes),
                 _=>recent
             }).ToList();
             int first=PageStart(items.Count,8,publicPage,p=>{publicPage=p;ShowLibrary(false);});
             publicPage=first/8;
-            Caption(modal,$"전체 {items.Count}개",44,850,370,75,29,Ice,true);
-            if(items.Count==0)Caption(modal,seriesSort==4?"아직 명예의 전당에 오른 시리즈가 없습니다":"아직 공개된 시리즈가 없습니다",
+            Caption(modal,$"{(seriesSort==Official?"공식 미션":"전체")} {items.Count}개",44,850,370,75,29,Ice,true);
+            if(items.Count==0)Caption(modal,seriesSort==Official?"아직 공개된 공식 미션이 없습니다":seriesSort==4?"아직 명예의 전당에 오른 시리즈가 없습니다":"아직 공개된 시리즈가 없습니다",
                 60,375,1552,155,38,Ice);
             for(int i=0;i<8&&i+first<items.Count;i++){
                 var s=items[first+i];float x=44+i%2*802,y=154+i/2*167;
@@ -73,13 +91,19 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 TablePreview(card,s.Cover,16,18,230);
                 var title=Caption(card,s.Title,268,11,430,48,34,Color.white,true);
                 title.textWrappingMode=TMPro.TextWrappingModes.NoWrap;title.fontSizeMin=28;
-                Caption(card,$"{s.Author}  ·  미션 {s.Count}개",268,57,480,36,26,Ice,true);
+                if(s.Official)OfficialBadge(card,268,57);
+                Caption(card,$"{s.Author}  ·  미션 {s.Count}개",s.Official?354:268,57,s.Official?394:480,36,26,Ice,true);
                 SeriesIcon(card,Skin.Medal,710,19,54,Color.white,s.Rank);
                 CardCount(card,Skin.People,s.Players.ToString("N0"),268,103,Color.white);
                 CardCount(card,Skin.Vote,s.Votes.ToString("N0"),419,103,Sun);
                 CardCount(card,Skin.Target,FinishRate(s),564,103,Sky);
                 Hit("Series "+s.Id,card,0,0,782,150,()=>SeriesInfo(s,false));
             }
+        }
+        void OfficialBadge(Transform parent,float x,float y){
+            var badge=Surface(parent,Skin.Gold,x,y,74,36);
+            badge.name="Official badge";
+            Caption(badge.transform,"공식",0,0,74,36,23,Color.black);
         }
         void CardCount(Transform parent,Skin icon,string value,float x,float y,Color tint){
             SeriesIcon(parent,icon,x,y+1,26,tint);
@@ -101,7 +125,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 bool visible=s.Public&&!s.Hidden;
                 if(visible)SeriesIcon(row,Skin.Medal,35,24,67,Color.white,s.Rank);
                 else SeriesIcon(row,Skin.Lock,44,36,43,Ice);
-                Caption(row,s.Title,132,13,915,53,35,Color.white,true);
+                if(s.Official)OfficialBadge(row,132,22);
+                Caption(row,s.Title,s.Official?218:132,13,s.Official?829:915,53,35,Color.white,true);
                 string status=s.Hidden?"공개 제한":s.Public?"공개":"비공개";
                 Caption(row,$"{status}  ·  미션 {s.Count}개",132,65,780,38,25,s.Hidden?Coral:Ice,true);
                 if(visible){
@@ -144,7 +169,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
             LibraryMenu(mine,()=>SeriesInfo(s,mine));
             SeriesCoverPanel(s,false);
             var stats=Surface(modal,Skin.Panel,850,160,778,642).transform;
-            Caption(stats,s.Author,40,19,435,80,36,Color.white,true);
+            if(s.Official)OfficialBadge(stats,40,41);
+            Caption(stats,s.Author,s.Official?126:40,19,s.Official?349:435,80,36,Color.white,true);
             EndLabel(stats,SeriesRules.Creators[s.CreatorRank],737,19,300,80,27,Ice);
             Surface(stats,Skin.Inset,40,112,698,294);
             Box("Rule",stats,388,112,2,294,RuleBlue);Box("Rule",stats,40,258,698,2,RuleBlue);

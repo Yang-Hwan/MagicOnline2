@@ -18,11 +18,35 @@ namespace Assets.Scripts.Sight.Surface.Consist
         {
             // Only this page changes: shared live header/footer remain above the art.
             var artwork=Resources.Load<Texture2D>("Menu/single-three");
-            if(artwork)backplate.texture=artwork;
-            UnityEngine.Events.UnityAction[] actions={OpenPracticeSettings,OpenStageSelection,()=>PracticeSceneFlow.Enter(PracticeSceneFlow.Mode.Replay)};
+            const float lift=44;
+            var row=Node("Single cards",body,0,-lift,Width,Height);
+            // All three illustrations share one texture. Mirror the empty strip below them at its native scale.
+            const float bottom=835, strip=lift/2;
+            Art("Cards",row,artwork,0,0,Width,bottom).uvRect=UV(new Rect(0,0,Width,bottom));
+            Art("Lower margin",row,artwork,0,bottom,Width,strip).uvRect=UV(new Rect(0,bottom,Width,-strip));
+            Art("Lower edge",row,artwork,0,bottom+strip,Width,strip+2).uvRect=UV(new Rect(0,bottom-strip,Width,strip+2));
+            // The original title is part of the texture. Keep the brush edges and use a live label.
+            var banner=Node("Mission banner",row,665,630,327,97);
+            banner.localRotation=Quaternion.Euler(0,0,2);
+            var fill=Art("Yellow paint",banner,artwork,0,0,327,97);
+            fill.uvRect=UV(new Rect(650,659,16,40));
+            const string title="미션";
+            TMP_Text TitleLayer(string name,float y,Color color)
+            {
+                var layer=Text(name,banner,title,0,y,327,106,82,color);
+                layer.fontStyle |= FontStyles.Italic;
+                return layer;
+            }
+            var shadow=TitleLayer("Mission shadow",0,Color.black);
+            shadow.outlineColor=Color.black;
+            shadow.outlineWidth=.65f;
+            var outline=TitleLayer("Mission outline",-4,Color.black);
+            outline.fontSharedMaterial=shadow.fontSharedMaterial;
+            TitleLayer("Mission face",-4,Color.white);
+            UnityEngine.Events.UnityAction[] actions={OpenPracticeSettings,OpenMissions,()=>PracticeSceneFlow.Enter(PracticeSceneFlow.Mode.Replay)};
             Rect[] cards={new Rect(26,248,535,558),new Rect(575,248,515,558),new Rect(1097,248,538,558)};
             for(int i=0;i<cards.Length;i++) {
-                var r=cards[i];Hit("Single"+i,body,r.x,r.y,r.width,r.height,actions[i]);
+                var r=cards[i];Hit("Single"+i,row,r.x,r.y,r.width,r.height,actions[i]);
             }
         }
         public void OpenPracticeSettings()

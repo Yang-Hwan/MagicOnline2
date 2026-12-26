@@ -149,7 +149,11 @@ namespace Assets.Scripts.Sight.Surface.Consist
             RefreshUser(); Resize(); Subscribe();
             int initial = PracticeSceneFlow.ReturnToPracticeMenu ? (PracticeSceneFlow.SelectedMode == PracticeSceneFlow.Mode.MatchReplay ? 0 : 1) : (BackendDuty.Instance != null ? BackendDuty.Instance.mainP : 0);
             SelectPage(Mathf.Clamp(initial, 0, 4));
-            if (PracticeSceneFlow.ReturnToPracticeMenu && PracticeSceneFlow.SelectedMode == PracticeSceneFlow.Mode.Stage) OpenStages();
+            if (PracticeSceneFlow.ReturnToPracticeMenu && PracticeSceneFlow.SelectedMode == PracticeSceneFlow.Mode.Stage)
+            {
+                if (StageMissions.IsUser) ShowSeriesStages();
+                else SeriesHub(false);
+            }
             if (Application.isPlaying) PracticeSceneFlow.ConsumeMenuReturn();
             if (Application.isPlaying && CurrentPage==0) SuggestAccountLink();
         }

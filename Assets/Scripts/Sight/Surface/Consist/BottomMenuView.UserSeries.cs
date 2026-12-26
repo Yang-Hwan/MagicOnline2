@@ -250,7 +250,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 await AnalyzeSeries(data,edit);
                 return ()=>{
                     if(edit){working=data;BeginEditing();if(details)SeriesDetails();else MissionEditor();}
-                    else{StageMissions.UseSeries(data);OpenStages();}
+                    else{StageMissions.UseSeries(data);ShowSeriesStages();}
                 };
             });
         }
@@ -388,7 +388,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
         }
         static string FolderName(string path){
             if(path==SlotRoot)return "기본";
-            if(Path.GetFileName(path)=="stage-reference")return "스테이지 참고용";
+            if(Path.GetFileName(path)=="stage-reference")return "기존 리플레이";
             var file=Path.Combine(path,"name.txt");
             return File.Exists(file)?File.ReadAllText(file).Trim():"개별 리플레이";
         }

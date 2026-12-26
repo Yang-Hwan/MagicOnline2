@@ -69,7 +69,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             ModalBackdrop.Attach(shade,card,()=>{ if (!busy) CloseModal(); });
             shade.color=new Color(0,0,0,.78f);
             var title=Text("Title",card,"게스트 계정 연동",30,32,760,58,39,Yellow);
-            var info=Text("Info",card,"현재 전적, 재화, 보유 장비와 스테이지 기록이 그대로 유지됩니다.",25,96,770,50,23,Color.white);
+            var info=Text("Info",card,"현재 전적, 재화, 보유 장비와 미션 기록이 그대로 유지됩니다.",25,96,770,50,23,Color.white);
             var form=Node("LinkForm",card,0,150,820,410);
             void ShowAccount(bool saved)
             {
@@ -81,19 +81,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
                 Text("AccountId",card,socialOnly ? UserInfo.DisplayName : GameApiClient.LoginId,35,190,750,68,37,Yellow,TextAlignmentOptions.Center,true);
                 Text("RestoreHelp",card,socialOnly ? "다른 기기의 로그인 화면에서 아래에 연동된 서비스를 선택하세요." : "로그인 화면에서 ‘기존 계정 로그인’을 선택하고\n아이디와 비밀번호를 입력해 주세요.",35,267,750,104,27,Color.white);
                 var notice=Text("SyncStatus",card,saved ? "" : "연동은 완료됐지만 기기 저장에 실패했습니다. 다음 실행 시 직접 로그인해 주세요.",20,390,780,50,21,Yellow);
-                PlayerButton("Sync",card,"스테이지 동기화",82,466,312,74,async ()=>{
-                    if (busy) return;
-                    busy=true;
-                    notice.text="스테이지 기록을 동기화하고 있습니다.";
-                    try
-                    {
-                        await StageSync.Sync();
-                        if (notice) notice.text="훈련과 일반 스테이지 기록을 동기화했습니다.";
-                    }
-                    catch (System.Exception) { if (notice) notice.text="동기화하지 못했습니다. 네트워크를 확인한 후 다시 시도해 주세요."; }
-                    finally { busy=false; }
-                },false);
-                PlayerButton("Done",card,"확인",426,466,312,74,()=>{ if (!busy) CloseModal(); });
+                PlayerButton("Done",card,"확인",254,466,312,74,()=>{ if (!busy) CloseModal(); });
             }
             if (!GameApiClient.IsGuest) { ShowAccount(true); return; }
             var login=GInput("LoginId",form,62,12,696,68,"새 아이디  (영문, 숫자, 밑줄 3~32자)",32);
@@ -153,7 +141,7 @@ namespace Assets.Scripts.Sight.Surface.Consist
             Text("Message",card,guest
                 ? "아직 계정을 연동하지 않았습니다.\n앱을 삭제하거나 기기를 바꾸면 기록을 잃을 수 있습니다.\n이 기기에서는 ‘게스트 이어하기’로 돌아올 수 있습니다."
                 : switching ? "현재 접속을 종료하고 로그인 화면으로 이동합니다.\n자동 로그인 설정은 그대로 유지됩니다."
-                : "현재 접속을 종료하고 자동 로그인을 끕니다.\n전적과 보유 장비, 스테이지 기록은 유지됩니다.",
+                : "현재 접속을 종료하고 자동 로그인을 끕니다.\n전적과 보유 장비, 미션 기록은 유지됩니다.",
                 32,153,786,136,25,Color.white,autoSize:true);
             var status=Text("Status",card,guest && !switching ? "로그아웃하면 자동 로그인이 꺼집니다." : "",28,288,794,51,22,Yellow,autoSize:true);
             var cancel=PlayerButton("Cancel",card,"취소",52,355,guest?175:350,75,Back,false);
@@ -233,17 +221,8 @@ namespace Assets.Scripts.Sight.Surface.Consist
             var naver=Hit("NaverLink",panel,196,526,608,60,()=>{});naver.interactable=false;
             var google=Hit("GoogleLink",panel,196,595,608,60,()=>{});google.interactable=false;
             Text("ProviderHelp",panel,"연동한 계정으로 다른 기기에서도 기록을 이어가세요",204,665,595,34,20,new Color(.78f,.82f,.94f),autoSize:true);
-            var sync=Hit("Sync",panel,196,707,610,66,()=>{});
-            Text("SyncLabel",panel,"스테이지 동기화",436,714,304,50,29,Color.white);
-            var syncStatus=notice;
-            sync.interactable=loggedIn;
-            sync.onClick.AddListener(async ()=>{
-                if(busy||LeavingAccount)return;
-                busy=true;sync.interactable=false;syncStatus.text="스테이지 기록을 동기화하고 있습니다.";
-                try{await StageSync.Sync();if(syncStatus)syncStatus.text="훈련과 일반 스테이지 기록을 동기화했습니다.";}
-                catch(System.Exception){if(syncStatus)syncStatus.text="동기화하지 못했습니다. 네트워크를 확인해 주세요.";}
-                finally{busy=false;if(sync)sync.interactable=loggedIn;}
-            });
+            Text("MissionsLabel",panel,"미션",436,714,304,50,29,Color.white);
+            Hit("Missions",panel,196,707,610,66,()=>{if(!busy&&!LeavingAccount)OpenMissions();}).interactable=loggedIn;
             var actions=Node("AccountActions",panel,196,793,610,60);
             Text("SwitchLabel",actions,"계정 전환",8,0,283,60,27,Color.white);
             Text("LogoutLabel",actions,"로그아웃",327,0,275,60,27,new Color(1,.52f,.55f));

@@ -36,7 +36,7 @@ public static class StageGreenReplayValidation
             int step=SessionState.GetInt(Key,0);if(!EditorApplication.isPlaying || step==0)return;
             if(step==1)
             {
-                StageMissions.Enter(1);SessionState.SetInt(Key,2);return;
+                UserSeriesValidation.LoadTestSeries();StageMissions.Enter(1);SessionState.SetInt(Key,2);return;
             }
             var physics=UnityEngine.Object.FindAnyObjectByType<StagePhysics>();if(!physics)return;
             if(step==2)
